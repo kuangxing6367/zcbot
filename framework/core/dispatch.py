@@ -745,9 +745,12 @@ class FrameworkDispatchMixin:
                  data.get('adapter') or ''))
         except asyncio.QueueFull:
             self._member_sync_dropped += 1
-            if self._member_sync_dropped % 1000 == 1:
+            now = time.monotonic()
+            last = float(getattr(self, '_member_sync_last_drop_warn', 0.0) or 0.0)
+            if self._member_sync_dropped == 1 or now - last >= 60.0:
+                self._member_sync_last_drop_warn = now
                 logger.warning(
-                    f"群成员同步队列已满，已丢弃 {self._member_sync_dropped} 条同步请求")
+                    f"群成员同步队列已满，累计丢弃 {self._member_sync_dropped} 条同步请求")
 
     async def _member_sync_loop(self):
         """后台批量写库任务：周期性把队列中的群成员同步合并落库（DB 在线程中执行）"""

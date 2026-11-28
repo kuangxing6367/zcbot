@@ -328,3 +328,34 @@ def test_distributor_backpressure_not_lost(tmp_path):
             pass
         buf.close()
     asyncio.run(run())
+
+
+def test_close_flushes_l4_residuals_on_file_backend(tmp_path):
+    """P0: file ????? L4 ?????????close() ???? L2?"""
+    async def run():
+        cfg = {
+            'maxsize': 2000,
+            'buffer': {
+                'l2_backend': 'file',
+                'l1_max_bytes': 600,
+                'l4_max_bytes': 64 * 1024,
+            },
+        }
+        buf = EventBuffer(cfg, str(tmp_path))
+        for i in range(5):
+            assert await buf.put(_ev(i, 'x' * 200), None) is True
+        l4_seqs = [ev['seq'] for ev, _ in list(buf._l4)]
+        assert l4_seqs
+        buf.close()
+        assert buf.stats()['close_dropped'] == 0
+
+        buf2 = EventBuffer(cfg, str(tmp_path))
+        got = []
+        while not buf2.empty_all():
+            ev, _done, src = await asyncio.wait_for(buf2.get_async(), timeout=2.0)
+            buf2.task_done(src)
+            got.append(ev['seq'])
+        assert set(l4_seqs).issubset(set(got))
+        buf2.close()
+
+    asyncio.run(run())

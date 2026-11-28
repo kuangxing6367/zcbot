@@ -344,6 +344,7 @@ class EventBuffer:
         self._wakeup = asyncio.Event()                        # 任一层入队信号（修溢出不唤醒）
         self._l2_pending = []                             # L2 批量取回、待 worker 处理
         self._dropped = 0
+        self._close_dropped = 0
         self._overflow_to_sqlite = 0
         self._sqlite_conn = None
         self._sqlite_lock = threading.Lock()
@@ -1161,16 +1162,43 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
             pending = self._l4
             self._l4 = []
             self._l4_bytes = 0
-        if pending and self.l2_mode == 'sqlite' and self._sqlite_conn is not None:
-            try:
-                if self._write_sqlite_batch(pending):
-                    logger.info(
-                        f"停机兜底：L4 残留 {len(pending)} 条已同步落 L2")
-                else:
-                    logger.error(
-                        f"停机兜底失败：L4 残留 {len(pending)} 条未能落盘")
-            except Exception as e:
-                logger.error(f"停机兜底落盘异常: {e}")
+        if pending:
+            saved = False
+            if self.l2_mode == 'sqlite' and self._sqlite_conn is not None:
+                try:
+                    if self._write_sqlite_batch(pending):
+                        logger.info(
+                            f"停机兜底：L4 残留 {len(pending)} 条已同步落 L2")
+                        saved = True
+                    else:
+                        logger.error(
+                            f"停机兜底失败：L4 残留 {len(pending)} 条未能落盘")
+                except Exception as e:
+                    logger.error(f"停机兜底落盘异常: {e}")
+            elif self.l2_mode == 'file' and self._l2_file is not None:
+                try:
+                    if self._l2_file.write_batch([(e, s) for e, s in pending]):
+                        logger.info(
+                            f"停机兜底：L4 残留 {len(pending)} 条已同步落 L2(file)")
+                        saved = True
+                    else:
+                        logger.error(
+                            f"停机兜底失败：L4 残留 {len(pending)} 条未能落盘(file)")
+                except Exception as e:
+                    logger.error(f"停机兜底落盘异常(file): {e}")
+            if pending and not saved:
+                # 尽量回落 L3；L3 也满则计入丢弃，避免静默消失
+                for ev, size in pending:
+                    if self._l3_bytes + size <= self.l3_max_bytes:
+                        self._l3.put_nowait((ev, None, size))
+                        self._l3_bytes += size
+                    else:
+                        self._dropped += 1
+                        self._close_dropped += 1
+                        logger.error(
+                            f"停机兜底丢弃事件：L3 已满 "
+                            f"({self._l3_bytes}/{self.l3_max_bytes}B)，"
+                            f"累计丢弃 {self._dropped} 条")
         if self._sqlite_conn is not None:
             try:
                 with self._sqlite_lock:
@@ -1245,6 +1273,7 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
             'sqlite_pending': self._sqlite_rows + len(self._l2_pending),
             'overflow_to_sqlite': self._overflow_to_sqlite,
             'dropped': self._dropped,
+            'close_dropped': self._close_dropped,
         }
 
     # ---------- L4 flush 后台任务 ----------

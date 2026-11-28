@@ -57,6 +57,7 @@ class AuditWriter:
         self._pending = deque()
         self._dropped = 0
         self._written = 0
+        self._write_failures = 0
         self._last_warn = 0.0
         self._task = None
 
@@ -231,9 +232,20 @@ class AuditWriter:
         if not rows:
             return
         try:
-            await self._run_in_db_thread(lambda: self._write(rows))
-            self._written += len(rows)
+            written = await self._run_in_db_thread(lambda: self._write(rows))
+            self._written += int(written) if written is not None else len(rows)
         except Exception as e:
+            self._write_failures += 1
+            # 失败行回填队列头部，供下一轮重试；受 max_queue 约束，超出的从尾部丢弃
+            for row in reversed(rows):
+                self._pending.appendleft(row)
+            overflow = len(self._pending) - self._max_queue
+            for _ in range(max(0, overflow)):
+                try:
+                    self._pending.pop()
+                    self._dropped += 1
+                except IndexError:
+                    break
             self._warn_slow(f'审计写入失败（{len(rows)} 条）: {e!r}')
 
     async def _run_in_db_thread(self, func):
@@ -242,14 +254,14 @@ class AuditWriter:
             return await asyncio.get_running_loop().run_in_executor(ex, func)
         return await asyncio.to_thread(func)
 
-    def _write(self, rows: list):
+    def _write(self, rows: list) -> int:
         sql = ("INSERT INTO audit_logs (admin_id, admin_name, action, target_type, "
                "target_name, detail, ip_address, result, error_message) "
                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)")
         try:
             with self.db.transaction():
                 self.db.execute_many(sql, rows)
-            return
+            return len(rows)
         except Exception as e:
             # 整批失败（列缺失 / 单行超长）时逐行隔离：丢一条坏记录，
             # 不能让整批审计一起消失
@@ -260,10 +272,18 @@ class AuditWriter:
                 with self.db.transaction():
                     self.db.execute_many(sql, [row])
                 ok += 1
-            except Exception:
+            except Exception as row_err:
                 bad += 1
+                self._write_failures += 1
+                action = row[2] if len(row) > 2 else ''
+                target = row[4] if len(row) > 4 else ''
+                self._warn_slow(
+                    f'审计逐行写入丢弃：action={action!r} target={target!r} err={row_err!r}')
+        if bad and ok == 0:
+            raise RuntimeError(f'审计逐行写入全部失败（{bad} 行）')
         if bad:
             self._warn_slow(f'审计逐行写入完成：成功 {ok} 行，丢弃 {bad} 行')
+        return ok
 
     def _warn_slow(self, msg: str):
         """写入异常按分钟限频告警：审计故障不能每次都刷屏"""
@@ -276,7 +296,8 @@ class AuditWriter:
 
     def stats(self) -> dict:
         return {'pending': len(self._pending), 'written': self._written,
-                'dropped': self._dropped, 'enabled': self.enabled}
+                'dropped': self._dropped, 'write_failures': self._write_failures,
+                'enabled': self.enabled}
 
 
 def _actor_of(ev) -> str:

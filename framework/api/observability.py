@@ -591,6 +591,9 @@ def register(ctx):
                       ('l1_bytes', 'l3_bytes', 'l4_bytes')])
                 emit('zcbot_event_buffer_dropped_total', 'counter',
                      '事件缓冲累计丢弃数', [(None, buf.get('dropped', 0))])
+            emit('zcbot_member_sync_dropped_total', 'counter',
+                 '群成员同步累计丢弃数',
+                 [(None, int(getattr(framework, '_member_sync_dropped', 0) or 0))])
 
             emit('zcbot_ws_connections', 'gauge', '已连接接入端数量',
                  [(None, _ws_connections())])

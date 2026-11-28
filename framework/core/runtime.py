@@ -94,8 +94,9 @@ class FrameworkRuntimeMixin:
                 if scan_issues:
                     detail = '；'.join(str(i) for i in scan_issues[:5])
                     if scan_mode(self.config) == 'block':
-                        logger.error(
-                            f"官方插件 [{name}] 源码静态检查未通过，跳过加载：{detail}")
+                        reason = f"官方插件 [{name}] 源码静态检查未通过，跳过加载：{detail}"
+                        logger.error(reason)
+                        self.startup_degraded.append(reason)
                         continue
                     logger.warning(
                         f"官方插件 [{name}] 源码静态检查命中 {len(scan_issues)} 处可疑写法，"
@@ -225,6 +226,8 @@ class FrameworkRuntimeMixin:
                             f"  原始错误：{str(e)}"
                         )
                     logger.error(f"官方插件 [{name}] 加载失败: {e}", exc_info=True)
+                self.startup_degraded.append(
+                    f"官方插件 [{name}] 加载失败: {e}")
     @staticmethod
     def _read_plugin_process_tag(main_file: str):
         """不执行插件，静态解析 __plugin_meta__ 里的 process 进程归属标记。

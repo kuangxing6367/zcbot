@@ -32,6 +32,7 @@ class AsyncStatsWriter:
         self._cmd_hits = {}                 # cmd_id -> count（主循环线程访问）
         self._kw_hits = {}                  # dynamic_commands.id -> count
         self._task = None
+        self._inflight = None
 
     def start(self):
         """启动后台批量写库任务（需在事件循环内调用）"""
@@ -89,6 +90,15 @@ class AsyncStatsWriter:
                     f"用户注册队列已满，累计丢弃 {self._dropped} 条注册请求（消息量过大；"
                     "对应新用户/新群不会出现在数据库中）")
 
+    def _handle_inflight_results(self, results):
+        for r in results:
+            if isinstance(r, Exception):
+                # 数据已从内存移除且失败后不回填——至少让运维看得见
+                # （审计 D-7-2）；彻底补偿需改 _drain_to_fns 的返回结构。
+                self._write_failures += 1
+                logger.warning(
+                    f"统计批量写库失败（本批已丢弃，累计 {self._write_failures} 批）: {r}")
+
     async def _run(self):
         """后台循环：周期性 flush。
 
@@ -104,16 +114,19 @@ class AsyncStatsWriter:
                     continue
                 # shield 保护在途批次：stop() 的 cancel 不能把已出队的统计数据
                 # 连同 write future 一起丢掉（审计 D-7-1）
-                results = await asyncio.shield(asyncio.gather(
+                inflight = asyncio.gather(
                     *[self._run_in_db_thread(fn) for fn in fns],
-                    return_exceptions=True))
-                for r in results:
-                    if isinstance(r, Exception):
-                        # 数据已从内存移除且失败后不回填——至少让运维看得见
-                        # （审计 D-7-2）；彻底补偿需改 _drain_to_fns 的返回结构。
-                        self._write_failures += 1
-                        logger.warning(
-                            f"统计批量写库失败（本批已丢弃，累计 {self._write_failures} 批）: {r}")
+                    return_exceptions=True)
+                self._inflight = inflight
+                try:
+                    results = await asyncio.shield(inflight)
+                except asyncio.CancelledError:
+                    if inflight.done():
+                        self._handle_inflight_results(inflight.result())
+                        self._inflight = None
+                    raise
+                self._inflight = None
+                self._handle_inflight_results(results)
             except asyncio.CancelledError:
                 raise
             except Exception as e:
@@ -304,6 +317,15 @@ class AsyncStatsWriter:
             f"群成员注册（{len(members)} 成员）",
         )
 
+    def stats(self) -> dict:
+        return {
+            'pending_registrations': self._reg_queue.qsize(),
+            'dropped': self._dropped,
+            'write_failures': self._write_failures,
+            'cmd_hits_pending': len(self._cmd_hits),
+            'kw_hits_pending': len(self._kw_hits),
+        }
+
     async def stop(self):
         """停止并执行最后一次落库"""
         if self._task:
@@ -313,4 +335,14 @@ class AsyncStatsWriter:
             except (asyncio.CancelledError, Exception) as _exc:
                 logger.debug('[stop] 捕获异常后按降级路径继续: %s', _exc)
             self._task = None
+        inflight = self._inflight
+        if inflight is not None and not inflight.done():
+            try:
+                results = await inflight
+            except (asyncio.CancelledError, Exception) as e:
+                self._write_failures += 1
+                logger.warning(f"统计批量写库在途任务异常（累计 {self._write_failures} 批）: {e}")
+            else:
+                self._handle_inflight_results(results)
+            self._inflight = None
         await asyncio.to_thread(self._flush)

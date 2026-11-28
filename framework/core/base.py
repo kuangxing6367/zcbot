@@ -255,6 +255,7 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
         # 群成员同步批量写库队列（notice 高频时合并落库，避免每条 to_thread + 单条 SQL）
         self._member_sync_queue = asyncio.Queue(maxsize=20000)
         self._member_sync_dropped = 0
+        self._member_sync_last_drop_warn = 0.0
         self._member_sync_task = None
         self._member_sync_interval = float(
             (self.config.get('event_queue', {}) or {}).get('member_sync_interval', 2))
