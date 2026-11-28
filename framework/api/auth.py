@@ -190,6 +190,11 @@ def register(ctx):
             )
         except Exception as e:
             logger.error(f"清除 token 失败: {e}")
+            # 服务端没撤销成功就绝不能报退出成功：否则旧 token 仍然有效，
+            # 外层 _auth_wrap 还会把请求里的 token 重新种回 Cookie。
+            audit_log(admin['id'], admin['username'], 'logout', result='failure',
+                      error_message=str(e))
+            return jsonify({'code': 500, 'msg': '退出失败，会话未撤销，请重试'}), 500
         audit_log(admin['id'], admin['username'], 'logout')
         resp = jsonify({'code': 0, 'msg': '已退出'})
         _sync_token_cookie(resp, '')

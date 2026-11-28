@@ -398,7 +398,10 @@ def register(ctx):
             url = str(s.get('url') or '').strip()
             if name and url.startswith(('http://', 'https://')):
                 cleaned.append({'name': name, 'url': url})
-        _save_market_sources_custom(cleaned)
+        if not _save_market_sources_custom(cleaned):
+            audit_log(admin['id'], admin['username'], 'update_market_sources', 'plugin', 'market',
+                      {'sources': cleaned}, 'failure', '保存插件源时数据库写入失败')
+            return jsonify({'code': 503, 'msg': '保存自定义插件源失败（数据库写入失败）'}), 503
         audit_log(admin['id'], admin['username'], 'update_market_sources', 'plugin', 'market', {'sources': cleaned})
         return jsonify({'code': 0, 'msg': f'已保存 {len(cleaned)} 个自定义插件源'})
 

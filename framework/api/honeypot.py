@@ -1479,16 +1479,24 @@ def register(ctx):
     ban_window = max(1, int(hp.get('ban_window', 60) or 60))
 
     def _authenticated_admin():
-        """当前请求是否携带有效管理员凭据（无效/异常一律视为未登录）"""
+        """三态：True=有效管理员，False=明确无有效凭据，None=校验故障。
+
+        校验故障（DB 锁 / 表损坏 / 校验器缺失）不能等同于「未登录」：
+        否则管理员的未知路径请求会被记命中、tarpit 并在窗口内软封禁自己。
+        """
         if not _extract_token or not _verify_token:
             return None
         try:
             token = _extract_token(request)
-            if not token:
-                return None
-            return _verify_token(token)
         except Exception as _exc:
-            logger.debug('[_authenticated_admin] 凭据校验失败，按未登录处理: %s', _exc)
+            logger.warning('[_authenticated_admin] 凭据提取故障，按校验故障处理: %s', _exc)
+            return None
+        if not token:
+            return False
+        try:
+            return bool(_verify_token(token))
+        except Exception as _exc:
+            logger.warning('[_authenticated_admin] 凭据校验故障，按校验故障处理: %s', _exc)
             return None
 
     def _tarpit():
@@ -1836,7 +1844,11 @@ def register(ctx):
                 return jsonify({'code': 404, 'msg': 'Not Found'}), 404
             # 已登录管理员：界面里调了一个本构建没有的接口（旧缓存/灰度差异），
             # 这是前端兼容问题而不是攻击，绝不能把管理员 IP 封掉。
-            if _authenticated_admin():
+            auth_state = _authenticated_admin()
+            if auth_state is None:
+                # 凭据校验故障：既不按管理员放行，也不按未登录探测处置
+                return jsonify({'code': 503, 'msg': '服务暂时不可用'}), 503
+            if auth_state:
                 _hit(full_path, '已登录管理员访问未知接口(界面兼容)', benign=True, ban=False)
                 return jsonify({'code': 404, 'msg': 'Not Found'}), 404
             evasion = detect_evasion() if evasion_detect else ''
@@ -1870,7 +1882,10 @@ def register(ctx):
         if low.startswith(_BENIGN_PREFIX) or base in _BENIGN_NAME or base.endswith(_BENIGN_EXT):
             return body_generic_text()
         # 已登录管理员访问前端深链（/dashboard、书签、刷新后残留路径）同样按兼容放行
-        if _authenticated_admin():
+        auth_state = _authenticated_admin()
+        if auth_state is None:
+            return jsonify({'code': 503, 'msg': '服务暂时不可用'}), 503
+        if auth_state:
             _hit('/' + (subpath or ''), '已登录管理员访问未知页面(界面兼容)', benign=True, ban=False)
             return body_generic_text()
         evasion = detect_evasion() if evasion_detect else ''

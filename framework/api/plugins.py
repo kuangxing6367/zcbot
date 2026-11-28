@@ -325,16 +325,26 @@ def register(ctx):
                 (is_active, plugin_name)
             )
             action = 'enable_plugin' if is_active else 'disable_plugin'
-            audit_log(admin['id'], admin['username'], action, 'plugin', plugin_name)
 
             if not is_active:
                 framework.plugin_loader.unload_plugin(plugin_name)
             else:
-                framework.plugin_loader.load_plugin(plugin_name)
+                # 依赖缺失等原因会让 load_plugin() 返回 False：此时必须回滚
+                # is_active，否则界面显示已启用而命令/定时任务根本没注册。
+                if not framework.plugin_loader.load_plugin(plugin_name):
+                    db.execute(
+                        "UPDATE plugins SET is_active = 0 WHERE plugin_name = %s",
+                        (plugin_name,)
+                    )
+                    framework.router._invalidate_cache()
+                    audit_log(admin['id'], admin['username'], action, 'plugin', plugin_name,
+                              None, 'failure', '插件加载失败，未启用')
+                    return jsonify({'code': 500, 'msg': f'插件 [{plugin_name}] 加载失败，未启用'}), 500
                 framework.plugin_loader.register_commands(plugin_name)
 
             framework.router._invalidate_cache()
 
+            audit_log(admin['id'], admin['username'], action, 'plugin', plugin_name)
             return jsonify({'code': 0, 'msg': f'插件已{"启用" if is_active else "禁用"}'})
         except Exception as e:
             logger.error(f"toggle_plugin 内部错误: {e}")

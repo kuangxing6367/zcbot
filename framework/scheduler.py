@@ -852,18 +852,22 @@ class TaskScheduler:
 
     # ---- 兼容调用面（framework.api.tasks 等旧 framework 侧调用点）----
 
-    def pause_task(self, task_key: str):
-        """暂停指定任务"""
+    def pause_task(self, task_key: str) -> bool:
+        """暂停指定任务，返回是否真的暂停成功（调用方据此回滚 DB 状态）"""
         try:
             self._scheduler.pause_job(task_key)
             logger.debug(f"定时任务已暂停: {task_key}")
+            return True
         except Exception as e:
             logger.warning(f"暂停任务失败 {task_key}: {e}")
+            return False
 
-    def resume_task(self, task_key: str):
-        """恢复指定任务"""
+    def resume_task(self, task_key: str) -> bool:
+        """恢复指定任务，返回是否真的恢复成功（调用方据此回滚 DB 状态）"""
         try:
             self._scheduler.resume_job(task_key)
             logger.debug(f"定时任务已恢复: {task_key}")
+            return True
         except Exception as e:
             logger.warning(f"恢复任务失败 {task_key}: {e}")
+            return False

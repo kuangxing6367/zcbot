@@ -477,6 +477,18 @@ def register(ctx):
         with _CONFIG_WRITE_LOCK:
             merged = dict(_read_yaml_section(section))
             merged.update(values)
+            # 写盘前按与启动相同的规则校验：面板不能写入下次启动会被
+            # ConfigValidationError 拒绝的键/值（例如未声明的 security.rate_limit）。
+            try:
+                from framework.config import validate_config
+                issues = validate_config({section: merged})
+            except Exception as e:
+                logger.error(f"配置写盘前校验失败: {e}")
+                return jsonify({'code': 500, 'msg': '配置校验内部错误，未写入文件'}), 500
+            errors = [i for i in issues if getattr(i, 'level', 'warning') == 'error']
+            if errors:
+                return jsonify({'code': 400, 'msg': '配置校验失败，未写入文件：'
+                                                   + '；'.join(str(i) for i in errors[:3])}), 400
             if not _update_yaml_section(section, merged):
                 return jsonify({'code': 500, 'msg': '写入 config.yaml 失败'}), 500
 

@@ -155,7 +155,9 @@ def register(ctx):
         try:
             schema = framework.plugin_loader.read_config_schema(plugin_name)
 
-            updated_keys = []
+            # 先整体转换、再统一写库：非法数值不能静默换成 default 落库，
+            # 也不能让前面的合法字段已经写进去、后面的字段才报错。
+            normalized = {}
             for key, value in data.items():
                 if schema and key not in schema:
                     continue
@@ -167,18 +169,24 @@ def register(ctx):
                         try:
                             value = int(value)
                         except (ValueError, TypeError):
-                            value = spec.get('default', 0)
+                            return jsonify({'code': 400,
+                                            'msg': f'配置项 [{key}] 必须是整数'}), 400
                     elif val_type == 'float':
                         try:
                             value = float(value)
                         except (ValueError, TypeError):
-                            value = spec.get('default', 0.0)
+                            return jsonify({'code': 400,
+                                            'msg': f'配置项 [{key}] 必须是数值'}), 400
                     elif val_type == 'bool' or val_type == 'boolean':
                         if isinstance(value, str):
                             value = value.lower() in ('true', '1', 'yes', 'on')
                         else:
                             value = bool(value)
 
+                normalized[key] = value
+
+            updated_keys = []
+            for key, value in normalized.items():
                 config_value = json.dumps(value, ensure_ascii=False)
                 existing = db.query_one(
                     "SELECT id FROM plugin_configs WHERE plugin_name = %s AND config_key = %s",

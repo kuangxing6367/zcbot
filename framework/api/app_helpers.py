@@ -273,8 +273,8 @@ def make_app_helpers(framework, db, plugins_dir) -> dict:
             logger.debug('[_read_market_sources_custom] 捕获异常后按降级路径继续: %s', _exc)
         return []
 
-    def _save_market_sources_custom(sources: list) -> None:
-        """保存用户自定义插件源列表"""
+    def _save_market_sources_custom(sources: list) -> bool:
+        """保存用户自定义插件源列表，返回是否真的写库成功"""
         try:
             existing = db.query_one("SELECT config_value FROM system_config WHERE config_key = 'plugin_market_sources'")
             if existing:
@@ -287,8 +287,10 @@ def make_app_helpers(framework, db, plugins_dir) -> dict:
                     "INSERT INTO system_config (config_key, config_value, description) VALUES (%s, %s, %s)",
                     ('plugin_market_sources', json.dumps(sources, ensure_ascii=False), 'WebUI 自定义插件源列表')
                 )
+            return True
         except Exception as e:
             logger.error(f"保存自定义插件源失败: {e}")
+            return False
 
     def _github_proxy() -> str:
         """读取配置的 GitHub 加速代理地址，未配置时使用默认值"""

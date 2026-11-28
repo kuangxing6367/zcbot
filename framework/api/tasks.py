@@ -46,14 +46,21 @@ def register(ctx):
 
             db.execute("UPDATE tasks SET is_active = %s WHERE id = %s", (is_active, task_id))
 
-            # 通过调度器实际启停
+            # 通过调度器实际启停：job_id 与 add_plugin_task() 注册时一致
             scheduler = framework.scheduler
             if scheduler:
-                task_key = f"plugin_{row['plugin_name']}_{task_id}"
-                if is_active:
-                    scheduler.resume_task(task_key)
-                else:
-                    scheduler.pause_task(task_key)
+                task_key = f"{row['plugin_name']}:{row['handler']}"
+                ok = (scheduler.resume_task(task_key) if is_active
+                      else scheduler.pause_task(task_key))
+                if ok is False:
+                    # 调度器没生效就回滚 DB，避免界面显示与真实任务状态脱节
+                    db.execute("UPDATE tasks SET is_active = %s WHERE id = %s",
+                               (1 - is_active, task_id))
+                    action = 'enable_task' if is_active else 'disable_task'
+                    audit_log(admin['id'], admin['username'], action, 'task', str(task_id),
+                              {'plugin': row['plugin_name'], 'handler': row['handler']},
+                              'failure', '调度器启停任务失败')
+                    return jsonify({'code': 500, 'msg': '调度器操作失败，任务状态未改变'}), 500
 
             action = 'enable_task' if is_active else 'disable_task'
             audit_log(admin['id'], admin['username'], action, 'task', str(task_id),

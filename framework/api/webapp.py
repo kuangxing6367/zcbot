@@ -784,7 +784,15 @@ def create_web_app(framework) -> Flask:
             else:
                 resp, status = result, None
             if isinstance(resp, Response):
-                _sync_token_cookie(resp, token)
+                # 失败的响应不能把请求里的 token 再种回去：例如登出写库失败时
+                # 会话并未撤销，回写同名 Cookie 会让「已退出」变成假象。
+                code = status if status is not None else resp.status_code
+                try:
+                    code = int(code)
+                except (TypeError, ValueError):
+                    code = resp.status_code
+                if 200 <= code < 300:
+                    _sync_token_cookie(resp, token)
             return (resp, status) if status else resp
         return wrapper
 
