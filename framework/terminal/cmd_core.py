@@ -7,6 +7,8 @@ import subprocess
 
 from .command import terminal_commands
 
+MAX_LOG_LINES = 1000
+
 
 def register(fw):
     """注册本组终端命令"""
@@ -80,17 +82,26 @@ def register(fw):
     def cmd_log(args):
         """查看日志: log [行数]"""
         try:
-            lines = int(args.strip()) if args.strip() else 30
+            lines = min(int(args.strip()) if args.strip() else 30, MAX_LOG_LINES)
+            lines = max(1, lines)
             log_file = fw.config.get('log', {}).get('file', 'data/logs/zcbot.log')
             if os.path.exists(log_file):
-                with open(log_file, 'r', encoding='utf-8', errors='ignore') as f:
-                    all_lines = f.readlines()
-                    recent = all_lines[-lines:]
-                    print(f"最近 {len(recent)} 行日志:")
-                    print("-" * 60)
-                    for line in recent:
-                        print(line.rstrip())
-                    print("-" * 60)
+                # 只回读尾部有限行：不能先 readlines() 把整个日志读进内存。
+                with open(log_file, 'rb') as f:
+                    f.seek(0, os.SEEK_END)
+                    end = f.tell()
+                    tail = b''
+                    while end > 0 and tail.count(b'\n') <= lines:
+                        step = min(8192, end)
+                        end -= step
+                        f.seek(end)
+                        tail = f.read(step) + tail
+                recent = tail.decode('utf-8', 'ignore').splitlines()[-lines:]
+                print(f"最近 {len(recent)} 行日志:")
+                print("-" * 60)
+                for line in recent:
+                    print(line.rstrip())
+                print("-" * 60)
             else:
                 print("日志文件不存在")
         except Exception as e:

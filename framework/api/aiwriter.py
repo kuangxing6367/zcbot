@@ -89,6 +89,7 @@ def register(ctx):
                 }), 409
             job = {
                 'stop': threading.Event(),
+                'done': threading.Event(),
                 'queue': queue.Queue(maxsize=4000),
                 'started_at': time.time(),
             }
@@ -100,6 +101,18 @@ def register(ctx):
                 job['queue'].put_nowait({'kind': str(kind), 'payload': payload})
             except queue.Full:
                 pass
+
+        def _finish():
+            """结束哨兵必须入队：满队列时先丢最旧事件腾出一个槽位。"""
+            while True:
+                try:
+                    job['queue'].put_nowait(None)
+                    return
+                except queue.Full:
+                    try:
+                        job['queue'].get_nowait()
+                    except queue.Empty:
+                        continue
 
         def _worker():
             started = time.time()
@@ -139,10 +152,8 @@ def register(ctx):
                                            'change_id': getattr(svc, 'last_change_id', None)})
                 except Exception as _exc:
                     logger.debug('[aiwriter] 审计写入失败: %s', _exc)
-                try:
-                    job['queue'].put_nowait(None)   # 哨兵：告诉生成器可以收尾
-                except queue.Full:
-                    pass
+                job['done'].set()
+                _finish()   # 哨兵：告诉生成器可以收尾
 
         threading.Thread(target=_worker, daemon=True, name='aiwriter-run').start()
 
@@ -197,7 +208,7 @@ def register(ctx):
         key = request.args.get('session') or svc.active_session()
         with _JOBS_LOCK:
             job = _JOBS.get(key)
-            running = job is not None
+            running = job is not None and not job['done'].is_set()
             started = job['started_at'] if job else None
         return jsonify({'code': 0, 'data': {'running': running, 'session': key,
                                             'started_at': started}})

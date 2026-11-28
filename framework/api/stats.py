@@ -24,7 +24,7 @@ def register(ctx):
     def stats_commands():
         """命令命中统计：按插件分组，返回 TopN 命令"""
         try:
-            top = min(int(request.args.get('top', 20)), 100)
+            top = max(1, min(int(request.args.get('top', 20)), 100))
             rows = db.query(
                 "SELECT plugin_name, pattern, hit_count, description FROM commands "
                 "WHERE is_active = 1 ORDER BY hit_count DESC LIMIT %s", (top,)

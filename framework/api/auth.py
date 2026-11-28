@@ -2,6 +2,7 @@
 认证接口：登录 / 登出 / 当前用户 / 改密 + 双请求防破解认证 + 安全黑名单
 """
 import functools
+import hashlib
 import logging
 import secrets
 import threading
@@ -26,15 +27,53 @@ _LOGIN_ACCOUNT_LOCKS = {}   # 用户名 -> 写库锁
 _LOGIN_SEQUENCES = {}       # 用户名 -> 最近到达序号
 _LOGIN_INFLIGHT = {}        # 用户名 -> 在途请求序号集合
 _LOGIN_CANDIDATES = {}      # 用户名 -> {已通过密码校验的序号: 时间}
+_LOGIN_LAST_SEEN = {}       # 用户名 -> 最近到达时间（monotonic）
 _LOGIN_CONFLICT_WINDOW = 2  # 秒：候选序号保留时间，覆盖「稍晚到达先返回」的情形
+_MAX_LOGIN_KEYS = 512       # 登录状态表的全局条目上限
+_LOGIN_KEY_TTL = 600        # 秒：无活动的登录状态过期时间
+_MAX_LOGIN_KEY_LEN = 128
+
+
+def _login_state_key(username: str) -> str:
+    """超长用户名保留前缀 + 摘要：状态键定长，且不把不同账号折叠成同一个键。"""
+    if len(username) <= _MAX_LOGIN_KEY_LEN:
+        return username
+    digest = hashlib.sha256(username.encode('utf-8', 'replace')).hexdigest()[:16]
+    return username[:_MAX_LOGIN_KEY_LEN - 17] + ':' + digest
+
+
+def _drop_login_key_locked(key):
+    """丢弃一个已无在途请求 / 候选的登录状态键（调用方持有 _LOGIN_STATE_LOCK）。"""
+    for mapping in (_LOGIN_SEQUENCES, _LOGIN_ACCOUNT_LOCKS,
+                    _LOGIN_INFLIGHT, _LOGIN_CANDIDATES, _LOGIN_LAST_SEEN):
+        mapping.pop(key, None)
+
+
+def _prune_login_keys_locked(now, limit=None):
+    """按空闲时间 + 全局上限裁剪登录状态，防止任意 username 撑爆字典。"""
+    for key, seen in list(_LOGIN_LAST_SEEN.items()):
+        if (now - seen > _LOGIN_KEY_TTL and not _LOGIN_INFLIGHT.get(key)
+                and not _LOGIN_CANDIDATES.get(key)):
+            _drop_login_key_locked(key)
+    cap = _MAX_LOGIN_KEYS if limit is None else limit
+    excess = len(_LOGIN_LAST_SEEN) - cap
+    if excess > 0:
+        ordered = sorted(_LOGIN_LAST_SEEN, key=_LOGIN_LAST_SEEN.get)
+        for key in ordered[:excess]:
+            if not _LOGIN_INFLIGHT.get(key) and not _LOGIN_CANDIDATES.get(key):
+                _drop_login_key_locked(key)
 
 
 def _track_login_attempt(fn):
     """按用户名登记到达序号，并在请求结束时清理在途标记。"""
     @functools.wraps(fn)
     def wrapped(*args, **kwargs):
-        key = str((request.get_json(silent=True) or {}).get('username') or '').strip()
+        username = str((request.get_json(silent=True) or {}).get('username') or '').strip()
+        key = _login_state_key(username)
         with _LOGIN_STATE_LOCK:
+            now = time.monotonic()
+            _prune_login_keys_locked(now, _MAX_LOGIN_KEYS - 1)
+            _LOGIN_LAST_SEEN[key] = now
             seq = _LOGIN_SEQUENCES.get(key, 0) + 1
             _LOGIN_SEQUENCES[key] = seq
             _LOGIN_ACCOUNT_LOCKS.setdefault(key, threading.Lock())
@@ -48,6 +87,8 @@ def _track_login_attempt(fn):
                     inflight.discard(seq)
                     if not inflight:
                         _LOGIN_INFLIGHT.pop(key, None)
+                    if not inflight and not _LOGIN_CANDIDATES.get(key):
+                        _LOGIN_CANDIDATES.pop(key, None)
                 _LOGIN_STATE_CHANGED.notify_all()
     return wrapped
 

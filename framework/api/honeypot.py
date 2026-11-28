@@ -108,6 +108,14 @@ def tarpit(ms: int):
 # 命中统计（内存，进程级；供 /api/security/status 展示威胁画像）
 # ---------------------------------------------------------------------------
 _MAX_STAT_KEYS = 512
+_MAX_PATH_LOG = 512
+
+
+def _short_path(path) -> str:
+    """路径统一截断后再进统计键 / canary 索引 / 日志，避免长 URL 放大内存与日志。"""
+    return str(path or '')[:_MAX_PATH_LOG]
+
+
 _stats = {
     'total_hits': 0,
     'benign_hits': 0,
@@ -178,7 +186,7 @@ def _new_canary() -> str:
 
 def _remember_canary(canary: str, ip: str, path: str, ua: str):
     with _canary_lock:
-        _canary_index[canary] = {'ip': ip, 'path': path, 'ua': ua,
+        _canary_index[canary] = {'ip': ip, 'path': _short_path(path), 'ua': ua,
                                  'at': time.strftime('%Y-%m-%d %H:%M:%S')}
         if len(_canary_index) > _MAX_CANARY:
             for k in list(_canary_index)[:len(_canary_index) // 2]:
@@ -1533,6 +1541,7 @@ def register(ctx):
         # .............................................
         #          佛祖保佑             永无BUG
 
+        path = _short_path(path)
         ip = get_client_ip()
         detail = {
             'path': path,

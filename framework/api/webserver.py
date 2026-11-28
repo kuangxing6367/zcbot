@@ -156,21 +156,20 @@ class WebServer:
             self._thread.join(timeout=5)
         self._thread = None
 
-        # 端口隔离：一并停掉 API 端口
-        if self.split_ports:
-            asrv = self._api_server
-            self._api_server = None
-            if asrv is not None:
-                try:
-                    if hasattr(asrv, 'close'):
-                        asrv.close()
-                    elif hasattr(asrv, 'shutdown'):
-                        asrv.shutdown()
-                except Exception as e:
-                    logger.warning(f"API 服务器关闭异常: {e}")
-            if self._api_thread and self._api_thread.is_alive():
-                self._api_thread.join(timeout=5)
-            self._api_thread = None
+        # API 监听：端口隔离与纯 API 模式都要真正关闭（后者只有 _api_thread）。
+        asrv = self._api_server
+        self._api_server = None
+        if asrv is not None:
+            try:
+                if hasattr(asrv, 'close'):
+                    asrv.close()
+                elif hasattr(asrv, 'shutdown'):
+                    asrv.shutdown()
+            except Exception as e:
+                logger.warning(f"API 服务器关闭异常: {e}")
+        if self._api_thread and self._api_thread.is_alive():
+            self._api_thread.join(timeout=5)
+        self._api_thread = None
         logger.info("Web UI 已停止")
 
 

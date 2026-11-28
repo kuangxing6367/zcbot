@@ -94,6 +94,15 @@ def _fmt_num(value) -> str:
 # ── 请求计数（模块级：探针与 WebUI 运行状态页共用同一份累计）──────
 _REQ_LOCK = threading.Lock()
 _REQ_COUNTS = Counter()   # (method, status) -> 累计次数
+_KNOWN_METHODS = frozenset({
+    'GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS', 'TRACE', 'CONNECT',
+})
+
+
+def _counted_method(method: str) -> str:
+    """未知方法名并入固定标签，避免 _REQ_COUNTS /metrics 按方法名无界建键。"""
+    upper = str(method or '').upper()
+    return upper if upper in _KNOWN_METHODS else 'OTHER'
 
 
 def version_of(ctx=None) -> str:
@@ -489,7 +498,8 @@ def register(ctx):
                 path = request.path or ''
                 if path not in PROBE_PATHS and path != METRICS_PATH:
                     with _req_lock:
-                        _req_counts[(request.method, int(resp.status_code))] += 1
+                        _req_counts[(_counted_method(request.method),
+                                     int(resp.status_code))] += 1
             except Exception as _exc:
                 logger.debug('[_zcbot_count_requests] 捕获异常后按降级路径继续: %s', _exc)
             return resp

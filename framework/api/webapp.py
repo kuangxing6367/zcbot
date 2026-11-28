@@ -83,6 +83,22 @@ def create_web_app(framework) -> Flask:
     app._framework = framework
     web_cfg = framework.config.get('web', {})
 
+    # 请求体上限：未认证端点（登录 / 蜜罐兜底）也会解析 body，必须在鉴权前限额。
+    # MAX_CONTENT_LENGTH 同时约束带 Content-Length 的请求和分块请求（读取时截断）；
+    # before_request 再按 Content-Length 短路，避免大 body 进入后续处理链。
+    try:
+        _max_body_bytes = max(1, int(web_cfg.get('max_body_bytes', 16 * 1024 * 1024)))
+    except (TypeError, ValueError):
+        _max_body_bytes = 16 * 1024 * 1024
+    app.config['MAX_CONTENT_LENGTH'] = _max_body_bytes
+
+    @app.before_request
+    def _body_size_guard():
+        length = request.content_length
+        if length is not None and length > _max_body_bytes:
+            return jsonify({'code': 413, 'msg': '请求体过大'}), 413
+        return None
+
     db = framework.db
     plugins_dir = framework.plugin_loader.plugins_dir
 

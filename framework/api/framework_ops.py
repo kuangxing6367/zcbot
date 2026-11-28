@@ -109,6 +109,20 @@ def register(ctx):
 
         args = command[len(cmd_name):].strip()
 
+        # log 是普通管理员也能调用的白名单命令：行数必须在 Web 层截断，
+        # 不能让单个请求把整份日志收进 StringIO 再放进一个 JSON 响应。
+        if cmd_name == 'log' and args:
+            from framework.terminal.cmd_core import MAX_LOG_LINES
+            try:
+                requested = int(args)
+            except ValueError:
+                return jsonify({'code': 400, 'msg': '日志行数必须是整数'}), 400
+            if requested < 1 or requested > MAX_LOG_LINES:
+                return jsonify({
+                    'code': 400,
+                    'msg': f'日志行数须在 1 到 {MAX_LOG_LINES} 之间',
+                }), 400
+
         # 捕获本线程 stdout（并标记为「远程调用」——全屏界面类命令据此拒绝并给出指引）。
         # 不用 contextlib.redirect_stdout：它替换全局 sys.stdout，会串写并发请求
         # 和后台线程的输出（审计 R10-P1）。

@@ -27,7 +27,7 @@ def register(ctx):
     def list_audit_logs():
         """获取审计日志"""
         page = int(request.args.get('page', 1))
-        size = min(int(request.args.get('size', 50)), 200)
+        size = max(1, min(int(request.args.get('size', 50)), 200))
         offset = (page - 1) * size
 
         try:
