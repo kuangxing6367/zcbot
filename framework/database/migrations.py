@@ -779,10 +779,28 @@ def backup_snapshot(database, tag: str = '', keep: int = 5) -> dict:
             out_dir, f"{_BACKUP_PREFIX}{stamp}{('-' + tag) if tag else ''}.db")
         try:
             database.execute("VACUUM INTO %s", (target,))
-        except Exception:
+        except Exception as ve:
+            # 退化复制前必须把 WAL 中的已提交事务落到主库文件，否则副本会
+            # 静默丢掉那批提交，运维以为有回退点，按它恢复才发现数据少了。
+            try:
+                import sqlite3
+                conn = sqlite3.connect(path)
+                try:
+                    row = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+                finally:
+                    conn.close()
+                busy = int(row[0]) if row else 0
+            except Exception as ce:
+                busy = 1
+                logger.warning("数据库迁移: VACUUM INTO 失败后 WAL checkpoint 不可用: %s", ce)
+            wal_path = path + '-wal'
+            if busy and os.path.exists(wal_path) and os.path.getsize(wal_path) > 0:
+                return {'ok': False, 'kind': 'file', 'path': '',
+                        'note': f'VACUUM INTO 失败（{ve}）且 WAL 无法 checkpoint，'
+                                '副本不可信，已中止备份'}
             shutil.copy2(path, target)
-            logger.warning("数据库迁移: VACUUM INTO 不可用，已退化为文件复制备份"
-                           "（若库处于 WAL 模式，副本可能缺少未 checkpoint 的事务）")
+            logger.warning("数据库迁移: VACUUM INTO 不可用，已 checkpoint WAL 后退化为"
+                           "文件复制备份（%s）", ve)
         _prune_backups(out_dir, keep)
         logger.info("数据库迁移: 已备份到 %s", target)
         return {'ok': True, 'kind': 'file', 'path': target,
@@ -910,6 +928,11 @@ def approval_gap(migration: Migration, context: MigrationContext) -> str:
     if not (context.ticket or '').strip():
         return 'destructive 迁移必须提供变更单号（--approve <变更单号>）'
     return ''
+
+
+# 账本丢失但库已被用过时的统一闸门原因（锁前与锁内两道闸门口径一致）
+_LEDGER_WIPED_GAP = ('账本缺失但库内已有核心表和数据证据：需人工 baseline/授权'
+                     '后才可执行有损/重写迁移')
 
 
 # ── MySQL 命名锁 ──────────────────────────────────────────────
@@ -1222,6 +1245,32 @@ def run_pending(database, registry: Sequence[Migration],
     # 故首次接管允许一次性收敛，但明确告警并写入流水备注；此后的 destructive
     # 迁移一律走人工授权。等价于 Flyway 的 baselineOnMigrate。
     first_run = not rows
+    ledger_wiped_with_data = False
+    if first_run:
+        # 账本为空也可能是「已初始化过的库把账本/标记弄丢了」，不是全新安装。
+        # 区分两条线：
+        #   - 标记缺失 + 核心表齐全 + 有数据证据：账本/标记被删，禁止首次接管放行
+        #     destructive；
+        #   - 标记是 auto_init 在「标记缺失但库已被用过」时补写的（payload 带
+        #     evidence）：同样按账本缺失处理 —— 这条覆盖真实启动路径，启动前
+        #     auto_init 会先把标记补齐，run_pending 看到的并非 None。
+        # 从没建过账本的老库只有少数表，核心表不齐全，仍走首次接管收敛；
+        # 全新安装写入的标记没有 evidence 字段，不受影响。显式 reset 让位。
+        try:
+            from .init_db import _REQUIRED_TABLES
+            from .integrity import has_data_evidence, read_marker, reset_requested
+            marker = read_marker(database)
+            marker_backfilled = bool(marker and marker.get('evidence'))
+            present = sum(1 for t in _REQUIRED_TABLES if database.table_exists(t))
+            complete_core = present == len(_REQUIRED_TABLES)
+            suspicious = ((marker is None and complete_core) or marker_backfilled)
+            if (suspicious
+                    and not reset_requested(database)
+                    and has_data_evidence(database) is True):
+                ledger_wiped_with_data = True
+                first_run = False
+        except Exception as e:
+            logger.warning('数据库迁移: 首次接管数据证据检查失败，按首次接管继续: %s', e)
     if first_run:
         ctx = replace(ctx, allow_destructive=True, first_run=True,
                       reason=ctx.reason or '首次接管，历史迁移一次性收敛')
@@ -1232,6 +1281,11 @@ def run_pending(database, registry: Sequence[Migration],
                 "（含 destructive 级）：%s。此后新增的 destructive 迁移必须人工授权。",
                 ', '.join('v%d %s' % (m.version, m.name) for m in reg
                           if m.level == LEVEL_DESTRUCTIVE))
+    elif ledger_wiped_with_data:
+        report['ledger_wiped_with_data'] = True
+        logger.error(
+            "数据库迁移: 账本为空但库内已有核心表和数据，按账本缺失处理："
+            "有损/重写迁移必须人工 baseline/授权后才可执行")
 
     # 校验和漂移：已应用的迁移被改动 —— 报错、不重跑（不可变原则）
     reaccepted = []
@@ -1287,9 +1341,11 @@ def run_pending(database, registry: Sequence[Migration],
         report['elapsed_ms'] = int((time.time() - started) * 1000)
         return report
 
-    # 闸门在拿锁之前先判一次：拒绝得快，也不白占锁
-    gate = next((m for m in reg
-                 if m.version not in done and approval_gap(m, ctx)), None)
+    # 闸门在拿锁之前先判一次：拒绝得快，也不白占锁。账本缺失场景要放行
+    # additive（老库升级不能卡在半途），有损/重写留给循环里那道专用闸门。
+    gate = (None if ledger_wiped_with_data else
+            next((m for m in reg
+                  if m.version not in done and approval_gap(m, ctx)), None))
     if gate is not None:
         reason = approval_gap(gate, ctx)
         report['ok'] = False
@@ -1333,6 +1389,7 @@ def run_pending(database, registry: Sequence[Migration],
                     # 锁等待期间别的节点已接管：撤销首次接管授权，重新过闸门
                     ctx = base_ctx
                     report['first_run'] = False
+                    ledger_wiped_with_data = False
             report['pending'] = [
                 {'version': m.version, 'name': m.name, 'description': m.description,
                  'level': m.level}
@@ -1343,6 +1400,17 @@ def run_pending(database, registry: Sequence[Migration],
                 if m.version in done:
                     report['skipped'] += 1
                     continue
+                if ledger_wiped_with_data and m.level in (LEVEL_DESTRUCTIVE, LEVEL_REWRITE):
+                    gap = _LEDGER_WIPED_GAP
+                    report['ok'] = False
+                    report['blocked'].append({
+                        'version': m.version, 'name': m.name,
+                        'level': m.level, 'reason': gap})
+                    _record_run(database, m, ctx, _now(), 0, False,
+                                error=f'blocked: {gap}')
+                    logger.error("数据库迁移被账本缺失闸门拦下: v%d %s — %s",
+                                 m.version, m.name, gap)
+                    break
                 gap = approval_gap(m, ctx)
                 if gap:
                     report['ok'] = False
@@ -1365,8 +1433,17 @@ def run_pending(database, registry: Sequence[Migration],
                         logger.info("数据库迁移: v%d 执行前备份完成 — %s",
                                     m.version, snap.get('note'))
                     else:
+                        reason = ('执行前备份失败，已中止有损迁移: '
+                                  f"{snap.get('note') or '无可用快照'}")
+                        report['ok'] = False
+                        report['blocked'].append({
+                            'version': m.version, 'name': m.name,
+                            'level': m.level, 'reason': reason})
+                        _record_run(database, m, ctx, _now(), 0, False,
+                                    error=f'blocked: {reason}')
                         logger.error("数据库迁移: v%d 执行前备份未完成 — %s",
                                      m.version, snap.get('note'))
+                        break
 
                 csum = checksum_of(m) if report['ledger'] else ''
                 started_at = _now()

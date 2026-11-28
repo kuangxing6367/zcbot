@@ -663,6 +663,10 @@ def _replace_now(sql: str, params: tuple = None) -> tuple:
     将 SQL 中的 NOW() 替换为 ?，并按位置插入当前时间参数。
     SQLite 模式专用：NOW() 可能出现在语句中间（如 SET token_created_at = NOW(), ... WHERE id = %s），
     必须按占位符出现顺序与原参数交错插入，否则参数错位。
+
+    扫描口径与 _convert_placeholders 一致：单/双引号内的 `%s` 与 `NOW()` 是
+    字面量，不能占参数、也不能被改写成 `?`。否则 `tag='%s'` 会先吃掉真实参数，
+    后面的 WHERE 占位符拿不到值，UPDATE 静默匹配 0 行。
     """
     import datetime
     if 'NOW()' not in sql.upper():
@@ -670,28 +674,52 @@ def _replace_now(sql: str, params: tuple = None) -> tuple:
 
     now_str = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
-    # 从左到右扫描：%s → 原参数，NOW() → 时间参数，交错生成
-    tokens = re.split(r'(%s|NOW\(\))', sql, flags=re.IGNORECASE)
-    new_sql_parts = []
+    out = []
     new_params = []
     param_iter = iter(params) if params else iter(())
-
-    for tok in tokens:
-        if not tok:
+    i, n = 0, len(sql)
+    in_str = False
+    quote = None
+    while i < n:
+        ch = sql[i]
+        if in_str:
+            out.append(ch)
+            if ch == '\\' and i + 1 < n:        # 反斜杠转义（MySQL 风格）
+                out.append(sql[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                if i + 1 < n and sql[i + 1] == quote:   # '' 转义
+                    out.append(sql[i + 1])
+                    i += 2
+                    continue
+                in_str = False
+                quote = None
+            i += 1
             continue
-        if tok == '%s':
+        if ch in ("'", '"'):
+            in_str = True
+            quote = ch
+            out.append(ch)
+            i += 1
+            continue
+        if ch == '%' and i + 1 < n and sql[i + 1] == 's':
             try:
                 new_params.append(next(param_iter))
             except StopIteration:
                 new_params.append(None)
-            new_sql_parts.append('?')
-        elif tok.upper() == 'NOW()':
+            out.append('?')
+            i += 2
+            continue
+        if sql[i:i + 5].upper() == 'NOW()':
             new_params.append(now_str)
-            new_sql_parts.append('?')
-        else:
-            new_sql_parts.append(tok)
+            out.append('?')
+            i += 5
+            continue
+        out.append(ch)
+        i += 1
 
-    return ''.join(new_sql_parts), tuple(new_params)
+    return ''.join(out), tuple(new_params)
 
 
 def _translate_sql_for_sqlite(sql: str) -> str:

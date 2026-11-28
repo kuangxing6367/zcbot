@@ -417,6 +417,11 @@ def _backup_config() -> dict:
     # 但空间探测、.part 写盘、读回复核、轮转全部照走——那才是防炸盘的闸门。
     cfg['enabled'] = True
     cfg['allow_large'] = True
+    # 源库已损坏（正是 quick_check 不通过才进入恢复）。用健康库的 sqlite
+    # 校验口径去验损坏源的裸副本必然失败，run_backup 会删掉副本返回失败，
+    # 于是 A/B/C 组合一个都跑不到。这里留的是「未验证的损坏留档」：体积、
+    # CRC、空间探测、轮转照走，但不拿坏库自己的 quick_check 否定留档。
+    cfg['verify_sqlite'] = False
     return cfg
 
 
@@ -450,6 +455,10 @@ def _backup_before_repair(db_path: str, home=None, backup_fn=None) -> dict:
                 'note': '%s: %s' % (type(e).__name__, e)}
     report.setdefault('ok', str(report.get('status', 'failed')) == 'ok')
     report.setdefault('path', '')
+    if report.get('ok'):
+        report['verified'] = False
+        report['note'] = ((report.get('note') or '')
+                          + '；源库已损坏，副本仅作未验证留档')
     return report
 
 

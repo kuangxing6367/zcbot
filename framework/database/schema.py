@@ -474,43 +474,47 @@ def _rebuild_sqlite_text_column(database, table, column):
     # 1) 重命名旧表
     old = f"{table}__idtype_old"
     new = f"{table}__idtype_new"
-    database.execute(f"ALTER TABLE {table} RENAME TO {old}")
 
-    # 2) 构造新表 DDL：仅替换目标列类型为 TEXT，其余列定义与约束原样保留
-    lines = []
-    for r in col_defs:
-        name = r['name']
-        typ = r['type']
-        notnull = ' NOT NULL' if r.get('notnull') else ''
-        dflt = r.get('dflt_value')
-        pk = r.get('pk')
-        # 目标列 → TEXT；主键列保持 INTEGER PRIMARY KEY AUTOINCREMENT（自增语义）
-        if name == column:
-            lines.append(f"    {name} TEXT{notnull}")
-        elif pk:
-            lines.append(f"    {name} INTEGER PRIMARY KEY AUTOINCREMENT")
-        else:
-            default_sql = ''
-            if dflt is not None:
-                if isinstance(dflt, str) and dflt.startswith("'") and dflt.endswith("'"):
-                    default_sql = f" DEFAULT {dflt}"
-                else:
-                    default_sql = f" DEFAULT {dflt}"
-            lines.append(f"    {name} {typ}{notnull}{default_sql}")
-    # 原表可能有表级约束（UNIQUE/CHECK/PRIMARY KEY 等），从 sqlite_master 的
-    # CREATE 语句中正则提取（SQLite 存储的 SQL 是单行拼接，不能用 splitlines）
-    row = database.query_one(
-        "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (old,))
-    src_sql = (row or {}).get('sql') or ''
-    import re as _re
-    for m in _re.finditer(r'\b(UNIQUE\s*\([^)]*\)|CHECK\s*\([^)]*\)|PRIMARY\s+KEY\s*\([^)]*\))',
-                          src_sql, _re.IGNORECASE):
-        lines.append(f"    {m.group(0)}")
-    # IF NOT EXISTS：重建流程失败重入时（上一次异常后 __idtype_new 可能残留），
-    # 无 IF NOT EXISTS 会直接报 "table already exists" 掩盖真实原因。
-    new_ddl = f"CREATE TABLE IF NOT EXISTS {new} (\n" + ",\n".join(lines) + "\n)"
+    # 重建序列必须整体原子：SQLite 的 DDL 参与事务，任一步失败都回滚到
+    # 「旧表原名 + 原数据」。旧实现每步独立提交，改名失败后再手工删新表、
+    # 改回旧表名，此时旧表已被 DROP，恢复必然失败且原表再也查不到。
+    with database.transaction():
+        database.execute(f"ALTER TABLE {table} RENAME TO {old}")
 
-    try:
+        # 2) 构造新表 DDL：仅替换目标列类型为 TEXT，其余列定义与约束原样保留
+        lines = []
+        for r in col_defs:
+            name = r['name']
+            typ = r['type']
+            notnull = ' NOT NULL' if r.get('notnull') else ''
+            dflt = r.get('dflt_value')
+            pk = r.get('pk')
+            # 目标列 → TEXT；主键列保持 INTEGER PRIMARY KEY AUTOINCREMENT（自增语义）
+            if name == column:
+                lines.append(f"    {name} TEXT{notnull}")
+            elif pk:
+                lines.append(f"    {name} INTEGER PRIMARY KEY AUTOINCREMENT")
+            else:
+                default_sql = ''
+                if dflt is not None:
+                    if isinstance(dflt, str) and dflt.startswith("'") and dflt.endswith("'"):
+                        default_sql = f" DEFAULT {dflt}"
+                    else:
+                        default_sql = f" DEFAULT {dflt}"
+                lines.append(f"    {name} {typ}{notnull}{default_sql}")
+        # 原表可能有表级约束（UNIQUE/CHECK/PRIMARY KEY 等），从 sqlite_master 的
+        # CREATE 语句中正则提取（SQLite 存储的 SQL 是单行拼接，不能用 splitlines）
+        row = database.query_one(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (old,))
+        src_sql = (row or {}).get('sql') or ''
+        import re as _re
+        for m in _re.finditer(r'\b(UNIQUE\s*\([^)]*\)|CHECK\s*\([^)]*\)|PRIMARY\s+KEY\s*\([^)]*\))',
+                              src_sql, _re.IGNORECASE):
+            lines.append(f"    {m.group(0)}")
+        # IF NOT EXISTS：重建流程失败重入时（上一次异常后 __idtype_new 可能残留），
+        # 无 IF NOT EXISTS 会直接报 "table already exists" 掩盖真实原因。
+        new_ddl = f"CREATE TABLE IF NOT EXISTS {new} (\n" + ",\n".join(lines) + "\n)"
+
         # 先清理上一次重建失败可能残留的 __idtype_new：不清就直接 CREATE 会因
         # 表已存在而失败；若残留表结构恰好兼容，还会把上一次的脏行留在新表里。
         database.execute(f"DROP TABLE IF EXISTS {new}")
@@ -527,17 +531,6 @@ def _rebuild_sqlite_text_column(database, table, column):
                 logger.debug('[_rebuild_sqlite_text_column] 捕获异常后按降级路径继续: %s', _exc)
         logger.info(
             f"数据库迁移: {table}.{column} 声明 {cur} → TEXT（重建表保留数据）")
-    except Exception:
-        # 回滚：删除新表，恢复旧表名
-        try:
-            database.execute(f"DROP TABLE IF EXISTS {new}")
-        except Exception as _exc:
-            logger.debug('[_rebuild_sqlite_text_column] 捕获异常后按降级路径继续: %s', _exc)
-        try:
-            database.execute(f"ALTER TABLE {old} RENAME TO {table}")
-        except Exception as _exc:
-            logger.debug('[_rebuild_sqlite_text_column] 捕获异常后按降级路径继续: %s', _exc)
-        raise
 
 
 def _migrate_commands_unique_index(database):
