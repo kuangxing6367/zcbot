@@ -264,9 +264,9 @@ def register(ctx):
             if k in allowed and allowed[k] is not None:
                 allowed[k] = str(allowed[k]).strip()
 
-        merged = dict(_read_yaml_section(section))
-        merged.update(allowed)
-        if not _update_yaml_section(section, merged):
+        # 只传本次改动：段内其他键由 _update_yaml_section 在锁内从磁盘重读后合并，
+        # 避免并发写同一段时把调用前读到的旧值写回去（审计 R10-P1）。
+        if not _update_yaml_section(section, allowed):
             return jsonify({'code': 500, 'msg': '写入 config.yaml 失败'}), 500
 
         # 同步内存配置（端口/监听地址改动需重启生效，access_token 立即生效）
@@ -489,7 +489,9 @@ def register(ctx):
             if errors:
                 return jsonify({'code': 400, 'msg': '配置校验失败，未写入文件：'
                                                    + '；'.join(str(i) for i in errors[:3])}), 400
-            if not _update_yaml_section(section, merged):
+            # merged 仅用于写盘前校验；落盘只传本次改动，合并由写锁内的
+            # _update_yaml_section 重做，防止并发 PUT 互相吞掉对方字段。
+            if not _update_yaml_section(section, values):
                 return jsonify({'code': 500, 'msg': '写入 config.yaml 失败'}), 500
 
         # 写盘成功后再应用到运行中的框架（内存配置 + 运行时副作用），并回报哪些字段即时生效

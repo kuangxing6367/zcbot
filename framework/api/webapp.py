@@ -304,18 +304,62 @@ def create_web_app(framework) -> Flask:
     # ---- 登录防爆破（内存限速：同一 IP 10 分钟内最多失败 5 次）----
     _login_failures = {}  # ip -> list[timestamp]
     _login_lock = threading.Lock()
+    _LOGIN_FAIL_WINDOW = 600
+    _LOGIN_FAIL_LIMIT = 5
+    _LOGIN_FAIL_MAX = 4096   # 唯一失败 IP 的总量上限（与 _auth_failures 同口径）
+    # 运维/回归测试可直接观察这张表，与 app.dual_auth 的暴露方式一致。
+    app._login_failures = _login_failures
 
-    def _check_login_rate(ip: str) -> bool:
+    def _trim_login_failures(ip: str, now: float) -> list:
+        """须在 _login_lock 内调用：只裁剪指定 IP 的窗口。"""
+        ts = [t for t in _login_failures.get(ip, []) if now - t < _LOGIN_FAIL_WINDOW]
+        if ts:
+            _login_failures[ip] = ts
+        else:
+            _login_failures.pop(ip, None)
+        return ts
+
+    def _evict_login_failures(now: float):
+        """须在 _login_lock 内调用：先淘汰过期 IP，再按最后失败时间硬截断。"""
+        if len(_login_failures) <= _LOGIN_FAIL_MAX:
+            return
+        stale = [k for k, v in _login_failures.items()
+                 if not v or now - v[-1] >= _LOGIN_FAIL_WINDOW]
+        for k in stale:
+            _login_failures.pop(k, None)
+        while len(_login_failures) > _LOGIN_FAIL_MAX:
+            oldest = min(_login_failures,
+                         key=lambda k: (_login_failures[k][-1]
+                                        if _login_failures[k] else 0))
+            _login_failures.pop(oldest, None)
+
+    def _login_rate_gate(ip: str) -> bool:
+        """检查与记账合并在同一临界区：通过即预留一次失败额度（审计 R10-P1）。
+
+        此前先 _check_login_rate 再 _record_login_failure，两个独立锁窗口让同一 IP
+        的整批并发请求都能通过检查；现在并发批次最多只有 5 个请求进入密码校验。
+        """
         now = time.time()
         with _login_lock:
-            ts_list = [t for t in _login_failures.get(ip, []) if now - t < 600]
-            return len(ts_list) < 5
+            ts = _trim_login_failures(ip, now)
+            if len(ts) >= _LOGIN_FAIL_LIMIT:
+                return False
+            _login_failures.setdefault(ip, []).append(now)
+            _evict_login_failures(now)
+            return True
+
+    def _check_login_rate(ip: str) -> bool:
+        """兼容旧调用：只判断不记账；登录路径改用 _login_rate_gate。"""
+        now = time.time()
+        with _login_lock:
+            return len(_trim_login_failures(ip, now)) < _LOGIN_FAIL_LIMIT
 
     def _record_login_failure(ip: str):
         now = time.time()
         with _login_lock:
             _login_failures.setdefault(ip, []).append(now)
-            _login_failures[ip] = [t for t in _login_failures[ip] if now - t < 600]
+            _trim_login_failures(ip, now)
+            _evict_login_failures(now)
 
     def _clear_login_failures(ip: str):
         with _login_lock:
@@ -824,6 +868,7 @@ def create_web_app(framework) -> Flask:
         _hash_token=_hash_token,
         # 限速 / 登录防爆破
         _check_login_rate=_check_login_rate,
+        _login_rate_gate=_login_rate_gate,
         _record_login_failure=_record_login_failure,
         _clear_login_failures=_clear_login_failures,
         _check_public_rate=_check_public_rate,

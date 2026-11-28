@@ -3,11 +3,14 @@
 
 依赖 helper 经 ctx 分发（_github_url_candidates / _download_and_extract_plugin 等）。
 """
+import functools
 import json
 import logging
 import os
 import re
+import secrets
 import shutil
+import threading
 import time
 import zipfile
 
@@ -18,6 +21,42 @@ from flask import jsonify, request
 from framework import net as _net
 
 logger = logging.getLogger('zcbot')
+
+# 同一插件的安装/更新必须串行：两处流程都会把 target_dir 挪到备份目录后重新下载，
+# 没有互斥时第二次备份名撞车、回滚会混进另一版本的文件（审计 R10-P1）。
+_PLUGIN_LOCKS_GUARD = threading.Lock()
+_PLUGIN_LOCKS = {}
+
+
+def _plugin_op_lock(name):
+    with _PLUGIN_LOCKS_GUARD:
+        return _PLUGIN_LOCKS.setdefault(str(name), threading.Lock())
+
+
+def _unique_backup_dir(target_dir):
+    """生成不重名的备份路径（秒级时间戳 + 随机后缀，先确认磁盘上不存在）。"""
+    while True:
+        candidate = f"{target_dir}.bak.{int(time.time())}.{secrets.token_hex(4)}"
+        if not os.path.exists(candidate):
+            return candidate
+
+
+def _serialized_plugin_update(fn):
+    @functools.wraps(fn)
+    def wrapped(*args, **kwargs):
+        name = args[0] if args else kwargs.get('plugin_name', '')
+        with _plugin_op_lock(name):
+            return fn(*args, **kwargs)
+    return wrapped
+
+
+def _serialized_market_install(fn):
+    @functools.wraps(fn)
+    def wrapped(*args, **kwargs):
+        name = str((request.get_json(silent=True) or {}).get('name') or '')
+        with _plugin_op_lock(name):
+            return fn(*args, **kwargs)
+    return wrapped
 
 
 def register(ctx):
@@ -222,6 +261,7 @@ def register(ctx):
 
     @app.route('/api/plugins/<plugin_name>/update', methods=['POST'])
     @require_super
+    @_serialized_plugin_update
     def update_plugin_from_github(plugin_name):
         """从 GitHub 更新插件代码（仅超级管理员）"""
         admin = request.admin
@@ -254,7 +294,7 @@ def register(ctx):
 
             backup_dir = None
             if os.path.isdir(target_dir):
-                backup_dir = target_dir + f'.bak.{int(time.time())}'
+                backup_dir = _unique_backup_dir(target_dir)
                 shutil.move(target_dir, backup_dir)
 
             try:
@@ -407,6 +447,7 @@ def register(ctx):
 
     @app.route('/api/plugins/market/install', methods=['POST'])
     @require_super
+    @_serialized_market_install
     def plugin_market_install():
         """从市场安装插件（下载 ZIP 到插件目录并加载，仅超级管理员）"""
         admin = request.admin
@@ -436,7 +477,7 @@ def register(ctx):
             backup_dir = None
             if os.path.isdir(target_dir) and os.listdir(target_dir):
                 framework.plugin_loader.unload_plugin(plugin_name)
-                backup_dir = target_dir + f'.bak.{int(time.time())}'
+                backup_dir = _unique_backup_dir(target_dir)
                 shutil.move(target_dir, backup_dir)
 
             ok, msg = _download_and_extract_plugin(repo, branch, sub_path, target_dir)

@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import sys
 import tempfile
 import zipfile
@@ -212,54 +213,75 @@ def make_app_helpers(framework, db, plugins_dir) -> dict:
         return lines
 
     def _update_yaml_section(section: str, values: dict) -> bool:
-        """重写 config.yaml 中指定段（保留其他段及注释），返回是否成功。"""
+        """重写 config.yaml 中指定段（保留其他段及注释），返回是否成功。
+
+        读原文、合并、落盘三步共用 config 模块的写锁：所有写接口都经这里落盘，
+        并发改不同段不再按各自读到的旧内容互相覆盖。写盘改为同目录临时文件 +
+        os.replace，并发 GET 不会读到被 open('w') 截断的半截 YAML（审计 R10-P1）。
+        """
+        from framework.api.config import _CONFIG_WRITE_LOCK
         path = _yaml_config_path()
-        if not os.path.isfile(path):
-            return False
-        try:
-            with open(path, 'r', encoding='utf-8') as f:
-                lines = f.readlines()
-        except Exception as _exc:
-            logger.debug('[_update_yaml_section] 捕获异常后按降级路径继续: %s', _exc)
-            return False
+        with _CONFIG_WRITE_LOCK:
+            if not os.path.isfile(path):
+                return False
+            try:
+                with open(path, 'r', encoding='utf-8') as f:
+                    lines = f.readlines()
+            except Exception as _exc:
+                logger.debug('[_update_yaml_section] 捕获异常后按降级路径继续: %s', _exc)
+                return False
 
-        start = None
-        for i, line in enumerate(lines):
-            stripped = line.strip()
-            if stripped and not stripped.startswith('#') and not stripped.startswith('---'):
-                m = re.match(rf'^({re.escape(section)})\s*:', stripped)
-                if m and not m.group(0)[len(section) + 1:].lstrip().startswith(('{', '[')):
-                    start = i
+            start = None
+            for i, line in enumerate(lines):
+                stripped = line.strip()
+                if stripped and not stripped.startswith('#') and not stripped.startswith('---'):
+                    m = re.match(rf'^({re.escape(section)})\s*:', stripped)
+                    if m and not m.group(0)[len(section) + 1:].lstrip().startswith(('{', '[')):
+                        start = i
+                        break
+            if start is None:
+                return False
+
+            end = len(lines)
+            for j in range(start + 1, len(lines)):
+                stripped = lines[j].strip()
+                if stripped and not stripped.startswith('#') and not stripped.startswith('---') \
+                        and not lines[j][:1].isspace():
+                    end = j
                     break
-        if start is None:
-            return False
 
-        end = len(lines)
-        for j in range(start + 1, len(lines)):
-            stripped = lines[j].strip()
-            if stripped and not stripped.startswith('#') and not stripped.startswith('---') \
-                    and not lines[j][:1].isspace():
-                end = j
-                break
+            merged = dict(_read_yaml_section(section))
+            merged.update(values or {})
+            # WebUI 提交的是明文凭据，落盘前加密；已加密值 / ${VAR} / 脱敏占位符会自动跳过。
+            try:
+                from framework import secretbox
+                secretbox.encrypt_config_secrets(merged)
+            except Exception as _exc:
+                logger.debug('[_update_yaml_section] 凭据加密跳过: %s', _exc)
 
-        merged = dict(_read_yaml_section(section))
-        merged.update(values or {})
-        # WebUI 提交的是明文凭据，落盘前加密；已加密值 / ${VAR} / 脱敏占位符会自动跳过。
-        try:
-            from framework import secretbox
-            secretbox.encrypt_config_secrets(merged)
-        except Exception as _exc:
-            logger.debug('[_update_yaml_section] 凭据加密跳过: %s', _exc)
-
-        new_lines = [f"{section}:\n"] + _yaml_block_lines(merged, indent=2, level=1)
-        lines[start:end] = new_lines
-        try:
-            with open(path, 'w', encoding='utf-8') as f:
-                f.writelines(lines)
-            return True
-        except Exception as _exc:
-            logger.debug('[_update_yaml_section] 捕获异常后按降级路径继续: %s', _exc)
-            return False
+            new_lines = [f"{section}:\n"] + _yaml_block_lines(merged, indent=2, level=1)
+            lines[start:end] = new_lines
+            tmp_path = None
+            try:
+                fd, tmp_path = tempfile.mkstemp(
+                    prefix='.config.yaml.', dir=os.path.dirname(path) or '.')
+                with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                    f.writelines(lines)
+                try:
+                    shutil.copymode(path, tmp_path)
+                except Exception:
+                    pass
+                os.replace(tmp_path, path)
+                return True
+            except Exception as _exc:
+                logger.debug('[_update_yaml_section] 捕获异常后按降级路径继续: %s', _exc)
+                return False
+            finally:
+                if tmp_path and os.path.exists(tmp_path):
+                    try:
+                        os.unlink(tmp_path)
+                    except OSError:
+                        pass
 
     def _read_market_sources_custom() -> list:
         """读取用户自定义插件源列表（存 system_config 表）"""

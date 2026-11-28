@@ -2,10 +2,12 @@
 框架版本检查与源码更新（自 framework_ops.py 剥离）
 check_update / update_from_zip 白名单覆盖，用户数据一律跳过。
 """
+import functools
 import logging
 import os
 import shutil
 import tempfile
+import threading
 import zipfile
 
 import requests
@@ -19,6 +21,18 @@ from framework.security.archive import (
 )
 
 logger = logging.getLogger('zcbot')
+
+# 源码更新会整片替换 framework/、core_plugins/ 等白名单目录；两个并发请求
+# 交错 rmtree/copytree 会写出混合版本，必须进程内串行（审计 R10-P1）。
+_UPDATE_LOCK = threading.Lock()
+
+
+def _serialized_update(fn):
+    @functools.wraps(fn)
+    def wrapped(*args, **kwargs):
+        with _UPDATE_LOCK:
+            return fn(*args, **kwargs)
+    return wrapped
 
 
 def register(ctx):
@@ -184,6 +198,7 @@ def register(ctx):
 
     @app.route('/api/framework/update', methods=['POST'])
     @require_super
+    @_serialized_update
     def update_framework():
         """
         从 GitHub 更新框架源码到指定版本（默认最新 Release）
@@ -242,22 +257,49 @@ def register(ctx):
                 entries = [e for e in os.listdir(tmp_dir) if os.path.isdir(os.path.join(tmp_dir, e))]
                 src_root = os.path.join(tmp_dir, entries[0]) if entries else tmp_dir
 
-                # 覆盖白名单内的代码/配置文件
+                # 先在临时目录备齐全部白名单项，再逐项原子替换：不再对目标
+                # 目录先 rmtree 再复制，避免中途失败留下混合/半截文件树。
+                stage_root = os.path.join(tmp_dir, 'staged')
+                old_root = os.path.join(tmp_dir, 'replaced')
                 updated = []
+                swaps = []
                 for name in os.listdir(src_root):
                     if name not in _FW_UPDATE_INCLUDE:
                         continue  # 保护 plugins/ data/ config.yaml 等用户数据
                     src = os.path.join(src_root, name)
-                    dst = os.path.join(root, name)
+                    staged = os.path.join(stage_root, name)
                     if os.path.isdir(src):
-                        # 删除旧目录再整体复制，避免残留旧文件
+                        shutil.copytree(src, staged)
+                    elif os.path.isfile(src):
+                        os.makedirs(os.path.dirname(staged), exist_ok=True) if os.path.dirname(staged) else None
+                        shutil.copy2(src, staged)
+                    else:
+                        continue
+                    updated.append(name)
+                try:
+                    for name in updated:
+                        dst = os.path.join(root, name)
+                        staged = os.path.join(stage_root, name)
+                        old = os.path.join(old_root, name.replace(os.sep, '_').replace('/', '_'))
+                        if os.path.lexists(dst):
+                            os.makedirs(os.path.dirname(old), exist_ok=True)
+                            shutil.move(dst, old)
+                        else:
+                            old = None
+                        parent = os.path.dirname(dst)
+                        if parent:
+                            os.makedirs(parent, exist_ok=True)
+                        shutil.move(staged, dst)
+                        swaps.append((dst, old))
+                except Exception:
+                    for dst, old in reversed(swaps):
                         if os.path.isdir(dst):
                             shutil.rmtree(dst, ignore_errors=True)
-                        shutil.copytree(src, dst)
-                    elif os.path.isfile(src):
-                        os.makedirs(os.path.dirname(dst), exist_ok=True) if os.path.dirname(dst) else None
-                        shutil.copy2(src, dst)
-                    updated.append(name)
+                        elif os.path.lexists(dst):
+                            os.unlink(dst)
+                        if old and os.path.lexists(old):
+                            shutil.move(old, dst)
+                    raise
 
                 # 新版本可能引入新增依赖：自动安装缺失项（不覆盖已安装包）
                 dep_error = None

@@ -114,9 +114,9 @@ def register(ctx):
         # 写回 config.yaml：复用 webapp 里那套「按行替换、保注释保键序」的写法，
         # 不自己 yaml.dump —— 那会把用户手写的注释与键序全冲掉。
         try:
-            section = dict(ctx._read_yaml_section('database') or {})
-            section['backup'] = conf
-            if not ctx._update_yaml_section('database', section):
+            # 只传 backup 子段：database 段的其余内容由 ctx._update_yaml_section
+            # 在同一把写锁内重读合并，避免并发配置写互相覆盖（审计 R10-P1）。
+            if not ctx._update_yaml_section('database', {'backup': conf}):
                 raise RuntimeError('写入 config.yaml 失败')
         except Exception as e:
             # 写盘失败就只在内存生效 —— 要说清楚，不能让人以为重启后还在

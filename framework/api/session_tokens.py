@@ -40,14 +40,15 @@ from flask import Response, jsonify, request
 logger = logging.getLogger('zcbot')
 
 _lock = threading.Lock()
-_pending = {}    # ip -> {'master': str, 'issued_at': float}        握手态（未确认）
+_pending = {}    # ip -> [{'master': str, 'issued_at': float}, ...]  握手态（未确认）
 _sessions = {}   # sid -> {'tokens': set, 'expires_at': float, 'ip': str}
 
 _DEFAULT_TTL = 1800          # 固定 30 分钟
 _DEFAULT_TOKENS = 6
 _PENDING_TTL = 120           # 握手态有效期
 _MAX_SESSIONS = 4096
-_MAX_PENDING = 4096
+_MAX_PENDING = 4096          # 所有 IP 合计的握手态上限
+_MAX_PENDING_PER_IP = 8      # 同 IP 多标签页/NAT 可并行握手，但不能无界堆积
 
 
 def _split_even(s: str, n: int) -> list:
@@ -57,55 +58,75 @@ def _split_even(s: str, n: int) -> list:
 
 
 def _purge(now: float):
-    for k in [k for k, v in _pending.items() if now - v['issued_at'] > _PENDING_TTL]:
-        _pending.pop(k, None)
+    for ip, entries in list(_pending.items()):
+        fresh = [e for e in entries if now - e['issued_at'] <= _PENDING_TTL]
+        if fresh:
+            _pending[ip] = fresh
+        else:
+            _pending.pop(ip, None)
     for k in [k for k, v in _sessions.items() if v['expires_at'] <= now]:
         _sessions.pop(k, None)
     if len(_sessions) > _MAX_SESSIONS:
         for k in sorted(_sessions, key=lambda x: _sessions[x]['expires_at'])[:len(_sessions) // 2]:
             _sessions.pop(k, None)
-    if len(_pending) > _MAX_PENDING:
-        for k in list(_pending)[:len(_pending) // 2]:
-            _pending.pop(k, None)
+    total = sum(len(v) for v in _pending.values())
+    if total > _MAX_PENDING:
+        oldest = sorted(
+            (e['issued_at'], ip, e)
+            for ip, entries in _pending.items() for e in entries
+        )[:total // 2]
+        for _, ip, entry in oldest:
+            entries = _pending.get(ip)
+            if entries and entry in entries:
+                entries.remove(entry)
+            if not entries:
+                _pending.pop(ip, None)
 
 
 def issue_master(ip: str, master_bits: int = 2048) -> str:
-    """下发一个一次性主令牌（2048 位 = 256 字节 = 512 hex）"""
+    """下发一个一次性主令牌（2048 位 = 256 字节 = 512 hex）。
+
+    同一 IP 的每轮握手独立保存：两个标签页 / 同一 NAT 后的设备各自 confirm，
+    不会再让第二份 master 覆盖第一份（审计 R10-P1）。
+    """
     master = secrets.token_hex(max(1, master_bits // 8))
     now = time.time()
     with _lock:
         _purge(now)
-        _pending[ip] = {'master': master, 'issued_at': now}
+        entries = _pending.setdefault(ip, [])
+        entries.append({'master': master, 'issued_at': now})
+        if len(entries) > _MAX_PENDING_PER_IP:
+            del entries[:-_MAX_PENDING_PER_IP]
     return master
 
 
 def confirm(ip: str, tokens, ttl: int = _DEFAULT_TTL):
     """
-    校验客户端回传的 6 个令牌：与主令牌切分结果**集合一致**即通过（不依赖顺序）。
-    成功后保存令牌集并废弃主令牌；返回 sid，失败返回 None。
+    校验客户端回传的 6 个令牌：与任一未完成 master 的切分结果集合一致即通过
+    （不依赖顺序）。成功后只废弃命中的那一份 master 并保存令牌集；失败返回 None。
     """
     if not isinstance(tokens, (list, tuple)) or not tokens:
         return None
+    got = set(str(t) for t in tokens)
     now = time.time()
     with _lock:
         _purge(now)
-        entry = _pending.pop(ip, None)     # 主令牌一次性：无论成败都作废
-    if not entry:
-        return None
+        entries = _pending.get(ip) or []
+        matched = next((e for e in entries
+                        if got == set(_split_even(e['master'], _DEFAULT_TOKENS))), None)
+        if matched is None:
+            return None
+        _pending[ip].remove(matched)     # 主令牌一次性：命中后即作废，其他轮不受影响
+        if not _pending[ip]:
+            _pending.pop(ip, None)
 
-    expected = set(_split_even(entry['master'], _DEFAULT_TOKENS))
-    got = set(str(t) for t in tokens)
-    if got != expected:
-        return None
-
-    sid = secrets.token_urlsafe(24)
-    with _lock:
+        sid = secrets.token_urlsafe(24)
         _sessions[sid] = {
             'tokens': got,
             'expires_at': now + max(60, int(ttl)),
             'ip': ip,
         }
-    return sid
+        return sid
 
 
 def parse_header(value: str):
@@ -141,7 +162,8 @@ def stats() -> dict:
     now = time.time()
     with _lock:
         _purge(now)
-        return {'pending': len(_pending), 'active_sessions': len(_sessions)}
+        return {'pending': sum(len(v) for v in _pending.values()),
+                'active_sessions': len(_sessions)}
 
 
 def register(ctx):

@@ -1,8 +1,11 @@
 """
 认证接口：登录 / 登出 / 当前用户 / 改密 + 双请求防破解认证 + 安全黑名单
 """
+import functools
 import logging
 import secrets
+import threading
+import time
 
 import bcrypt
 from flask import jsonify, request
@@ -15,6 +18,38 @@ logger = logging.getLogger('zcbot')
 # 用于识别「仍在使用默认密码」的账号，WebUI 据此给出修改建议（建议，不强制）。
 # 注意：若 sql/init.sql 的默认管理员种子哈希变更，此处必须同步更新，否则识别失效。
 DEFAULT_ADMIN_PASSWORD_HASH = b'$2b$12$YsniVDvsFqQU0ENEUQNVhuVqpbr/e03SBWLSEcaUFkmeQzOaMujpq'
+
+# 同一管理员的登录写库串行化；按到达顺序识别「已被后一次登录覆盖」的旧响应。
+_LOGIN_STATE_LOCK = threading.Lock()
+_LOGIN_STATE_CHANGED = threading.Condition(_LOGIN_STATE_LOCK)
+_LOGIN_ACCOUNT_LOCKS = {}   # 用户名 -> 写库锁
+_LOGIN_SEQUENCES = {}       # 用户名 -> 最近到达序号
+_LOGIN_INFLIGHT = {}        # 用户名 -> 在途请求序号集合
+_LOGIN_CANDIDATES = {}      # 用户名 -> {已通过密码校验的序号: 时间}
+_LOGIN_CONFLICT_WINDOW = 2  # 秒：候选序号保留时间，覆盖「稍晚到达先返回」的情形
+
+
+def _track_login_attempt(fn):
+    """按用户名登记到达序号，并在请求结束时清理在途标记。"""
+    @functools.wraps(fn)
+    def wrapped(*args, **kwargs):
+        key = str((request.get_json(silent=True) or {}).get('username') or '').strip()
+        with _LOGIN_STATE_LOCK:
+            seq = _LOGIN_SEQUENCES.get(key, 0) + 1
+            _LOGIN_SEQUENCES[key] = seq
+            _LOGIN_ACCOUNT_LOCKS.setdefault(key, threading.Lock())
+            _LOGIN_INFLIGHT.setdefault(key, set()).add(seq)
+        try:
+            return fn(*args, _login_key=key, _login_seq=seq, **kwargs)
+        finally:
+            with _LOGIN_STATE_CHANGED:
+                inflight = _LOGIN_INFLIGHT.get(key)
+                if inflight is not None:
+                    inflight.discard(seq)
+                    if not inflight:
+                        _LOGIN_INFLIGHT.pop(key, None)
+                _LOGIN_STATE_CHANGED.notify_all()
+    return wrapped
 
 
 def _is_default_password(stored_hash):
@@ -43,8 +78,7 @@ def register(ctx):
     _sync_token_cookie = ctx._sync_token_cookie
     # 会话令牌哈希函数由 webapp 统一注入，保证「登录写入」与「校验读取」算法一致
     _hash_token = ctx._hash_token
-    _check_login_rate = ctx._check_login_rate
-    _record_login_failure = ctx._record_login_failure
+    _login_rate_gate = ctx._login_rate_gate
     _clear_login_failures = ctx._clear_login_failures
 
     # 文件管理员兜底：DB 侧任何认证失败（查询异常 / 无此账号 / 禁用 / 密码错）
@@ -81,12 +115,13 @@ def register(ctx):
     # ---- 认证接口 ----
 
     @app.route('/api/login', methods=['POST'])
-    def login():
+    @_track_login_attempt
+    def login(_login_key='', _login_seq=0):
         """管理员登录"""
         client_ip = get_client_ip()
 
-        # 登录限速
-        if not _check_login_rate(client_ip):
+        # 登录限速：检查与记账原子完成，通过即占用一个失败额度（审计 R10-P1）。
+        if not _login_rate_gate(client_ip):
             return jsonify({'code': 429, 'msg': '尝试过于频繁，请 10 分钟后再试'}), 429
 
         data = request.get_json(silent=True) or {}
@@ -115,7 +150,6 @@ def register(ctx):
                 return fallback
             if db_query_failed:
                 return jsonify({'code': 500, 'msg': '服务器内部错误'}), 500
-            _record_login_failure(client_ip)
             audit_log(None, username, 'login', result='failure', error_message='用户不存在')
             return jsonify({'code': 401, 'msg': '用户名或密码错误'}), 401
 
@@ -124,7 +158,6 @@ def register(ctx):
             fallback = _try_file_admin(client_ip, username, password)
             if fallback is not None:
                 return fallback
-            _record_login_failure(client_ip)
             audit_log(row['id'], username, 'login', result='failure', error_message='账号已禁用')
             return jsonify({'code': 401, 'msg': '用户名或密码错误'}), 401
 
@@ -138,7 +171,6 @@ def register(ctx):
                 fallback = _try_file_admin(client_ip, username, password)
                 if fallback is not None:
                     return fallback
-                _record_login_failure(client_ip)
                 audit_log(row['id'], username, 'login', result='failure', error_message='密码错误')
                 return jsonify({'code': 401, 'msg': '用户名或密码错误'}), 401
         except Exception as e:
@@ -152,30 +184,80 @@ def register(ctx):
         _clear_login_failures(client_ip)
         dual_auth.clear_soft_blacklist(client_ip)
 
-        # 生成 2048 位随机 token：明文只随响应 / Cookie 返回客户端，库里只存哈希。
-        # token 列显式置 NULL 是双保险（历史明文列恒空），token_hash 覆盖旧值即让
-        # 该账号此前的会话立即失效（一个管理员同一时刻只有一个有效会话）。
-        token = secrets.token_hex(1024)  # 2048 字符
-        token_hash = _hash_token(token)
-        db.execute(
-            "UPDATE admin_users SET token = NULL, token_hash = %s, "
-            "token_created_at = NOW(), last_login_at = NOW(), last_login_ip = %s WHERE id = %s",
-            (token_hash, get_client_ip(), row['id'])
-        )
-        audit_log(row['id'], username, 'login', result='success')
+        # 先登记候选（此时还没拿账号写库锁）。若登记放在锁内，后到的请求会先
+        # 阻塞在锁上，先到者等待时看不到它，两个请求会先后返回成功、前者 token
+        # 被覆盖失效。密码校验已通过才登记，密码错误的请求不会挤掉正常登录。
+        with _LOGIN_STATE_CHANGED:
+            candidates = _LOGIN_CANDIDATES.setdefault(_login_key, {})
+            now = time.monotonic()
+            for s, t in list(candidates.items()):
+                if now - t > _LOGIN_CONFLICT_WINDOW:
+                    candidates.pop(s, None)
+            candidates[_login_seq] = now
+            later = any(s > _login_seq for s in candidates)
+            # 更晚到达的请求还在密码校验中时短暂等它登记；它若密码错误就不会
+            # 成为候选，本次照常成功。正常单登录不等待。
+            deadline = now + 0.05
+            while (not later
+                   and any(s > _login_seq for s in _LOGIN_INFLIGHT.get(_login_key, ()))
+                   and time.monotonic() < deadline):
+                _LOGIN_STATE_CHANGED.wait(deadline - time.monotonic())
+                later = any(s > _login_seq for s in candidates)
+            _LOGIN_STATE_CHANGED.notify_all()
 
-        resp = jsonify({
-            'code': 0,
-            'msg': '登录成功',
-            'data': {
-                'token': token,
-                'username': username,
-                'role': row['role'],
-                'default_password': _is_default_password(row['password_hash']),
-            }
-        })
-        _sync_token_cookie(resp, token)
-        return resp
+        if later:
+            # 已有更新的登录在途：本响应若报成功，其 token 会立刻被后者
+            # 覆盖失效，用户看到「刚登录就掉线」。明确报冲突而不是假成功。
+            audit_log(row['id'], username, 'login', result='failure',
+                      error_message='同账号并发登录冲突')
+            return jsonify({'code': 409, 'msg':
+                            '该账号正在另一处登录，请稍后重试（本次登录未生效）'}), 409
+
+        with _LOGIN_STATE_LOCK:
+            account_lock = _LOGIN_ACCOUNT_LOCKS.setdefault(_login_key, threading.Lock())
+
+        with account_lock:
+            # 等账号写库锁期间可能又有更晚的请求通过密码校验并登记，写库前复核一次。
+            with _LOGIN_STATE_LOCK:
+                if any(s > _login_seq for s in _LOGIN_CANDIDATES.get(_login_key, ())):
+                    audit_log(row['id'], username, 'login', result='failure',
+                              error_message='同账号并发登录冲突')
+                    return jsonify({'code': 409, 'msg':
+                                    '该账号正在另一处登录，请稍后重试（本次登录未生效）'}), 409
+
+            # 生成 2048 位随机 token：明文只随响应 / Cookie 返回客户端，库里只存哈希。
+            # token 列显式置 NULL 是双保险（历史明文列恒空），token_hash 覆盖旧值即让
+            # 该账号此前的会话立即失效（一个管理员同一时刻只有一个有效会话）。
+            token = secrets.token_hex(1024)  # 2048 字符
+            token_hash = _hash_token(token)
+            db.execute(
+                "UPDATE admin_users SET token = NULL, token_hash = %s, "
+                "token_created_at = NOW(), last_login_at = NOW(), last_login_ip = %s WHERE id = %s",
+                (token_hash, get_client_ip(), row['id'])
+            )
+            # 返回前复核：库里的 token_hash 必须仍是本次写入值，防止别的写路径
+            # （另一进程、改密）覆盖后仍把已失效凭据当成功返回（审计 R10-P1）。
+            stored = db.query_one(
+                "SELECT token_hash FROM admin_users WHERE id = %s", (row['id'],))
+            if not stored or str(stored.get('token_hash') or '') != str(token_hash):
+                audit_log(row['id'], username, 'login', result='failure',
+                          error_message='登录凭据已被覆盖')
+                return jsonify({'code': 409, 'msg':
+                                '该账号的会话已被另一处登录替换，请重新登录'}), 409
+            audit_log(row['id'], username, 'login', result='success')
+
+            resp = jsonify({
+                'code': 0,
+                'msg': '登录成功',
+                'data': {
+                    'token': token,
+                    'username': username,
+                    'role': row['role'],
+                    'default_password': _is_default_password(row['password_hash']),
+                }
+            })
+            _sync_token_cookie(resp, token)
+            return resp
 
     @app.route('/api/logout', methods=['POST'])
     @require_auth
