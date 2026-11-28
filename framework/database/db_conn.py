@@ -224,8 +224,9 @@ class DatabaseConnMixin:
             # 但完全免去每次写都 fsync 的开销，写入吞吐显著提升（事件缓冲 / 高频统计写受益最大）。
             conn.execute("PRAGMA synchronous=NORMAL")
             conn.execute("PRAGMA foreign_keys=ON")
-            conn.execute("PRAGMA busy_timeout=5000")
+            conn.execute("PRAGMA busy_timeout=30000")
             conn.execute("PRAGMA wal_autocheckpoint=2000")  # 调大 checkpoint 间隔，降低写放大
+            conn.execute("PRAGMA journal_size_limit=67108864")  # 64MiB，限制 WAL 无界增长
             self._local.conn = conn
             self._track_sqlite_conn(conn)
         return conn
