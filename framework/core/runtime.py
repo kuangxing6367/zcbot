@@ -15,6 +15,19 @@ from framework.memory import log_malloc_hint, process_memory_snapshot, trim_memo
 
 logger = logging.getLogger('zcbot')
 
+
+def _mark_startup_degraded(host, reason: str) -> None:
+    """记录一条启动降级原因（失败即降级，不再无条件就绪）。
+
+    调用点几乎都在 except 分支里：宿主若没有 startup_degraded（替身对象、
+    或将来换了实现），直接 host.startup_degraded.append 会抛 AttributeError，
+    把「一个插件加载失败」放大成「剩余插件全部不加载」。因此按可选字段处理。
+    """
+    bucket = getattr(host, 'startup_degraded', None)
+    if isinstance(bucket, list):
+        bucket.append(reason)
+
+
 class FrameworkRuntimeMixin:
     """核心插件加载 / 依赖自愈 / 心跳·内存看门狗 / 内置任务"""
 
@@ -96,7 +109,7 @@ class FrameworkRuntimeMixin:
                     if scan_mode(self.config) == 'block':
                         reason = f"官方插件 [{name}] 源码静态检查未通过，跳过加载：{detail}"
                         logger.error(reason)
-                        self.startup_degraded.append(reason)
+                        _mark_startup_degraded(self, reason)
                         continue
                     logger.warning(
                         f"官方插件 [{name}] 源码静态检查命中 {len(scan_issues)} 处可疑写法，"
@@ -226,8 +239,8 @@ class FrameworkRuntimeMixin:
                             f"  原始错误：{str(e)}"
                         )
                     logger.error(f"官方插件 [{name}] 加载失败: {e}", exc_info=True)
-                self.startup_degraded.append(
-                    f"官方插件 [{name}] 加载失败: {e}")
+                _mark_startup_degraded(self, f"官方插件 [{name}] 加载失败: {e}")
+
     @staticmethod
     def _read_plugin_process_tag(main_file: str):
         """不执行插件，静态解析 __plugin_meta__ 里的 process 进程归属标记。
