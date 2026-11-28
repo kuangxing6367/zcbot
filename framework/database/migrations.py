@@ -175,7 +175,13 @@ _RUNS_EXTRA_COLUMNS = (
 
 _MYSQL_LOCK_NAME = 'zcbot_schema_migrations'
 
-# 同进程内的串行保护（SQLite 无命名锁，多进程共用同一个 sqlite 文件极少见）
+# SQLite 迁移锁：锁文件放在数据库文件旁的隐藏子目录。文件浏览器会跳过
+# startswith('.') 的条目（framework/api/files.py），因此不会作为可下载文件暴露。
+_SQLITE_LOCK_DIR = '.zcbot-migration-locks'
+_SQLITE_LOCK_FILE = 'migration.lock'
+_SQLITE_LOCK_POLL_SECONDS = 0.05
+
+# 同进程内的串行保护（跨进程互斥由下面的文件锁负责）
 _PROCESS_LOCK = threading.Lock()
 
 
@@ -964,6 +970,91 @@ def _release_mysql_lock(handle) -> None:
                 logger.debug('[_release_mysql_lock] 捕获异常后按降级路径继续: %s', _exc)
 
 
+# ── SQLite 跨进程文件锁 ───────────────────────────────────────
+
+def _sqlite_lock_path(database) -> str:
+    """锁文件路径：数据库文件旁的隐藏子目录，不落在可被 API 列出的目录里。"""
+    db_path = getattr(database, '_db_path', None) or os.path.join('data', 'zcbot.db')
+    db_dir = os.path.dirname(os.path.abspath(os.fspath(db_path)))
+    return os.path.join(db_dir, _SQLITE_LOCK_DIR, _SQLITE_LOCK_FILE)
+
+
+def _try_file_lock(fd) -> bool:
+    """按平台打非阻塞文件锁；锁随 fd 关闭 / 进程退出自动释放，不看 PID。"""
+    try:
+        os.lseek(fd, 0, os.SEEK_SET)
+        if os.name == 'nt':
+            import msvcrt
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def _unlock_file(fd) -> None:
+    os.lseek(fd, 0, os.SEEK_SET)
+    if os.name == 'nt':
+        import msvcrt
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(fd, fcntl.LOCK_UN)
+
+
+def _release_sqlite_lock(handle) -> None:
+    if handle is None:
+        return
+    try:
+        _unlock_file(handle)
+    except Exception as _exc:
+        logger.debug('[_release_sqlite_lock] 捕获异常后按降级路径继续: %s', _exc)
+    finally:
+        try:
+            os.close(handle)
+        except Exception as _exc:
+            logger.debug('[_release_sqlite_lock] 捕获异常后按降级路径继续: %s', _exc)
+
+
+def _sqlite_lock(database, timeout: float = 30):
+    """占用 SQLite 迁移文件锁，返回 (handle, ok, note)。
+
+    与 MySQL 版对齐：拿不到锁就轮询等待，超时按既有降级风格返回
+    ``(None, True, note)`` —— 显式写日志并标明「无锁执行」，不静默继续。
+    """
+    try:
+        lock_path = _sqlite_lock_path(database)
+        os.makedirs(os.path.dirname(lock_path), exist_ok=True)
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    except Exception as e:
+        note = f"迁移文件锁不可用，已退化为无锁执行: {e}"
+        logger.warning('数据库迁移: %s', note)
+        return None, True, note
+
+    try:
+        # Windows 的 msvcrt.locking 锁的是字节区间，先保证第 0 字节存在。
+        if os.fstat(fd).st_size == 0:
+            os.write(fd, b'\x00')
+        deadline = time.monotonic() + max(0.0, float(timeout or 0))
+        while True:
+            if _try_file_lock(fd):
+                return fd, True, ''
+            remain = deadline - time.monotonic()
+            if remain <= 0:
+                note = f"等待迁移文件锁超时（{timeout}s），已退化为无锁执行"
+                logger.warning('数据库迁移: %s', note)
+                _release_sqlite_lock(fd)
+                return None, True, note
+            time.sleep(min(_SQLITE_LOCK_POLL_SECONDS, remain))
+    except Exception as e:
+        note = f"迁移文件锁不可用，已退化为无锁执行: {e}"
+        logger.warning('数据库迁移: %s', note)
+        _release_sqlite_lock(fd)
+        return None, True, note
+
+
 # ── 主流程 ────────────────────────────────────────────────────
 
 def _empty_report(database, registry) -> dict:
@@ -1163,9 +1254,12 @@ def run_pending(database, registry: Sequence[Migration],
         return report
 
     lock_handle, lock_ok, lock_note = None, True, ''
+    sqlite_lock_handle = None
     with _PROCESS_LOCK:
         if getattr(database, 'db_type', '') == 'mysql':
             lock_handle, lock_ok, lock_note = _mysql_lock(database, lock_timeout)
+        elif getattr(database, 'db_type', '') == 'sqlite':
+            sqlite_lock_handle, lock_ok, lock_note = _sqlite_lock(database, lock_timeout)
         try:
             if not lock_ok:
                 # 另一个节点正在迁移：本节点不抢，但要明确告警（schema 可能仍是旧的）
@@ -1283,6 +1377,7 @@ def run_pending(database, registry: Sequence[Migration],
                             m.version, m.name, cost, m.level)
         finally:
             _release_mysql_lock(lock_handle)
+            _release_sqlite_lock(sqlite_lock_handle)
             if report['ledger']:
                 rows = _ledger_rows(database)
                 done = {v for v, r in rows.items() if r['success']}
