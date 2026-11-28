@@ -5,6 +5,7 @@
 日志被刷屏。
 """
 import asyncio
+import threading
 
 from framework.hooks import HookPoints, HookRegistry
 
@@ -113,6 +114,39 @@ def test_reload_updates_arity():
     asyncio.run(hooks.trigger_async(HookPoints.EVENT_BEFORE_DISPATCH, {'n': 2}, 'b'))
 
     assert got == [('v1', {'n': 1}), ('v2', {'n': 2}, 'b')]
+
+
+def test_arity_survives_clear_plugin_between_snapshot_and_fit():
+    """热重载卸载清掉 _arity 时，已在途的事件仍按注册签名裁剪，不能被否决丢掉。"""
+    r = HookRegistry()
+    hits = []
+
+    def guard(event):
+        hits.append(event)
+
+    r.register(HookPoints.EVENT_BEFORE_DISPATCH, 'p:guard', guard)
+    original_snapshot = r._snapshot
+    unloaded = threading.Event()
+
+    def _snapshot_then_unload(point):
+        snap = original_snapshot(point)
+        if point == HookPoints.EVENT_BEFORE_DISPATCH:
+            def _unload():
+                assert unloaded.wait(2)
+                r.clear_plugin('p')      # 模拟卸载线程在 worker 上清缓存
+
+            worker = threading.Thread(target=_unload)
+            worker.start()
+            unloaded.set()
+            worker.join(3)
+        return snap
+
+    r._snapshot = _snapshot_then_unload
+    results = asyncio.run(r.trigger_async(
+        HookPoints.EVENT_BEFORE_DISPATCH, {'id': 9}, 'bot-a'))
+
+    assert hits == [{'id': 9}], f'参数未裁剪/事件被丢: hits={hits} results={results}'
+    assert False not in results, results
 
 
 if __name__ == '__main__':

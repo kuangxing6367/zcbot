@@ -245,6 +245,34 @@ def test_remove_task_drops_record():
     assert sched._task_records == {}, '任务移除后执行记录也要清掉，否则面板留僵尸条目'
 
 
+def test_remove_plugin_tasks_snapshots_before_iterating():
+    """卸载与注册重叠时，遍历共享任务字典不能抛 RuntimeError 留下僵尸 job。"""
+    sched = _sched()
+    injected = []
+
+    class RacingTasks(dict):
+        def _inject(self):
+            if not injected:
+                self['a:late'] = {'plugin_name': 'a'}
+                injected.append('a:late')
+
+        def __iter__(self):
+            it = super().__iter__()
+            self._inject()   # 模拟另一线程在推导式取视图后 add_plugin_task
+            return it
+
+        def items(self):
+            view = super().items()
+            self._inject()
+            return view
+
+    sched._plugin_tasks = RacingTasks({'a:job': {'plugin_name': 'a'}})
+    sched.remove_plugin_tasks('a')
+
+    assert injected == ['a:late']
+    assert sched._plugin_tasks == {}, '两个 job 都应被摘除，不能因竞态残留'
+
+
 def test_executor_shutdown_idempotent():
     sched = _sched()
     sched._ensure_executor()

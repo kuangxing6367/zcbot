@@ -14,6 +14,7 @@
 import functools
 import os
 import sys
+import threading
 import types
 
 import yaml
@@ -70,6 +71,81 @@ def test_set_enabled_preserves_comments_and_order(tmp_path, monkeypatch):
     assert doc['core_plugins']['echo']['enabled'] is True
     # 内存同步：即时生效分支读到的值与落盘一致
     assert mem['core_plugins']['onebot_adapter']['enabled'] is True
+
+
+def test_set_enabled_syncs_bool_shaped_memory_from_load_config(tmp_path, monkeypatch):
+    """load_config 合并出的 {name: bool} 形态也要同步，否则即时生效分支按 False 跳过加载。"""
+    cp = tmp_path / 'core_plugins.yaml'
+    cp.write_text("core_plugins:\n  onebot_adapter:\n    enabled: false\n", encoding='utf-8')
+    monkeypatch.setattr(fc, 'CORE_PLUGINS_YAML', str(cp))
+    cfg = tmp_path / 'config.yaml'
+    cfg.write_text('language: zh\n', encoding='utf-8')
+
+    config = fc.load_config(str(cfg))
+    assert config['core_plugins']['onebot_adapter'] is False, 'load_config 产物应是 bool 形态'
+
+    ok, _ = fc.set_core_plugin_enabled('onebot_adapter', True, config)
+    assert ok is True
+    assert config['core_plugins']['onebot_adapter'] is True, '内存 bool 开关未同步，插件本次不会加载'
+
+    # runtime 的加载分支按这个值判断是否进入加载流程
+    enabled = config['core_plugins'].get('onebot_adapter')
+    if isinstance(enabled, dict):
+        enabled = enabled.get('enabled', True)
+    assert enabled is True
+
+
+def test_concurrent_toggles_keep_both_changes(tmp_path, monkeypatch):
+    """两个请求同时切换不同插件：不能丢更新，落盘始终是完整 YAML。"""
+    import framework.cli.utils as cli_utils
+
+    yaml_path = str(tmp_path / 'core_plugins.yaml')
+    _write(yaml_path,
+           "core_plugins:\n"
+           "  onebot_adapter:\n"
+           "    enabled: false\n"
+           "  echo:\n"
+           "    enabled: false\n")
+    monkeypatch.setattr(fc, 'CORE_PLUGINS_YAML', yaml_path)
+    monkeypatch.setattr(fc, '_scan_core_plugins', lambda: {'onebot_adapter', 'echo'})
+
+    barrier = threading.Barrier(2)
+    local = threading.local()
+    orig_read = cli_utils.read_file
+
+    def _read_and_rendezvous(path, default=''):
+        text = orig_read(path, default)
+        if not getattr(local, 'rendezvoused', False):
+            local.rendezvoused = True
+            # 两次切换都读到同一份旧文件才放行：裸覆盖写必丢其中一个改动
+            try:
+                barrier.wait(timeout=0.6)
+            except threading.BrokenBarrierError:
+                pass   # 串行实现下第二个请求在锁外等待，barrier 已被前一个超时打破
+        return text
+
+    monkeypatch.setattr(cli_utils, 'read_file', _read_and_rendezvous)
+
+    errors = []
+
+    def _toggle(name):
+        try:
+            assert fc.set_core_plugin_enabled(name, True)[0] is True
+        except Exception as e:
+            errors.append(e)
+
+    threads = [threading.Thread(target=_toggle, args=(n,))
+               for n in ('onebot_adapter', 'echo')]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=5)
+
+    assert not errors, errors
+    assert not any(t.is_alive() for t in threads)
+    doc = yaml.safe_load(_read(yaml_path))
+    assert doc['core_plugins']['onebot_adapter']['enabled'] is True, '并发切换丢了 onebot_adapter'
+    assert doc['core_plugins']['echo']['enabled'] is True, '并发切换丢了 echo'
 
 
 def test_set_enabled_reject_unknown_plugin(tmp_path, monkeypatch):

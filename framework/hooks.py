@@ -222,9 +222,14 @@ class HookRegistry:
         self._arity = {}                 # (point, name) -> _arity_of 的结果
         self._lock = threading.Lock()
 
-    def _fit_args(self, point: str, name: str, args: tuple, kwargs: dict):
-        """把参数裁剪到 handler 能接受的范围（注册时算好，热路径只查表）。"""
-        info = self._arity.get((point, name))
+    def _fit_args(self, point: str, name: str, args: tuple, kwargs: dict, arity=None):
+        """把参数裁剪到 handler 能接受的范围。
+
+        arity 由本次触发的快照带入：卸载线程清掉 ``_arity`` 后，已在途的触发
+        仍按注册时的签名裁剪，不会把多出来的位置参数原样塞给单参 handler
+        再被短路点的 fail-closed 当成否决而丢事件。
+        """
+        info = arity if arity is not None else self._arity.get((point, name))
         if info is None:
             return args, kwargs
         # 兼容旧的 3 元组缓存（热更新场景）
@@ -261,7 +266,9 @@ class HookRegistry:
             if not entries:
                 self._snapshots[point] = ()
                 return ()
-            snap = tuple(tuple(e) for e in entries)
+            # 把 arity 一起冻结进快照：_arity 是跨线程可变的，卸载热重载会清它，
+            # 已经拿着快照的触发必须自带参数表，不能回去查缓存。
+            snap = tuple(tuple(e) + (self._arity.get((point, e[1])),) for e in entries)
             self._snapshots[point] = snap
             return snap
 
@@ -388,14 +395,14 @@ class HookRegistry:
             return results
 
         # 按声明拆分为串行组（按优先级顺序）与并行组
-        serial_entries = [(p, n, h) for (p, n, h, s) in snap if s]
-        parallel_entries = [(p, n, h) for (p, n, h, s) in snap if not s]
+        serial_entries = [(p, n, h, a) for (p, n, h, s, a) in snap if s]
+        parallel_entries = [(p, n, h, a) for (p, n, h, s, a) in snap if not s]
 
         # 1) 串行组：顺序 await，保持短路语义（首个 False 即终止，并行组也不再触发）
-        for _, name, handler in serial_entries:
+        for _, name, handler, arity in serial_entries:
             try:
                 # 参数裁剪也放进 try：handler 签名畸形时不能让整个 trigger 崩掉
-                hargs, hkwargs = self._fit_args(point, name, args, kwargs)
+                hargs, hkwargs = self._fit_args(point, name, args, kwargs, arity)
                 if asyncio.iscoroutinefunction(handler):
                     value = await handler(*hargs, **hkwargs)
                 else:
@@ -414,8 +421,8 @@ class HookRegistry:
 
         # 2) 并行组：与本组其他 handler 并发执行（asyncio.gather），收集全部结果
         if parallel_entries:
-            async def _run(name, handler):
-                hargs, hkwargs = self._fit_args(point, name, args, kwargs)
+            async def _run(name, handler, arity):
+                hargs, hkwargs = self._fit_args(point, name, args, kwargs, arity)
                 try:
                     if asyncio.iscoroutinefunction(handler):
                         return await handler(*hargs, **hkwargs)
@@ -423,7 +430,8 @@ class HookRegistry:
                 except Exception as e:
                     logger.error(f"扩展点 [{point}] 处理器 [{name}] 异常: {e}", exc_info=True)
                     return None
-            para_results = await asyncio.gather(*(_run(n, h) for _, n, h in parallel_entries))
+            para_results = await asyncio.gather(
+                *(_run(n, h, a) for _, n, h, a in parallel_entries))
             results.extend(para_results)
         return results
 
@@ -465,9 +473,9 @@ class HookRegistry:
             running = asyncio.get_running_loop()
         except RuntimeError:
             running = None
-        for _, name, handler, _serial in self._snapshot(point):
+        for _, name, handler, _serial, arity in self._snapshot(point):
             try:
-                hargs, hkwargs = self._fit_args(point, name, args, kwargs)
+                hargs, hkwargs = self._fit_args(point, name, args, kwargs, arity)
                 if asyncio.iscoroutinefunction(handler):
                     if loop is not None and loop.is_running():
                         if short_circuit:

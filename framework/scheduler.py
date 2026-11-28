@@ -162,6 +162,9 @@ class TaskScheduler:
         self._tz = resolve_timezone(self._cfg.get('timezone'))
         self._scheduler = AsyncIOScheduler(timezone=self._tz)
         self._plugin_tasks = {}
+        # 插件加载/卸载可落在不同工作线程：任务字典的遍历与写入必须互斥，
+        # 否则 remove_plugin_tasks 的推导式会撞上「dictionary changed size during iteration」
+        self._plugin_tasks_lock = threading.RLock()
         self._waiting_boot = False
         self._stopped = False
         self._boot_abort = threading.Event()
@@ -358,13 +361,14 @@ class TaskScheduler:
             record = self._task_records.setdefault(label, {'runs': 0})
             record.update({'plugin': '__builtin__', 'handler': 'cache_cleanup',
                            'cron': f'every {interval_hours:g}h'})
-            self._plugin_tasks[BUILTIN_CACHE_CLEANUP_JOB] = {
-                'plugin_name': '__builtin__',
-                'handler_name': 'cache_cleanup',
-                'cron_expression': f'every {interval_hours:g}h',
-                'record': record,
-                'next_run': None,
-            }
+            with self._plugin_tasks_lock:
+                self._plugin_tasks[BUILTIN_CACHE_CLEANUP_JOB] = {
+                    'plugin_name': '__builtin__',
+                    'handler_name': 'cache_cleanup',
+                    'cron_expression': f'every {interval_hours:g}h',
+                    'record': record,
+                    'next_run': None,
+                }
             logger.info(
                 f"插件缓存 TTL 清理任务已注册：TTL {ttl_hours:g}h，"
                 f"每 {interval_hours:g}h 扫描一次，最小保留 {min_age_seconds:g}s")
@@ -778,7 +782,8 @@ class TaskScheduler:
             task = dict(task)
             task['record'] = record
             task['next_run'] = None
-            self._plugin_tasks[job_id] = task
+            with self._plugin_tasks_lock:
+                self._plugin_tasks[job_id] = task
             try:
                 job = self._scheduler.get_job(job_id)
                 nxt = getattr(job, 'next_run_time', None) if job else None
@@ -792,14 +797,17 @@ class TaskScheduler:
 
     def remove_plugin_tasks(self, plugin_name: str):
         """移除某插件的全部任务（冒号分隔的 job_id 前缀不会误伤同名前缀插件）"""
-        to_remove = [jid for jid in self._plugin_tasks
-                     if jid.startswith(f"{plugin_name}:")]
-        for jid in to_remove:
-            try:
-                self._scheduler.remove_job(jid)
-            except Exception as _exc:
-                logger.debug('[remove_plugin_tasks] 捕获异常后按降级路径继续: %s', _exc)
-            self._forget_task(self._plugin_tasks.pop(jid, None))
+        with self._plugin_tasks_lock:
+            # 先做不可变快照再摘除：迭代共享 dict 时别的线程 add 会抛
+            # RuntimeError，卸载侧吞掉后 job 残留、插件闭包继续按旧逻辑触发。
+            to_remove = [jid for jid, _task in list(self._plugin_tasks.items())
+                         if jid.startswith(f"{plugin_name}:")]
+            for jid in to_remove:
+                try:
+                    self._scheduler.remove_job(jid)
+                except Exception as _exc:
+                    logger.debug('[remove_plugin_tasks] 捕获异常后按降级路径继续: %s', _exc)
+                self._forget_task(self._plugin_tasks.pop(jid, None))
 
     def remove_task(self, job_id: str):
         """移除单个任务"""
@@ -807,7 +815,9 @@ class TaskScheduler:
             self._scheduler.remove_job(job_id)
         except Exception as _exc:
             logger.debug('[remove_task] 捕获异常后按降级路径继续: %s', _exc)
-        self._forget_task(self._plugin_tasks.pop(job_id, None))
+        with self._plugin_tasks_lock:
+            task = self._plugin_tasks.pop(job_id, None)
+        self._forget_task(task)
 
     def _forget_task(self, task):
         """任务移除后一并丢掉执行记录，避免面板上留着已卸载插件的僵尸条目"""

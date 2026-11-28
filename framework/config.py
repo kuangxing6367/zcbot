@@ -3,8 +3,10 @@
 支持环境变量替换：${VAR_NAME} 或 ${VAR_NAME:-default_value}
 首次启动时 config.yaml 不存在则自动生成默认配置
 """
+import functools
 import os
 import re
+import threading
 
 import yaml
 
@@ -17,6 +19,36 @@ def _get_logger():
         import logging
         logger = logging.getLogger('zcbot')
     return logger
+
+
+# core_plugins.yaml 的读-改-写必须串行：WebUI 的多线程切换与启动自动同步
+# 会同时触碰同一文件，裸覆盖写既会丢更新，也会让读者撞上被截断的 YAML。
+_CORE_PLUGINS_LOCK = threading.RLock()
+
+
+def _core_plugins_serialized(fn):
+    """把 core_plugins.yaml 相关操作纳入同一进程内临界区。"""
+    @functools.wraps(fn)
+    def _wrapped(*args, **kwargs):
+        with _CORE_PLUGINS_LOCK:
+            return fn(*args, **kwargs)
+    return _wrapped
+
+
+def _atomic_write_text(path: str, text: str):
+    """同目录临时文件 + os.replace：读者只会看到完整的旧文件或完整的新文件。"""
+    tmp = f"{path}.tmp.{os.getpid()}.{threading.get_ident()}"
+    try:
+        with open(tmp, 'w', encoding='utf-8') as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+        raise
 
 
 # 默认配置模板（首次启动自动生成）
@@ -1774,6 +1806,7 @@ def _as_bool(value) -> bool:
     return bool(value)
 
 
+@_core_plugins_serialized
 def _autoload_core_plugins(config: dict) -> dict:
     """官方插件配置中心（core_plugins.yaml）自动同步 + 合并进主 config。
 
@@ -1907,9 +1940,9 @@ def _autoload_core_plugins(config: dict) -> dict:
     # 4. 回写 yaml（自动更新）
     if changed:
         try:
-            with open(yaml_path, 'w', encoding='utf-8') as f:
-                yaml.safe_dump({'core_plugins': cps}, f,
-                               allow_unicode=True, sort_keys=False)
+            text = yaml.safe_dump({'core_plugins': cps},
+                                  allow_unicode=True, sort_keys=False)
+            _atomic_write_text(yaml_path, text)
             _get_logger().info(f"已自动同步官方插件配置: {yaml_path}")
         except Exception as e:
             _get_logger().warning(f"同步 core_plugins.yaml 失败: {e}")
@@ -1945,6 +1978,7 @@ def _autoload_core_plugins(config: dict) -> dict:
     return cps
 
 
+@_core_plugins_serialized
 def list_core_plugins_state():
     """返回全部已安装官方插件的开关状态（供 WebUI 可视化开关用）。
 
@@ -1979,6 +2013,7 @@ def list_core_plugins_state():
     return out
 
 
+@_core_plugins_serialized
 def set_core_plugin_enabled(name: str, enabled: bool, config: dict = None):
     """切换官方插件开关并回写 core_plugins.yaml。
 
@@ -2020,15 +2055,21 @@ def set_core_plugin_enabled(name: str, enabled: bool, config: dict = None):
     except Exception as _exc:
         _get_logger().debug('[set_core_plugin_enabled] 补默认键失败（不影响开关）: %s', _exc)
 
-    # 同步内存：让即时生效分支读到的 enabled 与落盘值一致
+    # 同步内存：让即时生效分支读到的 enabled 与落盘值一致。
+    # load_config 合并出来的是 {name: bool}，手写配置才可能是 {name: {enabled: ...}}；
+    # 两种形态都要更新，否则 WebUI 点了启用但同进程加载分支仍按 False 跳过。
     if isinstance(config, dict):
         cc = config.setdefault('core_plugins', {})
-        if isinstance(cc.get(name), dict):
-            cc[name]['enabled'] = bool(enabled)
+        if isinstance(cc, dict):
+            if isinstance(cc.get(name), dict):
+                cc[name]['enabled'] = bool(enabled)
+            else:
+                cc[name] = bool(enabled)
 
     return True, True
 
 
+@_core_plugins_serialized
 def _patch_yaml_key(yaml_path: str, plugin_id: str, key: str, value) -> bool:
     """在 core_plugins.<plugin_id> 块内按行补一个缺失的标量键（保注释）。
 
@@ -2097,8 +2138,7 @@ def _patch_yaml_key(yaml_path: str, plugin_id: str, key: str, value) -> bool:
     if not placed:
         return False
     try:
-        with open(yaml_path, 'w', encoding='utf-8') as f:
-            f.write("\n".join(out).rstrip() + "\n")
+        _atomic_write_text(yaml_path, "\n".join(out).rstrip() + "\n")
         return True
     except Exception as e:
         _get_logger().debug('[_patch_yaml_key] 写入失败: %s', e)

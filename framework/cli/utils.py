@@ -7,12 +7,29 @@ import logging
 import os
 import re
 import sys
+import threading
 
 logger = logging.getLogger('zcbot')
 
 PROG = "zb"
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def _atomic_write_text(path, text):
+    """同目录临时文件 + os.replace，避免覆盖写中途被别的线程读到半截 YAML。"""
+    tmp = f"{path}.tmp.{os.getpid()}.{threading.get_ident()}"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def read_version():
@@ -273,8 +290,7 @@ def set_core_plugin_enabled(yaml_path, plugin_id, enabled):
         out.append("    enabled: %s" % ("true" if enabled else "false"))
     new_text = "\n".join(out).rstrip() + "\n"
     try:
-        with open(yaml_path, "w", encoding="utf-8") as f:
-            f.write(new_text)
+        _atomic_write_text(yaml_path, new_text)
     except Exception as e:
         logger.debug('[set_core_plugin_enabled] 捕获异常后按降级路径继续: %s', e)
         return False, "写入失败: %s" % e
