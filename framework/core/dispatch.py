@@ -36,6 +36,42 @@ from framework.runtime import current_event_id_var
 
 logger = logging.getLogger('zcbot')
 
+# 逃逸出 worker 的通知型任务（after_message_sent / 非短路扩展点）在途上限。
+# 命中时只丢弃通知，不丢弃消息本身；告警按 60s 节流，避免突发时刷屏。
+PENDING_TASK_CAP = 500
+_PENDING_WARN_INTERVAL = 60.0
+
+
+def _warn_pending_cap(framework, point: str, count: int):
+    """告警节流沿用 stats_writer 的写法：首次立即报，之后每 60s 一次。"""
+    dropped = getattr(framework, '_pending_cap_dropped', 0) + 1
+    framework._pending_cap_dropped = dropped
+    now = time.monotonic()
+    last = getattr(framework, '_last_pending_warn', 0.0)
+    if dropped == 1 or now - last >= _PENDING_WARN_INTERVAL:
+        framework._last_pending_warn = now
+        logger.warning(
+            f"在途通知任务已达上限 {PENDING_TASK_CAP}（当前 {count}，点位 {point}），"
+            "本次通知被丢弃（消息本身不受影响）")
+
+
+def schedule_pending_task(framework, factory, point: str):
+    """在统一上限内创建并登记 fire-and-forget 任务，超限返回 None。
+
+    factory 只在有配额时调用：超限路径不会留下未 await 的 coroutine。
+    """
+    pending = getattr(framework, '_pending_tasks', None)
+    if pending is None:
+        return factory()  # 无统一容器（测试替身）时保持原有派发行为
+    if len(pending) >= PENDING_TASK_CAP:
+        _warn_pending_cap(framework, point, len(pending))
+        return None
+    task = factory()
+    pending.add(task)
+    task.add_done_callback(pending.discard)
+    return task
+
+
 class FrameworkDispatchMixin:
     """事件分发 / 回复 / 原始消息 / notice·request / 群成员同步"""
 
@@ -44,15 +80,15 @@ class FrameworkDispatchMixin:
     def _on_message_sent(self, bot_name: str, action: str, params: dict, resp: dict):
         """消息发送成功后的生命周期钩子（转发为 after_message_sent 事件）"""
         try:
-            task = self.loop.create_task(self.event_bus.aemit('after_message_sent', {
-                'bot': bot_name,
-                'action': action,
-                'params': params,
-                'response': resp,
-            }))
-            # 保存任务引用防止被 GC 提前回收（完成后自动移除）
-            self._pending_tasks.add(task)
-            task.add_done_callback(self._pending_tasks.discard)
+            def _create():
+                return self.loop.create_task(self.event_bus.aemit('after_message_sent', {
+                    'bot': bot_name,
+                    'action': action,
+                    'params': params,
+                    'response': resp,
+                }))
+            # 保存任务引用防止被 GC 提前回收（完成后自动移除）；超限只丢通知
+            schedule_pending_task(self, _create, 'after_message_sent')
         except Exception as e:
             logger.debug(f"after_message_sent 事件派发失败: {e}")
 

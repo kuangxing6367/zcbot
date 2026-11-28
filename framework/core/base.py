@@ -221,6 +221,9 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
         self._raw_message_handlers = []
         # 后台事件任务引用集
         self._pending_tasks = set()
+        # 在途通知任务上限的丢弃告警节流：首次立即报，之后每 60s 一次
+        self._pending_cap_dropped = 0
+        self._last_pending_warn = 0.0
 
         # 事件分层缓冲（生产者-消费者：适配器入队即返，后台 worker 异步处理）
         # 配置节 event_queue: maxsize / workers / drain_timeout / buffer

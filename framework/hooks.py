@@ -470,16 +470,29 @@ class HookRegistry:
                 hargs, hkwargs = self._fit_args(point, name, args, kwargs)
                 if asyncio.iscoroutinefunction(handler):
                     if loop is not None and loop.is_running():
-                        fut = asyncio.run_coroutine_threadsafe(handler(*hargs, **hkwargs), loop)
                         if short_circuit:
                             # 短路点的 async handler 必须等到结果：fire-and-forget
                             # 会让 Guard 的否决永远不参与判定，等于 fail-open。
+                            fut = asyncio.run_coroutine_threadsafe(
+                                handler(*hargs, **hkwargs), loop)
                             value = fut.result(timeout=self._SYNC_HOOK_TIMEOUT)
                             results.append(value)
                             if _is_veto(value):
                                 return results
                         else:
+                            # 非短路 async handler 是通知型任务，与 after_message_sent
+                            # 共用统一在途上限；局部导入避开 core.dispatch 的循环导入。
+                            from framework.core.dispatch import schedule_pending_task
+
+                            fut = schedule_pending_task(
+                                self._framework,
+                                lambda h=handler, a=hargs, k=hkwargs:
+                                    asyncio.run_coroutine_threadsafe(h(*a, **k), loop),
+                                point,
+                            )
                             results.append(None)
+                            if fut is None:
+                                continue
                             fut.add_done_callback(self._log_future_error)
                     elif short_circuit:
                         # 无 loop 且是短路点：不能静默跳过，fail-closed
