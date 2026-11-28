@@ -317,6 +317,13 @@ class EventBuffer:
             if not os.path.isabs(self.l2_path):
                 self.l2_path = os.path.join(home, self.l2_path)
         self.sqlite_write_timeout = float(buf_cfg.get('sqlite_write_timeout', 0.5))
+        # 底层写入的硬超时：sqlite_write_timeout 只决定「先等多久」，超时后底层
+        # to_thread 任务可能永久阻塞（文件锁 / 挂起磁盘），必须再有一道总时限，
+        # 否则热路径 await put() 实际上永不返回。默认 10 倍且至少 1s。
+        self.l2_write_hard_timeout = max(
+            float(buf_cfg.get('l2_write_hard_timeout',
+                              max(10.0 * self.sqlite_write_timeout, 1.0))),
+            self.sqlite_write_timeout)
         self.sqlite_batch = int(buf_cfg.get('sqlite_batch', 64))
         self.l3_max_bytes = int(buf_cfg.get('l3_max_bytes', 4 * 1024 * 1024))
         # L4 写缓冲（4MB）：L1 与 L2 之间的批量写聚合层。L1 满时小包先进 L4 攒批，
@@ -343,6 +350,15 @@ class EventBuffer:
         self._l3_bytes = 0
         self._wakeup = asyncio.Event()                        # 任一层入队信号（修溢出不唤醒）
         self._l2_pending = []                             # L2 批量取回、待 worker 处理
+        # 待处理区硬上限：一次回填最多占 cap 条 + 1 条直出事件，剩余留在 L2
+        # （取出即删语义，不能整批搬回内存）。
+        self._l2_pending_max_items = max(1, int(buf_cfg.get('l2_pending_max_items', 1)))
+        self._l2_pending_max_bytes = max(self.l1_max_bytes,
+                                         int(buf_cfg.get('l2_pending_max_bytes', self.l1_max_bytes)))
+        self._l2_pending_bytes = 0
+        self._l2_pending_dropped = 0
+        self._l2_write_unknown = 0                        # L2 写入硬超时后结果未知次数
+        self._l2_tasks = set()                            # 后台 to_thread 任务引用（防 GC/异常漏检）
         # 所有来源统一在途计数：worker 取出加一、task_done 减一。
         # Queue.join 只覆盖 l1/l3，L4/L2 出队即删，停机排空必须靠这个计数兜住。
         self._inflight = 0
@@ -370,13 +386,47 @@ class EventBuffer:
             return self._l2_file.rows() if self._l2_file else 0
         return 0
 
-    async def _l2_write(self, event) -> bool:
-        """写一条到 L2 溢出层（统一超时与失败计数语义）。
+    def _track_l2_task(self, task):
+        """保留底层任务引用并消费其异常；取消/超时后任务仍可能完成或报错。"""
+        tasks = getattr(self, '_l2_tasks', None)
+        if tasks is not None:
+            tasks.add(task)
+            task.add_done_callback(tasks.discard)
+        task.add_done_callback(lambda t: t.exception() if not t.cancelled() else None)
 
-        与批量路径同理：不能裸用 wait_for 包 to_thread。超时取消的是 future，
-        default executor 里已跑起来的线程不会停；若线程内 INSERT+commit 其实
-        已成功，上层却按「失败」把同一条回落 L3，同一事件就会被消费两遍。
-        用 shield 保护底层任务，超时后继续等它给出确定结果：成功即不回落。
+    def _l2_result_unknown(self, kind: str, hard_timeout: float):
+        self._l2_write_unknown = getattr(self, '_l2_write_unknown', 0) + 1
+        logger.error(
+            f"L2 缓冲{kind}写入结果未知（硬超时 {hard_timeout}s，可能已落盘）："
+            "不回填 L3，避免重复消费；由重启后的 L2 清点兜底")
+
+    async def _await_l2_task(self, task, kind: str):
+        """两段式等待：软超时后再给一段硬超时，仍无结果返回 None（结果未知）。"""
+        started = time.monotonic()
+        hard_timeout = float(getattr(
+            self, 'l2_write_hard_timeout',
+            max(10.0 * self.sqlite_write_timeout, 1.0)))
+        try:
+            return await asyncio.wait_for(
+                asyncio.shield(task), timeout=self.sqlite_write_timeout)
+        except asyncio.TimeoutError:
+            left = hard_timeout - (time.monotonic() - started)
+            logger.warning(
+                f"L2 缓冲{kind}写入超时（>{self.sqlite_write_timeout}s），"
+                f"等待底层给出确定结果（最多再 {max(0.0, left):.3f}s）")
+            if left <= 0:
+                return self._l2_result_unknown(kind, hard_timeout)
+        try:
+            return await asyncio.wait_for(asyncio.shield(task), timeout=left)
+        except asyncio.TimeoutError:
+            return self._l2_result_unknown(kind, hard_timeout)
+
+    async def _l2_write(self, event) -> bool | None:
+        """写一条到 L2；True 已落盘，False 确定失败，None 表示结果未知。
+
+        不能裸用 wait_for 包 to_thread：超时取消的只是 future，底层线程仍会跑。
+        若线程内 INSERT+commit 其实成功，上层按「失败」回落 L3 就会重复消费。
+        因此 shield 后等确定结果；硬超时仍无结果则显式标记未知，且**不回落 L3**。
         """
         if self.l2_mode == 'sqlite':
             fn = self._write_sqlite
@@ -385,15 +435,11 @@ class EventBuffer:
         else:
             return False
         task = asyncio.ensure_future(asyncio.to_thread(fn, event))
+        self._track_l2_task(task)
         try:
-            try:
-                ok = await asyncio.wait_for(
-                    asyncio.shield(task), timeout=self.sqlite_write_timeout)
-            except asyncio.TimeoutError:
-                logger.warning(
-                    f"L2 缓冲单条写入超时（>{self.sqlite_write_timeout}s），"
-                    f"等待底层给出确定结果（避免误判失败导致重复消费）")
-                ok = await task
+            ok = await self._await_l2_task(task, '单条')
+            if ok is None:
+                return None
             if ok:
                 self._overflow_to_sqlite += 1
                 return True
@@ -406,15 +452,8 @@ class EventBuffer:
             logger.warning(f"L2 缓冲写入异常: {e}")
             return False
 
-    async def _l2_write_batch(self, events: list) -> bool:
-        """批量写多条到 L2 溢出层（统一超时与失败计数语义，L4 flush 路径用）。
-
-        注意：不能直接用 wait_for 包 to_thread —— 超时取消的是 future，
-        default executor 里已运行的线程不会停。若线程内 executemany+commit
-        其实已成功，上层却按「失败」把同一批回落 L3，就会**重复消费**
-        （同一条消息处理两遍）。因此用 shield 保护底层任务，超时后继续
-        等它给出确定结果：成功即不回落，确定失败才回落。
-        """
+    async def _l2_write_batch(self, events: list) -> bool | None:
+        """批量写 L2（L4 flush 用）；返回值语义同 _l2_write。"""
         if not events:
             return True
         if self.l2_mode == 'sqlite':
@@ -424,19 +463,17 @@ class EventBuffer:
         else:
             return False
         task = asyncio.ensure_future(asyncio.to_thread(fn, events))
+        self._track_l2_task(task)
         try:
-            try:
-                ok = await asyncio.wait_for(
-                    asyncio.shield(task), timeout=self.sqlite_write_timeout)
-            except asyncio.TimeoutError:
-                logger.warning(
-                    f"L2 缓冲批量写入超时（>{self.sqlite_write_timeout}s），"
-                    f"等待底层给出确定结果（避免误判失败导致重复消费）")
-                ok = await task
+            ok = await self._await_l2_task(task, '批量')
+            if ok is None:
+                return None
             if ok:
                 self._overflow_to_sqlite += len(events)
                 return True
             return False
+        except asyncio.CancelledError:
+            raise
         except Exception as e:
             logger.warning(f"L2 缓冲批量写入异常: {e}")
             return False
@@ -501,9 +538,13 @@ class EventBuffer:
             raise
         finally:
             self._l4_flushing = False
-        if ok:
+        if ok is True:
             self._wakeup.set()          # 落 L2 也要唤醒消费者取回
             return len(batch)
+        if ok is None:
+            # 硬超时结果未知：回填 L3 会造成「L2 一份 + L3 一份」重复消费
+            logger.warning("L4 批次写入 L2 结果未知，不回填 L3（重启后由 L2 清点兜底）")
+            return 0
         # L2 写失败 → 回落 L3 兜底（内存），L3 也满才丢弃（压力给适配器）
         spilled = 0
         for ev, size in batch:
@@ -521,6 +562,18 @@ class EventBuffer:
         if spilled:
             self._wakeup.set()
         return 0
+
+    def _l2_pending_append(self, item) -> bool:
+        """按条数/字节硬上限暂存回填项；超限返回 False，由调用方决定直出或丢弃。"""
+        size = item[2]
+        if len(self._l2_pending) >= self._l2_pending_max_items:
+            return False
+        if (self._l2_pending and
+                self._l2_pending_bytes + size > self._l2_pending_max_bytes):
+            return False
+        self._l2_pending.append(item)
+        self._l2_pending_bytes += size
+        return True
 
     def _l2_pop_batch(self, n: int):
         """从 L2 批量取回（取出即删语义）"""
@@ -950,9 +1003,13 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
                 self._wakeup.set()
                 return True
             if self.l2_mode != 'off':
-                if await self._l2_write(event):
+                l2_ok = await self._l2_write(event)
+                if l2_ok is True:
                     self._wakeup.set()
                     return True
+                if l2_ok is None:
+                    # 结果未知：可能已落 L2，回填 L3 会重复消费
+                    return False
                 logger.warning(
                     f"超大事件 L3 满且 L2 写失败：size={size}B，事件改走丢弃")
             self._dropped += 1
@@ -980,11 +1037,15 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
             return True
         # L4 满（缓不过来）→ 直接塞 L2（sqlite / file，短超时；写不过来转 L3 内存兜底）
         if self.l2_mode != 'off':
-            if await self._l2_write(event):
+            l2_ok = await self._l2_write(event)
+            if l2_ok is True:
                 self._wakeup.set()
                 return True
+            if l2_ok is None:
+                # 结果未知：可能已落 L2，回填 L3 会重复消费
+                return False
             logger.warning(
-                f"L4 满且 L2 缓冲写入超时/失败（>{self.sqlite_write_timeout}s），转入内存兜底")
+                f"L4 满且 L2 缓冲写入失败（>{self.sqlite_write_timeout}s），转入内存兜底")
         # L3 内存兜底（4MB）
         if self._l3_bytes + size <= self.l3_max_bytes:
             self._l3.put_nowait((event, None, size))
@@ -993,9 +1054,12 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
             return True
         # L3 满 → 再试一次回落 L2（上游瞬时抖动重试，避免直接丢弃）
         if self.l2_mode != 'off':
-            if await self._l2_write(event):
+            l2_ok = await self._l2_write(event)
+            if l2_ok is True:
                 self._wakeup.set()
                 return True
+            if l2_ok is None:
+                return False
         # 全满 → 告警 + 丢弃（保老弃新）
         self._dropped += 1
         if self._dropped <= 3 or self._dropped % 100 == 1:
@@ -1065,35 +1129,54 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
                     self._l4_bytes = max(0, self._l4_bytes - sz)
                     self._inflight += 1
                     return ev, None, 'l4'
-            # L2 → L1 回填：批量取回（取出即删），在 L1 剩余容量内回填；
-            # 填不下的（单条超 L1 上限的历史大块）暂存 _l2_pending 依次直出。
-            if self.l2_mode != 'off' and self._l2_rows() > 0:
-                batch = await asyncio.to_thread(self._l2_pop_batch, self.sqlite_batch)
-                if batch:
-                    for item in batch:
-                        _e, _d, _s = item
-                        if self._l1_bytes + _s <= self.l1_max_bytes:
-                            try:
-                                self._l1.put_nowait(item)
-                                self._l1_bytes += _s
-                            except asyncio.QueueFull:
-                                self._l2_pending.append(item)
-                        else:
-                            self._l2_pending.append(item)
-                    self._wakeup.set()          # 回填 L1 也要唤醒消费者
-                    continue                    # 回填后回到顶部走 L1 正常路径
+            # 先消化上一轮回填留下的待处理项：不能再往里堆新的 L2 数据
             if self._l2_pending:
                 item = self._l2_pending.pop(0)
+                self._l2_pending_bytes = max(0, self._l2_pending_bytes - item[2])
                 _src = 'sqlite' if self.l2_mode == 'sqlite' else 'l2'
                 self._inflight += 1
                 return item[0], item[1], _src
+            # L2 → L1 回填：批量取回（取出即删）。每轮只取「待处理区剩余容量 + 1 条」，
+            # 最大那条直接交给消费者，其余按容量回填 L1/暂存；剩余事件留在 L2，
+            # 不把磁盘积压整批搬进内存（重启大包积压曾把 _l2_pending 堆到数百 MB）。
+            if self.l2_mode != 'off' and self._l2_rows() > 0:
+                room = max(0, self._l2_pending_max_items - len(self._l2_pending))
+                batch = await asyncio.to_thread(
+                    self._l2_pop_batch, min(self.sqlite_batch, room + 1))
+                if batch:
+                    direct = None
+                    for item in batch:
+                        _e, _d, _s = item
+                        if direct is None and (
+                                self._l1.full() or self._l1_bytes + _s > self.l1_max_bytes):
+                            direct = item          # 本次直出，不进待处理区
+                            continue
+                        if not self._l1.full() and self._l1_bytes + _s <= self.l1_max_bytes:
+                            self._l1.put_nowait(item)
+                            self._l1_bytes += _s
+                        elif self._l2_pending_append(item):
+                            pass
+                        elif direct is None:
+                            direct = item
+                        else:
+                            # 正常由 room+1 的取批量避开；真触发时显式计数，不静默膨胀
+                            self._l2_pending_dropped += 1
+                            logger.error(
+                                "L2 回填超出待处理上限，丢弃 1 条历史事件："
+                                f"{len(self._l2_pending)} 条/{self._l2_pending_bytes}B")
+                    self._wakeup.set()          # 回填 L1 也要唤醒消费者
+                    if direct is not None:
+                        self._inflight += 1
+                        return direct[0], direct[1], (
+                            'sqlite' if self.l2_mode == 'sqlite' else 'l2')
+                    continue                    # 回填后回到顶部走 L1 正常路径
             # 全空：清信号后复查一遍（闭合「清信号与入队 set 之间」的丢失唤醒竞态），
             # 仍空才阻塞等信号
             self._wakeup.clear()
             with self._l4_lock:
                 l4_nonempty = bool(self._l4)
             if (not self._l1.empty() or not self._l3.empty()
-                    or self._l2_pending or self._sqlite_rows > 0 or l4_nonempty):
+                    or self._l2_pending or self._l2_rows() > 0 or l4_nonempty):
                 continue
             await self._wakeup.wait()
 
@@ -1289,6 +1372,10 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
             'l2_mode': self.l2_mode,
             'l2_pending': self._l2_rows() + len(self._l2_pending),
             'sqlite_pending': self._sqlite_rows + len(self._l2_pending),
+            'l2_pending_items': len(self._l2_pending),
+            'l2_pending_bytes': getattr(self, '_l2_pending_bytes', 0),
+            'l2_pending_dropped': getattr(self, '_l2_pending_dropped', 0),
+            'l2_write_unknown': getattr(self, '_l2_write_unknown', 0),
             'overflow_to_sqlite': self._overflow_to_sqlite,
             'dropped': self._dropped,
             'close_dropped': self._close_dropped,

@@ -40,6 +40,26 @@ logger = logging.getLogger('zcbot')
 # 命中时只丢弃通知，不丢弃消息本身；告警按 60s 节流，避免突发时刷屏。
 PENDING_TASK_CAP = 500
 _PENDING_WARN_INTERVAL = 60.0
+_BIGINT_MIN = -(1 << 63)
+_BIGINT_MAX = (1 << 63) - 1
+
+
+def _member_identity(value):
+    """群成员身份键收敛：只接受 int/str 且 int 在 BIGINT 范围内。
+
+    与 stats_writer.register_user 同口径：dict/list 会让 key 无法哈希，
+    超大 int 会让 executemany 抛 OverflowError，二者都会带崩整批正常项。
+    """
+    if isinstance(value, str):
+        return value
+    if isinstance(value, int) and _BIGINT_MIN <= value <= _BIGINT_MAX:
+        return value
+    return None
+
+
+def _invalid_member_identity(value) -> bool:
+    """None / 0 / 空串保持旧行为（由落库侧跳过）；类型或范围非法才拦。"""
+    return value is not None and _member_identity(value) != value
 
 
 def _warn_pending_cap(framework, point: str, count: int):
@@ -736,16 +756,34 @@ class FrameworkDispatchMixin:
         elif notice_type == 'group_decrease':
             self._enqueue_member_sync('leave', data)
 
+    def _member_sync_drop_invalid(self, reason: str):
+        self._member_sync_invalid = getattr(self, '_member_sync_invalid', 0) + 1
+        # 坏 notice 可高频到达：告警节流，避免把日志通道打爆
+        now = time.monotonic()
+        last = getattr(self, '_member_sync_invalid_warn', 0.0)
+        if self._member_sync_invalid == 1 or now - last >= 60.0:
+            self._member_sync_invalid_warn = now
+            logger.warning("群成员同步%s，已丢弃（累计 %d 条）", reason,
+                           self._member_sync_invalid)
+
     def _enqueue_member_sync(self, kind: str, data: dict):
         """群成员同步入队（非阻塞，队列满时丢弃并计数）
 
         额外携带 adapter_key（事件来源连接标识），供落库时按多平台接入命名空间改写
         group/user 身份键，与 stats_writer 自动注册、Event.role 查询保持一致。
         """
+        raw_group_id = data.get('group_id')
+        raw_user_id = data.get('user_id')
+        adapter_key = data.get('adapter') or ''
+        if not isinstance(adapter_key, str):
+            self._member_sync_drop_invalid('请求 adapter_key 非法')
+            return
+        if _invalid_member_identity(raw_group_id) or _invalid_member_identity(raw_user_id):
+            self._member_sync_drop_invalid('请求身份键非法')
+            return
         try:
             self._member_sync_queue.put_nowait(
-                (kind, data.get('group_id'), data.get('user_id'),
-                 data.get('adapter') or ''))
+                (kind, raw_group_id, raw_user_id, adapter_key))
         except asyncio.QueueFull:
             self._member_sync_dropped += 1
             now = time.monotonic()
@@ -782,33 +820,67 @@ class FrameworkDispatchMixin:
                 kind, group_id, user_id, adapter_key = self._member_sync_queue.get_nowait()
             except asyncio.QueueEmpty:
                 break
-            if not user_id:
+            # 队列里可能残留旧版本/其他生产者放入的坏键：逐行收敛并隔离，
+            # 不让一条坏 notice 带崩同批正常成员（P0）。
+            if (_invalid_member_identity(group_id) or _invalid_member_identity(user_id)
+                    or not isinstance(adapter_key, str)):
+                self._member_sync_drop_invalid('队列项身份键非法')
                 continue
-            if ns_enabled:
-                # namespace 开启：身份键改写为 <适配器uuid>@<id>
-                group_id = namespace_identity(reg, adapter_key, True, group_id)
-                user_id = namespace_identity(reg, adapter_key, True, user_id)
-            key = (group_id, user_id)
-            if kind == 'join':
-                joins[key] = True
-                leaves.discard(key)
-            elif kind == 'leave':
-                leaves.add(key)
-                joins.pop(key, None)
+            if not user_id:
+                continue       # 与旧行为一致：空用户不入批
+            group_id = _member_identity(group_id)
+            user_id = _member_identity(user_id)
+            try:
+                if ns_enabled:
+                    group_id = namespace_identity(reg, adapter_key, True, group_id)
+                    user_id = namespace_identity(reg, adapter_key, True, user_id)
+                key = (group_id, user_id)
+                if kind == 'join':
+                    joins[key] = True
+                    leaves.discard(key)
+                elif kind == 'leave':
+                    leaves.add(key)
+                    joins.pop(key, None)
+            except Exception as e:
+                self._member_sync_drop_invalid('单行入批失败')
+                logger.debug('群成员同步单行入批异常: %r', e)
         if joins:
-            try:
-                self.db.execute_many(
-                    "INSERT IGNORE INTO group_members (group_id, user_id) VALUES (%s, %s)",
-                    list(joins.keys()))
-            except Exception as e:
-                logger.error(f"批量同步群成员加入失败: {e}")
+            self._write_member_rows(
+                "INSERT IGNORE INTO group_members (group_id, user_id) VALUES (%s, %s)",
+                list(joins.keys()), '批量同步群成员加入')
         if leaves:
+            self._write_member_rows(
+                "DELETE FROM group_members WHERE group_id = %s AND user_id = %s",
+                list(leaves), '批量同步群成员离开')
+
+    def _write_member_rows(self, sql: str, rows: list, label: str):
+        """批量写群成员；整批失败时逐行隔离，坏行不影响同批正常项。
+
+        与 stats_writer._execute_many_resilient 同策略：正常路径仍是一次
+        execute_many，只在失败时退化为逐行（坏身份键 / 超大整数不再清空整批）。
+        """
+        if not rows:
+            return
+        try:
+            self.db.execute_many(sql, rows)
+            return
+        except Exception as e:
+            logger.warning(f"{label} 整批写入失败（{len(rows)} 行），转为逐行隔离: {e!r}")
+        ok = bad = 0
+        first_error = None
+        for row in rows:
             try:
-                self.db.execute_many(
-                    "DELETE FROM group_members WHERE group_id = %s AND user_id = %s",
-                    list(leaves))
-            except Exception as e:
-                logger.error(f"批量同步群成员离开失败: {e}")
+                self.db.execute_many(sql, [row])
+                ok += 1
+            except Exception as row_exc:
+                bad += 1
+                if first_error is None:
+                    first_error = repr(row_exc)
+                if bad >= 20 and ok == 0:
+                    logger.error(f"{label} 连续 {bad} 行失败，疑似数据库不可用，中止本批")
+                    break
+        if bad:
+            logger.error(f"{label} 逐行完成：成功 {ok} 行，丢弃 {bad} 行，首个错误 {first_error}")
 
     async def _handle_request(self, data: dict, bot_name: str = 'default'):
         """处理请求事件"""

@@ -12,6 +12,16 @@ from framework.messaging.adapter_registry import namespace_identity
 
 logger = logging.getLogger('zcbot')
 
+# 入队前收敛 sender：注册落库只用这几个字段。协议 payload 可带超长 nickname/card，
+# 原样 dict(sender) 入队时 20000 条可占数十 GB，必须按字段截断后再排队。
+_SENDER_FIELD_LIMITS = {
+    'nickname': 50,
+    'card': 200,
+    'title': 200,
+    'group_name': 200,
+    'role': 50,
+}
+
 
 class AsyncStatsWriter:
     """
@@ -25,7 +35,12 @@ class AsyncStatsWriter:
         self.db = framework.db
         self.flush_interval = flush_interval
         # 有界队列：消息洪峰时丢弃多余注册请求（内存有上限），丢弃计数定期上报
-        self._reg_queue = asyncio.Queue(maxsize=20000)   # 用户/群注册任务
+        self._reg_queue = asyncio.Queue(maxsize=20000)   # 用户/群注册任务（条数上限）
+        # 字节水位：条数上限挡不住超长 sender，追加字节预算并暴露到 stats()
+        _cfg = getattr(framework, 'config', None) or {}
+        self._reg_max_bytes = int(_cfg.get('registration_queue_max_bytes', 4 * 1024 * 1024))
+        self._reg_bytes = 0
+        self._reg_dropped_bytes = 0
         self._dropped = 0
         self._write_failures = 0     # 批量写库失败批次数（审计 D-7-2 可观测）
         self._last_drop_warn = 0.0   # 丢弃告警节流：首次立即报，之后每隔 60s 报一次
@@ -46,6 +61,27 @@ class AsyncStatsWriter:
     def keyword_hit(self, kw_id: int):
         """记录关键词自动回复命中（内存聚合）"""
         self._kw_hits[kw_id] = self._kw_hits.get(kw_id, 0) + 1
+
+    @staticmethod
+    def _normalize_sender(sender) -> dict:
+        """只保留注册用到的字段并按字符上限截断，杜绝 1MB nickname 进队列。"""
+        if not isinstance(sender, dict):
+            return {}
+        out = {}
+        for key, limit in _SENDER_FIELD_LIMITS.items():
+            value = sender.get(key)
+            if value is None:
+                continue
+            out[key] = value[:limit] if isinstance(value, str) else str(value)[:limit]
+        return out
+
+    @staticmethod
+    def _reg_item_size(item) -> int:
+        """注册项的内存近似字节数（入队计费 / 出队回扣用同一函数，水位不漂）。"""
+        user_id, sender, message_type, group_id, adapter_key = item
+        return (len(str(user_id)) + len(str(group_id)) + len(str(message_type))
+                + len(adapter_key or '') + 64
+                + sum(len(v) for v in sender.values() if isinstance(v, str)))
 
     def register_user(self, user_id: int, sender: dict, message_type: str,
                       group_id: int | None = None, adapter_key: str = None):
@@ -76,19 +112,32 @@ class AsyncStatsWriter:
         if adapter_key is not None and not isinstance(adapter_key, str):
             logger.debug("忽略非法 adapter_key 类型: %s", type(adapter_key).__name__)
             adapter_key = None
+        item = (user_id, self._normalize_sender(sender), message_type,
+                group_id, adapter_key)
         try:
-            self._reg_queue.put_nowait(
-                (user_id, dict(sender), message_type, group_id, adapter_key))
+            size = self._reg_item_size(item)
+            limit = getattr(self, '_reg_max_bytes', 4 * 1024 * 1024)
+            if getattr(self, '_reg_bytes', 0) + size > limit:
+                self._reg_dropped_bytes = getattr(self, '_reg_dropped_bytes', 0) + size
+                self._reg_drop_warn('字节预算已满', size, limit)
+                return
+            self._reg_queue.put_nowait(item)
         except asyncio.QueueFull:
-            self._dropped += 1
-            # 原来只在第 1/1001/2001… 条才告警：突发高峰丢掉的前 999 个
-            # 新用户/新群完全静默，事后无从查起。改为首次立即报 + 时间节流。
-            now = time.monotonic()
-            if self._dropped == 1 or now - self._last_drop_warn >= 60.0:
-                self._last_drop_warn = now
-                logger.warning(
-                    f"用户注册队列已满，累计丢弃 {self._dropped} 条注册请求（消息量过大；"
-                    "对应新用户/新群不会出现在数据库中）")
+            self._reg_drop_warn('队列已满', 0, 0)
+        else:
+            self._reg_bytes = getattr(self, '_reg_bytes', 0) + size
+
+    def _reg_drop_warn(self, reason: str, size: int, limit: int):
+        """丢弃告警首次立即报，之后 60s 节流（与身份键丢弃区分计数）。"""
+        self._dropped += 1
+        now = time.monotonic()
+        if self._dropped == 1 or now - getattr(self, '_last_drop_warn', 0.0) >= 60.0:
+            self._last_drop_warn = now
+            detail = (f"待写字节 {getattr(self, '_reg_bytes', 0)}/{limit}B，"
+                      f"本次 {size}B") if limit else ''
+            logger.warning(
+                f"用户注册队列{reason}，累计丢弃 {self._dropped} 条注册请求"
+                f"（{detail}；对应新用户/新群不会出现在数据库中）")
 
     def _handle_inflight_results(self, results):
         for r in results:
@@ -156,6 +205,9 @@ class AsyncStatsWriter:
             except asyncio.QueueEmpty:
                 break
         if items:
+            self._reg_bytes = max(
+                0, getattr(self, '_reg_bytes', 0)
+                - sum(self._reg_item_size(item) for item in items))
             users, groups, members = self._aggregate_registrations(items)
             if users:
                 fns.append(lambda u=users: self._write_users(u))
@@ -320,6 +372,9 @@ class AsyncStatsWriter:
     def stats(self) -> dict:
         return {
             'pending_registrations': self._reg_queue.qsize(),
+            'pending_registration_bytes': getattr(self, '_reg_bytes', 0),
+            'registration_byte_limit': getattr(self, '_reg_max_bytes', 0),
+            'registration_dropped_bytes': getattr(self, '_reg_dropped_bytes', 0),
             'dropped': self._dropped,
             'write_failures': self._write_failures,
             'cmd_hits_pending': len(self._cmd_hits),
