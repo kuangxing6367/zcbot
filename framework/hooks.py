@@ -29,6 +29,7 @@ handler 既可以是普通函数，也可以是 `async def`：
   ⚠️ 并行 handler 不参与"串行短路"（竞态下无意义），需要短路语义请显式声明 `serial=True`。
 """
 import asyncio
+import functools
 import inspect
 import logging
 import threading
@@ -176,12 +177,43 @@ class HookRegistry:
     @staticmethod
     def _log_future_error(fut):
         """fire-and-forget future 的异常兜底，否则异常只留在 Future 里无人看见。"""
+        if fut.cancelled():
+            return
         try:
             exc = fut.exception()
         except Exception:
             return
         if exc is not None:
             logger.error(f"扩展点 async 处理器异常: {exc}", exc_info=exc)
+
+    @staticmethod
+    def _sync_executor(framework=None):
+        """同步 handler 复用的线程池：优先框架的 _db_executor，回退插件全局池。
+
+        两者生命周期都由框架管理（Framework.stop() 关闭），这里不新建线程池。
+        """
+        ex = getattr(framework, '_db_executor', None) if framework is not None else None
+        if ex is not None:
+            return ex
+        from framework.ctx.base import _async_executor
+        return _async_executor
+
+    async def _run_sync_off_loop(self, handler, hargs, hkwargs, point, name):
+        """循环线程内触发非短路同步 handler：线程池执行 + 限时等待。
+
+        循环只 await 这个包装协程；超时后 handler 仍在线程里，但循环继续推进，
+        后续 handler 不被拖住。
+        """
+        loop = asyncio.get_running_loop()
+        fut = loop.run_in_executor(
+            self._sync_executor(self._framework), functools.partial(handler, *hargs, **hkwargs))
+        try:
+            return await asyncio.wait_for(fut, timeout=self._SYNC_HOOK_TIMEOUT)
+        except asyncio.TimeoutError:
+            logger.warning(
+                f"扩展点 [{point}] 的同步处理器 [{name}] 超时"
+                f"（>{self._SYNC_HOOK_TIMEOUT}s），按 None 处理")
+            return None
 
     def __init__(self, framework=None):
         self._framework = framework
@@ -429,6 +461,10 @@ class HookRegistry:
         results = []
         short_circuit = point in _SHORT_CIRCUIT
         loop = getattr(self._framework, 'loop', None) if self._framework else None
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
         for _, name, handler, _serial in self._snapshot(point):
             try:
                 hargs, hkwargs = self._fit_args(point, name, args, kwargs)
@@ -456,10 +492,39 @@ class HookRegistry:
                             f"扩展点 [{point}] 的 async 处理器 [{name}] 无可用事件循环，已跳过")
                         results.append(None)
                 else:
-                    value = handler(*hargs, **hkwargs)
-                    results.append(value)
-                    if short_circuit and _is_veto(value):
-                        return results
+                    if short_circuit:
+                        # 短路点仍要串行等结果：Guard 的 False 必须参与否决判定。
+                        fut = self._sync_executor(self._framework).submit(handler, *hargs, **hkwargs)
+                        try:
+                            value = fut.result(timeout=self._SYNC_HOOK_TIMEOUT)
+                        except TimeoutError:
+                            # 与下面的异常分支一致，Guard 超时按否决 fail-closed
+                            logger.warning(
+                                f"扩展点 [{point}] 的同步处理器 [{name}] 超时，按否决处理")
+                            results.append(False)
+                            return results
+                        results.append(value)
+                        if _is_veto(value):
+                            return results
+                    elif running is not None:
+                        # 事件循环线程内不能原地等：handler 交给共享线程池，
+                        # 包装协程里用 wait_for 限时，循环继续跑后续 handler。
+                        task = running.create_task(
+                            self._run_sync_off_loop(handler, hargs, hkwargs, point, name))
+                        task.add_done_callback(self._log_future_error)
+                        results.append(None)
+                    else:
+                        # Web / 普通线程同样挪到线程池，但等待有上限。
+                        fut = self._sync_executor(self._framework).submit(handler, *hargs, **hkwargs)
+                        try:
+                            results.append(fut.result(timeout=self._SYNC_HOOK_TIMEOUT))
+                        except TimeoutError:
+                            logger.warning(
+                                f"扩展点 [{point}] 的同步处理器 [{name}] 超时，按 None 处理")
+                            results.append(None)
+                        except Exception as e:
+                            logger.error(f"扩展点 [{point}] 处理器 [{name}] 异常: {e}")
+                            results.append(None)
             except Exception as e:
                 logger.error(f"扩展点 [{point}] 处理器 [{name}] 异常: {e}")
                 # 与 trigger_async 一致：短路型点位上 Guard 崩溃按「否决」处理
