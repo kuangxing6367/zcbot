@@ -397,8 +397,17 @@ class Database(DatabaseConnMixin):
                 db.insert(...)
         块内 db.execute / db.insert / db.execute_many 会固定在同一连接上执行，
         正常退出统一提交，块内抛异常自动回滚，保证原子性。
+        嵌套调用只复用外层连接，提交/回滚统一由最外层决定。
         入参 conn 可选：传入原始连接时，在该连接上手动控制事务（配合 get_connection 使用）。
         """
+        if getattr(self._local, 'txn_depth', 0):
+            outer_conn = self._local.txn_conn
+            if conn is not None and conn is not outer_conn:
+                raise RuntimeError("嵌套 transaction() 不能使用与外层不同的连接")
+            # 内层不 BEGIN / COMMIT / ROLLBACK，也不清线程本地事务状态：
+            # 否则外层后续写入会走新连接并逐条自动提交，原子性失效。
+            yield outer_conn
+            return
         if conn is None:
             conn = self._get_conn()
             borrowed = self.db_type == 'mysql'  # 池借出的连接需归还
@@ -418,6 +427,7 @@ class Database(DatabaseConnMixin):
         # 固定事务连接：事务内所有 db.* 调用走同一连接
         self._local.txn_conn = conn
         self._local.in_txn = True
+        self._local.txn_depth = 1
         try:
             if self.db_type == 'mysql':
                 _set_autocommit(conn, False)
@@ -430,10 +440,15 @@ class Database(DatabaseConnMixin):
                 conn.rollback()
             except Exception as _exc:
                 logger.debug('[transaction] 捕获异常后按降级路径继续: %s', _exc)
+            if self.db_type == 'sqlite':
+                # SQLite 的 DDL 参与事务：回滚会撤掉建表/加列，
+                # 但 _note_ddl 已改过元数据快照，必须让它下次重拉真实结构。
+                self.invalidate_schema_snapshot()
             raise
         finally:
             self._local.in_txn = False
             self._local.txn_conn = None
+            self._local.txn_depth = 0
             if self.db_type == 'mysql':
                 try:
                     _set_autocommit(conn, True)

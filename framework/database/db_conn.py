@@ -41,7 +41,7 @@ def _close_conns_at_collect(conns, lock) -> None:
     with lock:
         pending = list(conns)
         conns.clear()
-    for _ident, conn in pending:
+    for _owner, conn in pending:
         _safe_close_conn(conn)
 
 
@@ -238,7 +238,7 @@ class DatabaseConnMixin:
     # 临时库删不掉（测试与一次性 Database 实例是重灾区）。
 
     def _track_sqlite_conn(self, conn):
-        """登记新建的 SQLite 连接（附创建线程 ident），交给 finalizer 兜底关闭。"""
+        """登记新建的 SQLite 连接（附创建线程对象），交给 finalizer 兜底关闭。"""
         entries = getattr(self, '_sqlite_conns', None)
         lock = getattr(self, '_conns_lock', None)
         if entries is None or lock is None:
@@ -250,7 +250,7 @@ class DatabaseConnMixin:
         # 必须在加锁前调用——_close_tracked_conns 内部会拿同一把锁。
         self._close_tracked_conns(dead_only=True)
         with lock:
-            entries.append((threading.get_ident(), conn))
+            entries.append((threading.current_thread(), conn))
 
     def _untrack_sqlite_conn(self, conn):
         """连接已主动关闭时从登记表摘掉，避免 finalizer 二次 close。"""
@@ -259,7 +259,7 @@ class DatabaseConnMixin:
         if entries is None or lock is None:
             return
         with lock:
-            for i, (_ident, tracked) in enumerate(entries):
+            for i, (_owner, tracked) in enumerate(entries):
                 if tracked is conn:
                     del entries[i]
                     return
@@ -390,6 +390,10 @@ class DatabaseConnMixin:
         """关闭当前线程的 SQLite 连接并释放线程本地状态。
         MySQL 连接池接管后无需手动关闭连接（坏连接由 PooledDB 借出时 ping 检测并重建）。"""
         if self.db_type != 'mysql':
+            if getattr(self._local, 'in_txn', False):
+                # 事务连接已 pinned：close() 关掉它会让块内后续操作全部失败，
+                # SQLite 还会回滚未提交写入。此时保留连接，由 transaction() 收尾。
+                return
             conn = getattr(self._local, 'conn', None)
             if conn is not None:
                 try:
@@ -413,14 +417,18 @@ class DatabaseConnMixin:
         lock = getattr(self, '_conns_lock', None)
         if entries is None or lock is None:
             return
-        alive = {t.ident for t in threading.enumerate()} if dead_only else set()
         with lock:
             pending = []
             remaining = []
-            for ident, conn in entries:
-                (remaining if dead_only and ident in alive else pending).append((ident, conn))
+            for owner, conn in entries:
+                # 线程 ident 在退出后会被新线程复用，按 ident 判活会把旧连接
+                # 永远留在登记表里；直接问登记时记下的线程对象是否已结束。
+                alive = (not dead_only
+                         or bool(callable(getattr(owner, 'is_alive', None))
+                                 and owner.is_alive()))
+                (remaining if alive else pending).append((owner, conn))
             entries[:] = remaining
-        for _ident, conn in pending:
+        for _owner, conn in pending:
             _safe_close_conn(conn)
 
     def _mark_conn_used(self):
