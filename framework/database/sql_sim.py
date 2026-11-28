@@ -649,10 +649,16 @@ class SqlSimEngine:
                             offset = int(str(bound_limit[j + 1].value))
                             break
                         j += 1
+                if offset < 0 or (limit is not None and limit < 0):
+                    raise _UnsupportedSQL("LIMIT/OFFSET 不能为负数")
                 rows = rows[offset:offset + limit] if limit is not None else rows[offset:]
+            except _UnsupportedSQL:
+                raise
             except Exception as _exc:
-                logger.debug('[_exec_select] 捕获异常后按降级路径继续: %s', _exc)
-                # LIMIT 解析失败：返回未分页结果
+                # LIMIT 解析失败不能退化成「不分页」：调用方会以为拿到一页，
+                # 实际收到整张表（大表会撑爆响应体和调试进程内存）。
+                logger.debug('[_exec_select] LIMIT/OFFSET 参数非法: %s', _exc)
+                raise _UnsupportedSQL(f"LIMIT/OFFSET 参数非法: {_exc}") from _exc
         return rows
 
     @staticmethod

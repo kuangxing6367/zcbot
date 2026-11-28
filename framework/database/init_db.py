@@ -488,6 +488,11 @@ def _init_mysql(database, seed_credentials=True) -> dict:
     config = database.config
     db_name = config.get('database', 'zcbot')
 
+    # 与连接池 db_conn.py 用同一套超时：直连若不等超时，握手后服务端
+    # 停止响应会把整个启动流程无限挂住（连接池反而有界）。
+    def _timeout(attr: str, key: str, default: float) -> float:
+        return float(getattr(database, attr, config.get(key, default)))
+
     # 直连 MySQL 服务器（不指定 database），用于创建数据库
     conn = database._pymysql.connect(
         host=config.get('host', '127.0.0.1'),
@@ -496,6 +501,9 @@ def _init_mysql(database, seed_credentials=True) -> dict:
         password=config.get('password', ''),
         charset='utf8mb4',
         autocommit=True,
+        connect_timeout=_timeout('_connect_timeout', 'connect_timeout', 10),
+        read_timeout=_timeout('_read_timeout', 'read_timeout', 30),
+        write_timeout=_timeout('_write_timeout', 'write_timeout', 30),
     )
 
     try:

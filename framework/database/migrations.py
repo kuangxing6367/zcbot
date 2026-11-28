@@ -572,19 +572,29 @@ def ensure_runs(database) -> bool:
         return False
 
 
-def _ledger_rows(database) -> dict[int, dict]:
-    """读取账本：version -> row（失败返回空表，调用方按「全未应用」处理）
+class _LedgerReadError(Exception):
+    """账本读取失败：绝不能当成「空账本」进入首次接管分支。"""
+
+
+def _ledger_rows(database, *, strict: bool = False) -> dict[int, dict]:
+    """读取账本：version -> row
 
     用 ``SELECT *`` 而不是列清单：老版本的账本表没有 level/operator 等列，
     显式列名会让整表读取失败，进而被误判成「一版都没应用」（危险：会重跑
     迁移）。缺列按默认值补齐即可。
+
+    ``strict=True``（run_pending 专用）时，查询失败或任一行解析失败都抛
+    ``_LedgerReadError``；空结果只有「确实读成功且一条记录都没有」才算。
     """
     try:
         rows = database.query(f"SELECT * FROM {LEDGER_TABLE} ORDER BY version")
     except Exception as e:
+        if strict:
+            raise _LedgerReadError(f"读取账本失败: {e}") from e
         logger.warning("数据库迁移: 读取账本失败: %s", e)
         return {}
     out = {}
+    bad = 0
     for r in rows or []:
         try:
             out[int(r['version'])] = {
@@ -603,7 +613,11 @@ def _ledger_rows(database) -> dict[int, dict]:
                 'reason': r.get('reason') or '',
             }
         except (KeyError, TypeError, ValueError):
+            bad += 1
             continue
+    if strict and bad:
+        raise _LedgerReadError(
+            f"账本有 {bad} 行 version/字段无法解析，不能判定首次接管")
     return out
 
 
@@ -931,6 +945,10 @@ def _mysql_lock(database, timeout: int = 30):
     # .............................................
     #          佛祖保佑             永无BUG
 
+    conn = None
+    cur = None
+    got_lock = False
+    handed_off = False
     try:
         cfg = getattr(database, 'config', {}) or {}
         conn = database._pymysql.connect(
@@ -945,13 +963,29 @@ def _mysql_lock(database, timeout: int = 30):
         cur.execute("SELECT GET_LOCK(%s, %s)", (_MYSQL_LOCK_NAME, timeout))
         row = cur.fetchone()
         if not row or int(row[0]) != 1:
-            cur.close()
-            conn.close()
             return None, False, f"等待命名锁超时（{timeout}s）"
+        got_lock = True
+        handed_off = True
         return (conn, cur), True, ''
     except Exception as e:
         logger.debug('[_mysql_lock] 捕获异常后按降级路径继续: %s', e)
         return None, True, f"命名锁不可用，已退化为无锁执行: {e}"
+    finally:
+        # 只有成功路径才把 handle 交给调用方释放；其余路径在此收干净，
+        # 否则专用连接（以及已获取的命名锁）会随异常一直泄漏。
+        if conn is not None and not handed_off:
+            if got_lock and cur is not None:
+                try:
+                    cur.execute("SELECT RELEASE_LOCK(%s)", (_MYSQL_LOCK_NAME,))
+                except Exception as _exc:
+                    logger.debug('[_mysql_lock] 释放命名锁失败: %s', _exc)
+            for obj in (cur, conn):
+                if obj is None:
+                    continue
+                try:
+                    obj.close()
+                except Exception as _exc:
+                    logger.debug('[_mysql_lock] 关闭对象失败: %s', _exc)
 
 
 def _release_mysql_lock(handle) -> None:
@@ -1077,6 +1111,18 @@ def _empty_report(database, registry) -> dict:
     }
 
 
+def _block_on_ledger_error(report: dict, started: float, exc: Exception) -> dict:
+    """账本读不出来就失败关闭：不执行任何迁移，也不给首次接管授权。"""
+    reason = f'账本读取失败，禁止按首次接管执行: {exc}'
+    report['ok'] = False
+    report['blocked'].append({
+        'version': 0, 'name': '(ledger)', 'level': LEVEL_DESTRUCTIVE,
+        'reason': reason})
+    report['elapsed_ms'] = int((time.time() - started) * 1000)
+    logger.error("数据库迁移被账本读取失败拦下: %s", exc)
+    return report
+
+
 def plan(database, registry: Sequence[Migration],
          context: MigrationContext | None = None) -> dict:
     """干跑（dry run）：列出「将要执行什么、是否需要授权、会不会备份」。
@@ -1157,13 +1203,17 @@ def run_pending(database, registry: Sequence[Migration],
     #          佛祖保佑             永无BUG
 
     ctx = context or MigrationContext(source='unknown')
+    base_ctx = ctx
     reg = _sorted_registry(registry)
     report = _empty_report(database, reg)
     started = time.time()
 
     report['ledger'] = ensure_ledger(database)
     report['runs_ledger'] = ensure_runs(database) if report['ledger'] else False
-    rows = _ledger_rows(database) if report['ledger'] else {}
+    try:
+        rows = _ledger_rows(database, strict=True) if report['ledger'] else {}
+    except _LedgerReadError as exc:
+        return _block_on_ledger_error(report, started, exc)
     done = {v for v, r in rows.items() if r['success']}
 
     # 首次接管：账本里一条记录都没有（新库，或升级上来的老库）。
@@ -1274,8 +1324,15 @@ def run_pending(database, registry: Sequence[Migration],
 
             # 拿到锁后重读账本：可能别的进程刚跑完
             if report['ledger']:
-                rows = _ledger_rows(database)
+                try:
+                    rows = _ledger_rows(database, strict=True)
+                except _LedgerReadError as exc:
+                    return _block_on_ledger_error(report, started, exc)
                 done = {v for v, r in rows.items() if r['success']}
+                if report['first_run'] and rows:
+                    # 锁等待期间别的节点已接管：撤销首次接管授权，重新过闸门
+                    ctx = base_ctx
+                    report['first_run'] = False
             report['pending'] = [
                 {'version': m.version, 'name': m.name, 'description': m.description,
                  'level': m.level}
