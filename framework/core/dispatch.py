@@ -411,6 +411,7 @@ class FrameworkDispatchMixin:
                     event, done, source = await self._event_buffer.get_async()
             except asyncio.CancelledError:
                 raise
+            cancelled = False
             try:
                 # 黑匣子：worker 取出事件（dequeue）—— 记录取自哪一层与队列剩余
                 try:
@@ -423,11 +424,13 @@ class FrameworkDispatchMixin:
                            event_id=event.get('_bb_eid'), msg=f"worker={worker_id} 层={source} 在途≈{remain}")
                 await self._process_event(event)
             except asyncio.CancelledError:
+                cancelled = True
                 raise
             except Exception as e:
                 logger.error(f"事件处理异常（worker {worker_id}）: {e}", exc_info=True)
             finally:
-                if done is not None and not done.done():
+                # 停机取消不等于处理成功：不能给 wait=True 的调用方假回执（round_06 P0）
+                if not cancelled and done is not None and not done.done():
                     done.set_result(True)
                 self._event_buffer.task_done(source)
 
@@ -463,8 +466,8 @@ class FrameworkDispatchMixin:
 
         - 每事件盖内部唯一代号 event['_seq']（0~9_999_999 轮转，追踪/对账用）；
         - 分片队列满时 await put 背压（传导回 L1 → 触发溢出分层），不丢事件；
-        - task_done 记账仍由 worker 处理完调用：wait_drained 的 join 语义
-          天然覆盖「已出 L1、在分片队列/处理中」的在途事件，停机不丢。
+        - task_done 记账仍由 worker 处理完调用：wait_drained 的统一在途计数
+          覆盖「已出 L1、在分片队列/处理中」的事件，停机不丢。
         """
         # 【踩坑保佑】v1.8.1 事件按会话分片并行
         # 坑：_seq按会话键哈希投worker，同群同用户FIFO保序  →  _event_distributor_loop

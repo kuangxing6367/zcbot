@@ -231,22 +231,45 @@ class AuditWriter:
                 break
         if not rows:
             return
+        # shield：stop() 的 cancel 不等于写入失败。行已 popleft，若随取消一起
+        # 丢弃，stop() 的收尾 flush 看不到它们，整批审计静默消失（round_06 P0）。
+        task = asyncio.ensure_future(self._run_in_db_thread(lambda: self._write(rows)))
         try:
-            written = await self._run_in_db_thread(lambda: self._write(rows))
+            written = await asyncio.shield(task)
+        except asyncio.CancelledError as cancel_exc:
+            # 等底层写入拿到确定结果：成功只计数不回填（避免收尾时双写），
+            # 确定失败才回填；再抛原取消，保持 stop() 的取消语义。
+            try:
+                written = await task
+            except asyncio.CancelledError:
+                self._write_failures += 1
+                self._requeue_rows(rows)
+                raise cancel_exc
+            except Exception as e:
+                self._write_failures += 1
+                self._requeue_rows(rows)
+                self._warn_slow(f'审计写入失败（{len(rows)} 条）: {e!r}')
+                raise cancel_exc
             self._written += int(written) if written is not None else len(rows)
+            raise cancel_exc
         except Exception as e:
             self._write_failures += 1
-            # 失败行回填队列头部，供下一轮重试；受 max_queue 约束，超出的从尾部丢弃
-            for row in reversed(rows):
-                self._pending.appendleft(row)
-            overflow = len(self._pending) - self._max_queue
-            for _ in range(max(0, overflow)):
-                try:
-                    self._pending.pop()
-                    self._dropped += 1
-                except IndexError:
-                    break
+            self._requeue_rows(rows)
             self._warn_slow(f'审计写入失败（{len(rows)} 条）: {e!r}')
+        else:
+            self._written += int(written) if written is not None else len(rows)
+
+    def _requeue_rows(self, rows):
+        """失败行回填队列头部，供下一轮重试；受 max_queue 约束，超出的从尾部丢弃"""
+        for row in reversed(rows):
+            self._pending.appendleft(row)
+        overflow = len(self._pending) - self._max_queue
+        for _ in range(max(0, overflow)):
+            try:
+                self._pending.pop()
+                self._dropped += 1
+            except IndexError:
+                break
 
     async def _run_in_db_thread(self, func):
         ex = getattr(self.framework, '_db_executor', None)

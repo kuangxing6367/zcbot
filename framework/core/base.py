@@ -874,7 +874,7 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
             logger.warning(f"L4 写缓冲停止异常: {e}")
 
         # 停止事件缓冲消费者（限时排空三层缓冲，超时丢弃并取消 worker）。
-        # 分片模式下 wait_drained 的 join 语义已覆盖分片在途事件（worker 处理完
+        # 分片模式下 wait_drained 的统一在途计数已覆盖分片在途事件（worker 处理完
         # 才 task_done），返回后分片队列必空，此时才取消分发器与 worker。
         if self._event_workers:
             if not await self._event_buffer.wait_drained(self._event_drain_timeout):

@@ -343,6 +343,9 @@ class EventBuffer:
         self._l3_bytes = 0
         self._wakeup = asyncio.Event()                        # 任一层入队信号（修溢出不唤醒）
         self._l2_pending = []                             # L2 批量取回、待 worker 处理
+        # 所有来源统一在途计数：worker 取出加一、task_done 减一。
+        # Queue.join 只覆盖 l1/l3，L4/L2 出队即删，停机排空必须靠这个计数兜住。
+        self._inflight = 0
         self._dropped = 0
         self._close_dropped = 0
         self._overflow_to_sqlite = 0
@@ -1040,12 +1043,14 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
             try:
                 event, done, size = self._l1.get_nowait()
                 self._l1_bytes -= size
+                self._inflight += 1
                 return event, done, 'l1'
             except asyncio.QueueEmpty:
                 pass
             try:
                 event, done, size = self._l3.get_nowait()
                 self._l3_bytes -= size
+                self._inflight += 1
                 return event, done, 'l3'
             except asyncio.QueueEmpty:
                 pass
@@ -1058,6 +1063,7 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
                     # 越过 4MB 后 _l4_append 恒 False，攒批层永久失效，
                     # 性能退化回逐条 commit，且 stats 的 l4_bytes 虚高误导排空判断。
                     self._l4_bytes = max(0, self._l4_bytes - sz)
+                    self._inflight += 1
                     return ev, None, 'l4'
             # L2 → L1 回填：批量取回（取出即删），在 L1 剩余容量内回填；
             # 填不下的（单条超 L1 上限的历史大块）暂存 _l2_pending 依次直出。
@@ -1079,6 +1085,7 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
             if self._l2_pending:
                 item = self._l2_pending.pop(0)
                 _src = 'sqlite' if self.l2_mode == 'sqlite' else 'l2'
+                self._inflight += 1
                 return item[0], item[1], _src
             # 全空：清信号后复查一遍（闭合「清信号与入队 set 之间」的丢失唤醒竞态），
             # 仍空才阻塞等信号
@@ -1091,12 +1098,12 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
             await self._wakeup.wait()
 
     def task_done(self, source: str):
-        """worker 处理完一条后回执（join_memory 依赖 L1/L3 的计数）"""
+        """worker 处理完一条后回执：L1/L3 仍走 join，其它来源只减统一在途计数"""
         if source == 'l1':
             self._l1.task_done()
         elif source == 'l3':
             self._l3.task_done()
-        # sqlite 层取出即删，无需计数
+        self._inflight = max(0, self._inflight - 1)
 
 # ---------- 停机 / 统计 ----------
     def empty_all(self) -> bool:
@@ -1134,12 +1141,9 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
         # .............................................
         #          佛祖保佑             永无BUG
 
+        deadline = time.monotonic() + timeout
         try:
-            await asyncio.wait_for(self._l1.join(), timeout=timeout)
-            await asyncio.wait_for(self._l3.join(), timeout=timeout)
-        except asyncio.TimeoutError:
-            return False
-        try:
+            # L4 flush 放最前：回填进 L1 的事件也要被下面的 join 覆盖。
             # shield：超时只让本调用返回 False，不取消 flush 协程本身。
             # 旧实现用 wait_for 直接取消，_l4_do_flush 已把 batch 取走并清空
             # L4，协程一被销毁 batch 就既不在 L4 / L2 / L3，整批永久丢失。
@@ -1147,12 +1151,26 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
                 asyncio.shield(self._l4_do_flush()), timeout=timeout)
         except asyncio.TimeoutError:
             return False
-        deadline = time.monotonic() + timeout
-        while self._l2_rows() > 0 or self._l2_pending:
-            if time.monotonic() >= deadline:
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
                 return False
-            await asyncio.sleep(0.05)
-        return True
+            try:
+                await asyncio.wait_for(self._l1.join(), timeout=left)
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return False
+                await asyncio.wait_for(self._l3.join(), timeout=left)
+            except asyncio.TimeoutError:
+                return False
+            # 已出队但尚未处理完的事件（L4/L2 来源不走 Queue.join）统一在这里等
+            while self._inflight > 0 or self._l2_rows() > 0 or self._l2_pending:
+                if time.monotonic() >= deadline:
+                    return False
+                await asyncio.sleep(0.02)
+            # L2 回填可能刚把事件放进 L1：回到 join 再确认一轮，避免提前报排空
+            if self.empty_all() and self._inflight == 0:
+                return True
 
     def close(self):
         # 停机兜底：L4 是纯内存。若 stop_l4 / wait_drained 超时或没能跑完，
