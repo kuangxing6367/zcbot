@@ -78,7 +78,8 @@ from framework.core.stats_writer import AsyncStatsWriter
 class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
     """框架核心引擎"""
 
-    def __init__(self, config_path: str = None, role: str = 'standard', ipc_client=None):
+    def __init__(self, config_path: str = None, role: str = 'standard', ipc_client=None,
+                 config: dict = None):
         # 运行角色：standard=单进程（默认）/ core=双进程核心 / host=双进程宿主
         # ipc_client：宿主模式下注入的 IPC 客户端（供 RemoteDatabase 使用）
         self._role = role
@@ -88,7 +89,9 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
             from framework.paths import resolve_config_path
             config_path = resolve_config_path()
         self.config_path = os.path.abspath(config_path)
-        self.config = load_config(config_path)
+        # 启动入口已解析好的配置优先复用，避免与门控阶段读到不同时刻的文件内容；
+        # 只传路径时仍按原方式加载，保持旧调用方式可用。
+        self.config = config if config is not None else load_config(config_path)
         # 语言必须在 __init__ 早期就定下来：framework.initializing / init_done 两条日志
         # 早于 start()，放到 start() 里设置会让这两条退回默认中文
         i18n.set_language(os.environ.get('ZCBOT_LANG')

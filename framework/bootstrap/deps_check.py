@@ -139,7 +139,7 @@ def check_and_install_deps():
         sys.exit(1)
 
 
-def ensure_optional_driver(config_path=None):
+def ensure_optional_driver(config_path=None, config=None):
     """启动前（**事件循环之外**）按需补装可选数据库驱动。
 
     requirements.txt 里 pymysql / DBUtils 是注释掉的可选依赖，通用自检不会装。
@@ -149,16 +149,19 @@ def ensure_optional_driver(config_path=None):
 
     这里把它前移到 main() 的同步阶段：只有配置明确为 MySQL 且驱动确实缺失
     时才装，走与通用自检相同的镜像/回退管线；装不上只打印指引，不打断启动
-    （运行期会给出清晰的 ImportError）。
+    （运行期会给出清晰的 ImportError）。传入已解析配置时直接复用，不再读盘。
     """
-    path = resolve_config_path(config_path)
-    try:
-        import yaml
-        with open(path, 'r', encoding='utf-8') as f:
-            cfg = yaml.safe_load(f) or {}
-    except Exception as _exc:
-        logger.debug('[ensure_optional_driver] 捕获异常后按降级路径继续: %s', _exc)
-        return  # 读不到配置就不猜；自定义配置格式由运行期自己处理
+    if config is not None:
+        cfg = config
+    else:
+        path = resolve_config_path(config_path)
+        try:
+            import yaml
+            with open(path, 'r', encoding='utf-8') as f:
+                cfg = yaml.safe_load(f) or {}
+        except Exception as _exc:
+            logger.debug('[ensure_optional_driver] 捕获异常后按降级路径继续: %s', _exc)
+            return  # 读不到配置就不猜；自定义配置格式由运行期自己处理
     db = cfg.get('database') or {}
     if not isinstance(db, dict) or str(db.get('type') or '').lower() != 'mysql':
         return

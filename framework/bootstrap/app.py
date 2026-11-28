@@ -18,20 +18,23 @@ logger = logging.getLogger('zcbot')
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-def _emit_startup_environment(config_path=None):
+def _emit_startup_environment(config_path=None, config=None):
     """启动横幅：把实际运行的解释器/环境/容器/权限打给 stdout 和日志。
 
     必须在实例锁之后调用：抢锁失败时进程立刻退出，不应留下误导性的启动信息。
     探测和读取开关都做降级，任何失败都不阻止框架继续启动。
+    传入已解析配置时直接复用，不再为了横幅重读配置。
     """
-    cfg = {}
-    try:
-        from framework.config import load_config
-        from framework.paths import resolve_config_path
+    cfg = config
+    if cfg is None:
+        cfg = {}
+        try:
+            from framework.config import load_config
+            from framework.paths import resolve_config_path
 
-        cfg = load_config(resolve_config_path(config_path)) or {}
-    except Exception as exc:
-        logger.debug('[amain] 读取启动横幅配置失败: %s', exc)
+            cfg = load_config(resolve_config_path(config_path)) or {}
+        except Exception as exc:
+            logger.debug('[amain] 读取启动横幅配置失败: %s', exc)
     framework_cfg = cfg.get('framework') if isinstance(cfg, dict) else None
     framework_cfg = framework_cfg if isinstance(framework_cfg, dict) else {}
     security_cfg = framework_cfg.get('security') or {}
@@ -55,8 +58,8 @@ def _emit_startup_environment(config_path=None):
         logger.debug('[amain] 运行环境探测失败: %s', exc)
 
 
-async def amain():
-    """异步主流程"""
+async def amain(config=None):
+    """异步主流程；config 为启动入口已解析好的配置，传入后下游不再重读。"""
     # 【踩坑保佑】架构总览 启动时序
     # 坑：保证只有一份核心在跑  →  amain
     #                    _ooOoo_
@@ -103,7 +106,7 @@ async def amain():
     atexit.register(cleanup_instance_lock)
 
     # 运行环境横幅：抢锁成功后再打印，配置 framework.startup_info / security.warn_if_root
-    _emit_startup_environment(config_path)
+    _emit_startup_environment(config_path, config=config)
 
     # 注册停止信号（提前到崩溃守卫之前，使安全模式也能优雅响应 SIGTERM/SIGINT）
     stop_event = asyncio.Event()
@@ -193,7 +196,7 @@ async def amain():
             logger.debug('[amain] 捕获异常后按降级路径继续: %s', _exc)
     try:
         try:
-            framework = Framework(config_path)
+            framework = Framework(config_path, config=config)
         except (ConfigLoadError, ConfigValidationError) as config_exc:
             if isinstance(config_exc, ConfigLoadError):
                 report_config_load_error(config_exc, root, config_path)

@@ -60,8 +60,9 @@ class CoreRuntime:
     #          佛祖保佑             永无BUG
 
 
-    def __init__(self, config_path=None):
+    def __init__(self, config_path=None, config=None):
         self.config_path = os.path.abspath(config_path) if config_path else None
+        self.config = config
         self.framework = None
         self.server = None
         self.host_proc = None
@@ -77,7 +78,7 @@ class CoreRuntime:
         from framework.core import Framework
         from framework.ipc.ipc_server import IpcServer
 
-        fw = Framework(self.config_path, role='core')
+        fw = Framework(self.config_path, role='core', config=self.config)
         self.framework = fw
         self._dual_cfg = fw.config.get('dual_process', {})
 
@@ -125,7 +126,8 @@ class CoreRuntime:
         from framework.ipc.host_entry import host_entry
         self.host_proc = ctx.Process(
             target=host_entry,
-            args=(self.config_path, self.server.address, self._token, os.getpid()),
+            args=(self.config_path, self.server.address, self._token, os.getpid(),
+                  self.config),
             daemon=False,
         )
         self.host_proc.start()

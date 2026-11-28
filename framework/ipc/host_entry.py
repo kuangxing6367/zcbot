@@ -19,7 +19,7 @@ import signal
 logger = logging.getLogger('zcbot')
 
 
-def host_entry(config_path, address, token, core_pid):
+def host_entry(config_path, address, token, core_pid, config=None):
     """宿主进程入口（模块级函数，供 spawn 调用）"""
     from framework.ipc.ipc_client import IpcClient
 
@@ -30,7 +30,7 @@ def host_entry(config_path, address, token, core_pid):
     from framework.ipc.ipc_adapter import IpcAdapter
 
     # 构造宿主 Framework：db 由 RemoteDatabase 代理，排除协议/web 类 core 插件
-    fw = Framework(config_path, role='host', ipc_client=client)
+    fw = Framework(config_path, role='host', ipc_client=client, config=config)
 
     # 注册 IPC 协议适配器（services['api_caller'] 供插件发消息）
     adapter = IpcAdapter(fw, client)
