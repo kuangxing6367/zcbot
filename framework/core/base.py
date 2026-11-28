@@ -274,6 +274,8 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
         # 启动就绪标记（start(wait_ready=False) 异步加载插件时，可 await wait_ready 等待就绪）
         self._ready = False
         self._ready_event = asyncio.Event()
+        # 启动降级原因：预热/扩展点失败不致命（进程继续运行），但不得报就绪
+        self.startup_degraded: list[str] = []
         self._startup_load_task = None
 
         logger.info(i18n.t('framework.init_done'))
@@ -597,8 +599,17 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
 
         # 8. 插件加载：wait_ready=True 同步等待（原行为）；False 后台异步执行不阻塞启动
         if wait_ready:
-            loaded = await asyncio.to_thread(self._load_plugins_sync)
-            await self._finalize_startup(loaded)
+            try:
+                loaded = await asyncio.to_thread(self._load_plugins_sync)
+                await self._finalize_startup(loaded)
+            except BaseException:
+                # 插件加载/收尾失败时不能留下已起的后台任务与半启动标记；
+                # 清理失败不得掩盖原始异常。
+                try:
+                    await self.stop()
+                except BaseException as cleanup_exc:
+                    logger.warning(f"启动失败后清理异常: {cleanup_exc}")
+                raise
         else:
             self._startup_load_task = asyncio.create_task(
                 self._background_startup_load(), name="startup-plugin-load")
@@ -666,7 +677,9 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
         try:
             await asyncio.to_thread(self.router._rebuild_routes)
         except Exception as e:
-            logger.error(f"路由表预热失败: {e}")
+            reason = f"路由表预热失败: {e}"
+            logger.error(reason)
+            self.startup_degraded.append(reason)
 
         # 2. 触发系统事件
         await self.event_bus.aemit('system.plugin.loaded', {'plugins': loaded})
@@ -675,10 +688,12 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
         try:
             await self.hooks.trigger_async(HookPoints.LIFECYCLE_STARTUP)
         except Exception as e:
-            logger.error(f"启动扩展点异常: {e}", exc_info=True)
+            reason = f"启动扩展点异常: {e}"
+            logger.error(reason, exc_info=True)
+            self.startup_degraded.append(reason)
 
-        # 4. 就绪标记
-        self._ready = True
+        # 4. 就绪标记：降级时不报就绪，但仍唤醒等待方使其立即拿到 False
+        self._ready = not self.startup_degraded
         self._ready_event.set()
         import time
         logger.info(i18n.t('framework.started',
@@ -697,6 +712,7 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
             raise
         except Exception as e:
             logger.error(f"后台插件加载异常: {e}", exc_info=True)
+            self.startup_degraded.append(f"后台插件加载异常: {e}")
             self._ready = False
             self._ready_event.set()  # 唤醒 wait_ready，避免等待方永久挂起
 
@@ -704,15 +720,16 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
         """等待框架完全就绪（插件加载 + 路由预热完成）。
 
         start(wait_ready=False) 后调用；timeout 为 None 时无限等待。
-        返回 True 表示就绪，False 表示超时或后台加载失败。
+        返回 True 表示就绪，False 表示超时、后台加载失败或启动降级
+        （原因见 startup_degraded）。
         """
-        if self._ready:
+        if self._ready and not self.startup_degraded:
             return True
         try:
             await asyncio.wait_for(self._ready_event.wait(), timeout)
         except asyncio.TimeoutError:
             return False
-        return self._ready
+        return self._ready and not self.startup_degraded
 
     async def terminal_exec(self, name: str, args: str = '') -> str:
         """执行一条终端命令并捕获其输出（供双进程另一侧经 IPC 调用）。
