@@ -321,6 +321,61 @@ def _discard(path: str) -> None:
         logger.warning('媒体半成品删除失败（需人工清理）: %s (%s)', path, e)
 
 
+def local_ref_parent(ref: str):
+    """接入端换回的引用若指向本地文件，返回其所在目录作为可信根。
+
+    仅供 ``ctx.download_media`` 在 file_id 换取真实地址后使用：接入端是可信
+    来源，它给出的本地路径应当允许读取；消息段自带的本地路径则默认拒绝。
+    非本地引用（URL / base64 / file_id）返回 None，调用方无需特殊分支。
+    """
+    if not isinstance(ref, str) or not ref.strip():
+        return None
+    ref = ref.strip()
+    if ref.startswith(('http://', 'https://', 'base64://', 'file_id:')):
+        return None
+    if ref.startswith('file://'):
+        local = urllib.parse.unquote(ref[7:])
+        # Windows 上 file:///C:/x 的 path 部分是 /C:/x，去掉前导斜杠
+        if re.match(r'^/[A-Za-z]:', local):
+            local = local[1:]
+    else:
+        local = ref
+    try:
+        return os.path.dirname(os.path.realpath(local))
+    except (OSError, ValueError):
+        return None
+
+
+def _local_ref_allowed(path: str, trusted_dirs) -> bool:
+    """裸本地路径必须落在显式可信目录内；未给白名单时一律拒绝。"""
+    if isinstance(trusted_dirs, str):
+        trusted_dirs = [trusted_dirs]
+    if not trusted_dirs:
+        return False
+    try:
+        target = os.path.realpath(path)
+        for root in trusted_dirs:
+            base = os.path.realpath(root)
+            try:
+                if os.path.commonpath([base, target]) == base:
+                    return True
+            except (ValueError, OSError):
+                # 不同盘符时 commonpath 抛 ValueError，该根不适用
+                continue
+    except (ValueError, OSError):
+        return False
+    return False
+
+
+def _read_local_trusted(path: str, dest_dir: str, name: str, ref: str,
+                        max_bytes: int, expected_type: str, trusted_dirs) -> dict:
+    """来源校验后才允许复制：消息段里的本地路径默认不可信。"""
+    if not _local_ref_allowed(path, trusted_dirs):
+        return _result('rejected', ref, '本地路径引用不在可信目录白名单内，已拒绝',
+                       reason='LOCAL_PATH_NOT_TRUSTED')
+    return _read_local(path, dest_dir, name, ref, max_bytes, expected_type)
+
+
 def _read_local(path: str, dest_dir: str, name: str, ref: str,
                 max_bytes: int, expected_type: str) -> dict:
     """本地路径引用：先看大小，再复制。不移动原文件。"""
@@ -403,7 +458,8 @@ def _download_http(ref: str, dest_dir: str, name: str, max_bytes: int,
 
 def download(ref_or_segment, dest_dir=None, filename=None,
              max_bytes: int = DEFAULT_MAX_BYTES, timeout: float = 30,
-             fetcher=None, expected_type: str = None, resolver=None) -> dict:
+             fetcher=None, expected_type: str = None, resolver=None,
+             trusted_dirs: list[str] = None) -> dict:
     """
     把一个媒体段（或裸引用字符串）落盘。
 
@@ -416,6 +472,9 @@ def download(ref_or_segment, dest_dir=None, filename=None,
     :param expected_type: 声明段类型（如 image / file）。不传时按段自身的 type
         推断；只声明图片类段才走内容闸门，voice/audio/video/file 不按图片误杀。
     :param resolver: URL 闸门用的 DNS 解析器，签名为 `host -> list[str]`
+    :param trusted_dirs: 允许读取的本地路径根目录。消息段自带的 `file`/`path`
+        和 `file://` 引用必须落在其一之内；不传（或空）时一律拒绝，防止
+        发送方用 `/etc/passwd` 之类路径把任意本地文件复制进媒体目录。
     """
     ref = ''
     result_base = _result('failed', '')
@@ -479,8 +538,10 @@ def download(ref_or_segment, dest_dir=None, filename=None,
         # Windows 上 file:///C:/x 的 path 部分是 /C:/x，去掉前导斜杠
         if re.match(r'^/[A-Za-z]:', local):
             local = local[1:]
-        return _read_local(local, dest, name, ref, max_bytes, expected)
-    return _read_local(ref, dest, name, ref, max_bytes, expected)
+        return _read_local_trusted(local, dest, name, ref, max_bytes, expected,
+                                   trusted_dirs)
+    return _read_local_trusted(ref, dest, name, ref, max_bytes, expected,
+                               trusted_dirs)
 
 
 __all__ = [

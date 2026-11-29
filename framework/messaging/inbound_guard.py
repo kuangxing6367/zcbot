@@ -57,6 +57,9 @@ class InboundGuard:
     # 内存占用硬上限：超过则清掉已过期条目；仍超限再清最旧的，防失控。
     _SEEN_CAP = 20000
     _HITS_CAP = 5000
+    # 限流提示去重表与 _hits 同量级：每出现一个新桶就留一个条目，
+    # 没有上限会让常驻进程内存随用户基数单调增长。
+    _NOTIFIED_CAP = 5000
 
     def __init__(self, config: dict = None):
         cfg = config or {}
@@ -148,6 +151,8 @@ class InboundGuard:
                                 nexp = self._notified.get(nkey, 0)
                                 if nexp <= now:
                                     self._notified[nkey] = now + min(self.rl_window, 60)
+                                    if len(self._notified) > self._NOTIFIED_CAP:
+                                        self._sweep_notified(now)
                                     notify = True
                             return (False, 'rate_limit:%s' % kind, notify)
                         dq.append(now)
@@ -230,8 +235,17 @@ class InboundGuard:
         with self._lock:
             self._sweep_seen(now)
             self._sweep_hits(now)
+            self._sweep_notified(now)
             for _k in [k for k, v in self._ms_seen.items() if v <= now]:
                 self._ms_seen.pop(_k, None)
+
+    def _sweep_notified(self, now):
+        """提示去重表：先删逻辑过期的，仍超限再按插入序清最旧的。"""
+        expired = [k for k, v in self._notified.items() if v <= now]
+        for k in expired:
+            self._notified.pop(k, None)
+        while len(self._notified) > self._NOTIFIED_CAP:
+            self._notified.pop(next(iter(self._notified)), None)
 
     def _sweep_seen(self, now):
         expired = [k for k, v in self._seen.items() if v <= now]

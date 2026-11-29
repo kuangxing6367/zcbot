@@ -188,6 +188,7 @@ class PluginMessagingMixin:
         """
         from framework.messaging.media_io import (
             DEFAULT_MAX_BYTES,
+            local_ref_parent,
             segment_file_id,
         )
         from framework.messaging.media_io import (
@@ -230,7 +231,13 @@ class PluginMessagingMixin:
                 continue
             real = self._media_ref_from_action(raw)
             if real:
-                again = _download(real, **opts)
+                # 接入端换回的本地路径是可信来源；把它的目录显式列入白名单，
+                # 其余来自消息的本地路径仍由 download() 默认拒绝。
+                again_opts = dict(opts)
+                root = local_ref_parent(real)
+                if root is not None:
+                    again_opts['trusted_dirs'] = [root]
+                again = _download(real, **again_opts)
                 if again.get('status') != 'needs_adapter':
                     return again
                 break

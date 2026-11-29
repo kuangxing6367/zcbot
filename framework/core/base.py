@@ -190,8 +190,16 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
             thread_name_prefix='zcdb',
         )
 
-        # 事件总线
-        self.event_bus = EventBus()
+        # 事件总线：订阅者超时与命令 handler 同口径，防止单个阻塞 handler
+        # 冻住整条消息管线。配置 framework.event_handler_timeout，<=0 不限制。
+        try:
+            _event_handler_timeout = float(
+                (self.config.get('framework', {}) or {}).get(
+                    'event_handler_timeout', 30.0))
+        except (TypeError, ValueError):
+            _event_handler_timeout = 30.0
+        self.event_bus = EventBus(
+            handler_timeout=_event_handler_timeout if _event_handler_timeout > 0 else None)
 
         # 消息处理链工作流（QQ → 节点链 → 插件集合与顺序）
         from framework.workflow import WorkflowStore

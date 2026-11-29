@@ -66,7 +66,10 @@ def current_causal():
 class EventBus:
     """轻量级事件总线"""
 
-    def __init__(self):
+    def __init__(self, handler_timeout: float = 30.0):
+        # 单个订阅者的执行上限（秒）。None / <=0 表示不限制，默认 30s 与
+        # framework.command_handler_timeout 口径一致，防止阻塞 handler 冻结管线。
+        self.handler_timeout = handler_timeout
         self._subscribers: dict[str, list[dict]] = {}  # event_name -> [{plugin_name, handler}]
         self._snapshots: dict[str, tuple] = {}         # event_name -> ((plugin_name, handler), ...)，写时复制
         self._lock = threading.Lock()
@@ -212,11 +215,27 @@ class EventBus:
 
         第 6 轮：异常同时进有界 DLQ（poison message 隔离），但保持
         「不让一个订阅者中断其它订阅者」的原有语义不变。
+        第 23 轮：增加超时熔断。同步 handler 超时后线程无法真正终止，但
+        aemit/路由不再被它卡住，该订阅者按 poison message 记入 DLQ。
         """
         try:
+            timeout = self.handler_timeout
+            if timeout is not None and timeout > 0:
+                if asyncio.iscoroutinefunction(handler):
+                    return await asyncio.wait_for(handler(payload), timeout)
+                return await asyncio.wait_for(
+                    asyncio.to_thread(handler, payload), timeout)
             if asyncio.iscoroutinefunction(handler):
                 return await handler(payload)
             return await asyncio.to_thread(handler, payload)
+        except asyncio.TimeoutError:
+            logger.error(f"事件处理超时: [{plugin_name}] {event_name} "
+                         f"超过 {self.handler_timeout}s")
+            self._total_failures += 1
+            self._dead_letter(event_name, payload, 'handler_timeout',
+                              _CAUSAL_VAR.get(), plugin_name,
+                              f'timeout > {self.handler_timeout}s')
+            return None
         except Exception as e:
             logger.error(f"事件处理异常: [{plugin_name}] {event_name} - {e}")
             self._total_failures += 1
