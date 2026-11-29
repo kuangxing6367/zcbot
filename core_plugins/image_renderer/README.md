@@ -132,6 +132,21 @@ image_renderer:
 - `/render_card` 渲染卡片图
 - `/render_text` 渲染文字图
 
+## 服务接口
+
+插件注册后以 `image_renderer` 名提供服务，返回 PNG 字节（落盘与上传由调用方决定）：
+
+```python
+svc = ctx._framework.services.get('image_renderer')
+png = svc.render_card('标题', '正文', width=600, padding=30, options=None)
+png = svc.render_text('一段文字')
+png = svc.render_list('榜单', ['甲', '乙'])
+# 事件循环中用协程版：await svc.arender_card('标题', '正文')
+```
+
+`backend_status()` 可查出后端失败原因；后端不可用时渲染方法抛异常并带处置提示。
+服务在插件卸载时移除；若绕过卸载钩子直接重载，同名服务会被覆盖（重复注册只打 warning）。
+
 ## 对外能力
 
 插件注册后提供 Canvas 式渲染接口，其它插件可调用生成图片，再以 `base64://`

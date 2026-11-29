@@ -33,6 +33,7 @@ def hello(event, match):
 - docs/进阶/插件加载机制.md — 加载顺序、热重载与失败降级行为。
 - docs/接口/基础/插件上下文.md — ctx 上可用方法的速查表。
 - docs/速查/调试排错.md — 插件加载失败时的定位步骤。
+- core_plugins/image_renderer/README.md#服务接口 — image_renderer 服务：取服务渲染卡片/文本/列表，返回 PNG 字节。
 
 ## 已知坑
 

@@ -19,6 +19,7 @@
 依赖：
   Pillow>=10.0.0（PIL 回退用）
 """
+import asyncio
 import importlib.util
 import io
 import logging
@@ -631,8 +632,60 @@ def _init_context(ctx):
             "渲染会直接报错，不会回退 PIL。", st['error'])
 
 
+# ── 对外服务（现有渲染实现的薄壳：参数透传 + 统一返回 PNG bytes）─────────
+
+def _to_png_bytes(img_or_bytes):
+    """原生后端返回 bytes、PIL 回退返回 Image，这里统一成 PNG 字节。"""
+    if isinstance(img_or_bytes, (bytes, bytearray)):
+        return bytes(img_or_bytes)
+    buf = io.BytesIO()
+    img_or_bytes.save(buf, format='PNG')
+    return buf.getvalue()
+
+
+class ImageRendererService:
+    """供其它插件取用的渲染服务：不持有 ctx，可在无事件循环的线程里调用。"""
+
+    name = 'image_renderer'
+
+    def backend_status(self):
+        """复用模块级状态查询：后端没准备好时也查得到失败原因。"""
+        return backend_status()
+
+    def render_card(self, title, content, *, width=600, padding=30, options=None):
+        _require_backend()
+        return _to_png_bytes(
+            _render_card_image(title, content, width=width, padding=padding, options=options))
+
+    def render_text(self, text, *, width=500, padding=20, options=None):
+        _require_backend()
+        return _to_png_bytes(
+            _render_text_image(text, width=width, padding=padding, options=options))
+
+    def render_list(self, title, items, *, width=600, padding=30, options=None):
+        _require_backend()
+        return _to_png_bytes(
+            _render_list_image(title, items, width=width, padding=padding, options=options))
+
+    async def arender_card(self, title, content, *, width=600, padding=30, options=None):
+        return await asyncio.to_thread(
+            self.render_card, title, content, width=width, padding=padding, options=options)
+
+    async def arender_text(self, text, *, width=500, padding=20, options=None):
+        return await asyncio.to_thread(
+            self.render_text, text, width=width, padding=padding, options=options)
+
+    async def arender_list(self, title, items, *, width=600, padding=30, options=None):
+        return await asyncio.to_thread(
+            self.render_list, title, items, width=width, padding=padding, options=options)
+
+
 def register(ctx):
     _init_context(ctx)
+    # 后端没准备好也要注册：失败原因由 ImageRendererService.backend_status() 暴露，
+    # 让调用方看到「服务存在但后端不可用」，而不是「服务不存在」。
+    fw = ctx._framework
+    fw.services.register('image_renderer', ImageRendererService())
     # 状态查询：WebUI 打开时拉一次，资源缺失才显示横幅。
     # 只读、不触发下载——否则「打开管理后台」就等于偷偷花用户的流量。
     try:
@@ -652,6 +705,14 @@ def register(ctx):
         priority=200,
         description="将文字渲染为图片，用法: /render_text 要显示的文字",
     )
+
+
+def on_unload():
+    """插件卸载时移除同名服务；框架的服务注册表提供 remove() 入口。"""
+    fw = getattr(_CTX, '_framework', None)
+    services = getattr(fw, 'services', None)
+    if services is not None and callable(getattr(services, 'remove', None)):
+        services.remove('image_renderer')
 
 
 def handle_render_card(event, match):
