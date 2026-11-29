@@ -8,6 +8,7 @@ PluginLoader 的 UI 相关能力（自 framework/loader/ 剥离）
 """
 import logging
 import os
+import threading
 import time
 
 logger = logging.getLogger('zcbot')
@@ -275,6 +276,10 @@ class PluginWebuiMixin:
     #  群级插件开关（在路由前检查）
     # ==================================================================
 
+# 群开关缓存专用锁：把「查库+整体替换」与「写库+就地改缓存」串行，
+# 防止刷新线程读到旧行后覆盖掉并发写入的新值。RLock 允许读方法内嵌套刷新。
+_group_cache_lock = threading.RLock()
+
 
 class PluginGroupSettingsMixin:
     """群级插件开关（带进程内缓存）"""
@@ -288,12 +293,13 @@ class PluginGroupSettingsMixin:
         if not group_id:
             return True  # 私聊不做限制
 
-        # 刷新缓存
+        # 刷新缓存（内部已取 _group_cache_lock）
         self._refresh_group_plugin_cache()
 
-        group_settings = self._group_plugin_cache.get(group_id)
-        if group_settings is not None and plugin_name in group_settings:
-            return group_settings[plugin_name]
+        with _group_cache_lock:
+            group_settings = self._group_plugin_cache.get(group_id)
+            if group_settings is not None and plugin_name in group_settings:
+                return group_settings[plugin_name]
         return True  # 无记录 = 启用
 
     def is_plugin_enabled_for_group_cached(self, plugin_name: str, group_id: int) -> bool:
@@ -311,34 +317,37 @@ class PluginGroupSettingsMixin:
 
     def set_group_plugin_enabled(self, plugin_name: str, group_id: int, enabled: bool):
         """设置插件在指定群的启用/禁用状态，并立即更新缓存"""
-        try:
-            self.db.execute(
-                "INSERT INTO group_plugin_settings (group_id, plugin_name, enabled) "
-                "VALUES (%s, %s, %s) "
-                "ON DUPLICATE KEY UPDATE enabled = %s",
-                (group_id, plugin_name, 1 if enabled else 0, 1 if enabled else 0)
-            )
-        except Exception as e:
-            logger.error(f"设置群级插件状态失败 [{plugin_name}][{group_id}]: {e}")
-            raise
+        # 与刷新线程共用一把锁：写库后立刻改缓存，刷新不能插入其中读旧行
+        with _group_cache_lock:
+            try:
+                self.db.execute(
+                    "INSERT INTO group_plugin_settings (group_id, plugin_name, enabled) "
+                    "VALUES (%s, %s, %s) "
+                    "ON DUPLICATE KEY UPDATE enabled = %s",
+                    (group_id, plugin_name, 1 if enabled else 0, 1 if enabled else 0)
+                )
+            except Exception as e:
+                logger.error(f"设置群级插件状态失败 [{plugin_name}][{group_id}]: {e}")
+                raise
 
-        # 立即更新缓存
-        self._group_plugin_cache.setdefault(group_id, {})[plugin_name] = enabled
+            # 立即更新缓存
+            self._group_plugin_cache.setdefault(group_id, {})[plugin_name] = enabled
 
     def remove_group_plugin_setting(self, plugin_name: str, group_id: int):
         """删除群级插件开关记录（恢复默认=启用）"""
-        try:
-            self.db.execute(
-                "DELETE FROM group_plugin_settings WHERE group_id = %s AND plugin_name = %s",
-                (group_id, plugin_name)
-            )
-        except Exception as e:
-            logger.error(f"删除群级插件设置失败 [{plugin_name}][{group_id}]: {e}")
+        with _group_cache_lock:
+            try:
+                self.db.execute(
+                    "DELETE FROM group_plugin_settings WHERE group_id = %s AND plugin_name = %s",
+                    (group_id, plugin_name)
+                )
+            except Exception as e:
+                logger.error(f"删除群级插件设置失败 [{plugin_name}][{group_id}]: {e}")
 
-        # 更新缓存
-        group_settings = self._group_plugin_cache.get(group_id)
-        if group_settings and plugin_name in group_settings:
-            del group_settings[plugin_name]
+            # 更新缓存
+            group_settings = self._group_plugin_cache.get(group_id)
+            if group_settings and plugin_name in group_settings:
+                del group_settings[plugin_name]
 
     def get_group_plugin_settings(self, group_id: int = None) -> list:
         """获取群级插件设置列表"""
@@ -367,19 +376,20 @@ class PluginGroupSettingsMixin:
 
     def _refresh_group_plugin_cache(self):
         """刷新群级插件开关缓存（最多 30 秒一次）"""
-        now = time.time()
-        if self._group_plugin_cache and (now - self._group_plugin_cache_time) < self._group_cache_ttl:
-            return
+        with _group_cache_lock:
+            now = time.time()
+            if self._group_plugin_cache and (now - self._group_plugin_cache_time) < self._group_cache_ttl:
+                return
 
-        try:
-            rows = self.db.query(
-                "SELECT group_id, plugin_name, enabled FROM group_plugin_settings"
-            )
-            cache = {}
-            for r in rows:
-                gid = r['group_id']
-                cache.setdefault(gid, {})[r['plugin_name']] = bool(r['enabled'])
-            self._group_plugin_cache = cache
-            self._group_plugin_cache_time = now
-        except Exception as e:
-            logger.warning(f"刷新群级插件缓存失败: {e}")
+            try:
+                rows = self.db.query(
+                    "SELECT group_id, plugin_name, enabled FROM group_plugin_settings"
+                )
+                cache = {}
+                for r in rows:
+                    gid = r['group_id']
+                    cache.setdefault(gid, {})[r['plugin_name']] = bool(r['enabled'])
+                self._group_plugin_cache = cache
+                self._group_plugin_cache_time = now
+            except Exception as e:
+                logger.warning(f"刷新群级插件缓存失败: {e}")

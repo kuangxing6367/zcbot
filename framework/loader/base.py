@@ -350,6 +350,16 @@ class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, P
         except Exception as _exc:
             logger.debug('[register_commands] 捕获异常后按降级路径继续: %s', _exc)
 
+        def _still_loaded() -> bool:
+            # register_func 可能执行阻塞 I/O；此窗口内插件可能被卸载或重载，
+            # info 一旦被替换/移除，本次注册结果就不能再写回（否则命令/任务复活）
+            with self._lock:
+                return self._loaded_plugins.get(plugin_name) is info
+
+        if not _still_loaded():
+            logger.info(f"[{plugin_name}] register 期间插件已卸载，中止注册")
+            return False
+
         # 获取注册的命令和任务
         commands = ctx._get_commands()
         tasks = ctx._get_tasks()
@@ -372,6 +382,10 @@ class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, P
             with self._lock:
                 info['user_extensions'] = user_exts
 
+        if not _still_loaded():
+            logger.info(f"[{plugin_name}] register 期间插件已卸载，中止命令/任务回写")
+            return False
+
         # 写入 commands 表
         if commands:
             self._sync_commands(plugin_name, commands)
@@ -385,6 +399,10 @@ class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, P
             self._sync_dashboard_cards(plugin_name, dashboard_cards)
 
         logger.info(f"[{plugin_name}] 注册完成: {len(commands)} 命令, {len(tasks)} 定时任务")
+
+        if not _still_loaded():
+            logger.info(f"[{plugin_name}] register 期间插件已卸载，跳过 on_loaded")
+            return False
 
         # 生命周期钩子：插件首次加载完成后触发一次（重载会重新触发）
         try:

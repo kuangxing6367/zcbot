@@ -47,6 +47,9 @@ class FakeLoader(PluginRuntimeMixin):
         self._plugin_mtimes = {'demo': 100.0}
         self._failed_mtimes = {}
         self.db = _DbStub()
+        # 第 14 轮：_reload_plugin 在 unload→load 之间校验启用状态，
+        # 真实 PluginLoader 提供该方法，这里补上最小化桩（默认启用）
+        self.is_plugin_active_in_db = lambda name: True
 
         self._snap_after = snap_after
         self._calls = []

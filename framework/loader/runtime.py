@@ -258,6 +258,16 @@ class PluginRuntimeMixin:
         except Exception as e:
             logger.warning(f"[{plugin_name}] 热重载卸载阶段异常（继续尝试重新加载）: {e}")
 
+        # unload 与 load 之间 Web /toggle 可能把 is_active 写成 0。
+        # load_plugin 自身不校验启用状态（校验只在 load_all / retry_failed_plugins），
+        # 不重查就会把已禁用插件复活并重新注册命令与定时任务。
+        if not self.is_plugin_active_in_db(plugin_name):
+            logger.info(f"[{plugin_name}] 插件已禁用，中止热重载")
+            with self._lock:
+                self._plugin_mtimes.pop(plugin_name, None)
+                self._failed_mtimes.pop(plugin_name, None)
+            return False
+
         if self.load_plugin(plugin_name):
             if self.register_commands(plugin_name):
                 # 重载完成后显式校正状态（与 retry_failed_plugins 自愈路径保持一致）
