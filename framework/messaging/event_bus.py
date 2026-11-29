@@ -120,7 +120,10 @@ class EventBus:
             try:
                 if asyncio.iscoroutinefunction(handler):
                     return await handler(payload)
-                return handler(payload)
+                # 同步 handler 必须转线程执行：_wrapper 恒为协程函数，aemit 的
+                # _invoke_one 按协程函数判断会直接 await 它，若在此同步调用 handler，
+                # 阻塞体就跑在事件循环线程里（与 subscribe 路径的 to_thread 不一致）。
+                return await asyncio.to_thread(handler, payload)
             finally:
                 self.unsubscribe(event_name, plugin_name, _wrapper)
         self.subscribe(event_name, plugin_name, _wrapper)

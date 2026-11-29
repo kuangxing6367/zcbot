@@ -41,28 +41,33 @@ class AdapterRegistry:
         """
         if not adapter_key:
             return ''
-        with self._lock:
-            cached = self._cache.get(adapter_key)
-            if cached:
-                self._touch(adapter_key, kind, self_id)
-                return cached
         try:
-            row = self.db.query_one(
-                "SELECT uuid FROM drive WHERE adapter_key=%s", (adapter_key,))
-            if row and row.get('uuid'):
-                uuid_val = row['uuid']
-            else:
-                uuid_val = _uuid.uuid4().hex
-                self.db.execute(
-                    "INSERT INTO drive (adapter_key, uuid, kind, self_id, "
-                    "created_at, last_seen, enabled) "
-                    "VALUES (%s,%s,%s,%s,NOW(),NOW(),1) "
-                    "ON DUPLICATE KEY UPDATE kind=VALUES(kind), "
-                    "self_id=VALUES(self_id), last_seen=NOW()",
-                    (adapter_key, uuid_val, kind or '',
-                     '' if self_id is None else str(self_id)))
+            # 「查缓存—查库—生成—插入—写缓存」整段在同一把锁内完成。旧实现只有
+            # 读缓存与写缓存持锁，查询与 INSERT 在锁外：并发同键时两边都查不到行，
+            # 各生成不同 uuid，ON DUPLICATE KEY UPDATE 保留先写者（不更新 uuid），
+            # 但两次调用各把不同 uuid 写进 _cache，导致缓存与 drive 表身份不一致。
             with self._lock:
-                self._cache[adapter_key] = uuid_val
+                cached = self._cache.get(adapter_key)
+                if cached is None:
+                    row = self.db.query_one(
+                        "SELECT uuid FROM drive WHERE adapter_key=%s", (adapter_key,))
+                    if row and row.get('uuid'):
+                        uuid_val = row['uuid']
+                    else:
+                        uuid_val = _uuid.uuid4().hex
+                        self.db.execute(
+                            "INSERT INTO drive (adapter_key, uuid, kind, self_id, "
+                            "created_at, last_seen, enabled) "
+                            "VALUES (%s,%s,%s,%s,NOW(),NOW(),1) "
+                            "ON DUPLICATE KEY UPDATE kind=VALUES(kind), "
+                            "self_id=VALUES(self_id), last_seen=NOW()",
+                            (adapter_key, uuid_val, kind or '',
+                             '' if self_id is None else str(self_id)))
+                    self._cache[adapter_key] = uuid_val
+                else:
+                    uuid_val = cached
+            if cached is not None:
+                self._touch(adapter_key, kind, self_id)
             return uuid_val
         except Exception as e:
             logger.error(f"适配器注册表 ensure 失败 [{adapter_key}]: {e}")

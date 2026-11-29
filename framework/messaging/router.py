@@ -688,6 +688,13 @@ class MessageRouter(RouterMatchMixin, KeywordReplyMixin):
         # 不走命令匹配，直接广播 message.<类型> 事件（与 message 事件互不干扰）
         if not _has_text_segment(event.get('message', '')):
             await self._broadcast_non_text(event, bot_name)
+            # 该分支位于主 try 之前，旧实现直接 return，绕过分类/完成扩展点与黑匣子
+            # done，形成「只有 before 没有 after」的盲区；在此显式汇流同一套收尾。
+            from framework.messaging.event import Event
+            _media_ev = Event(event, bot_name)
+            _media_ev._framework = self.framework
+            await self._emit_route_completion(
+                _media_ev, '', False, None, bot_name, event.get('_bb_eid'))
             return
 
         from framework.messaging.event import Event
@@ -821,35 +828,40 @@ class MessageRouter(RouterMatchMixin, KeywordReplyMixin):
             if logger.isEnabledFor(logging.DEBUG):
                 log_broker.log_system('DEBUG', f'消息未匹配任何命令: "{message[:80]}"')
         finally:
-            # ── 四类事件分类完成扩展点（架构 C 项）──
-            # 必须发在这里：ev 由本函数构造，且 try 内所有提前 return 都会汇流到
-            # finally，保证「命中命令 / 未命中 / 被终止传播」各路径分类都能送达。
-            # 分类此时已最终确定（命中命令=general/regex，否则 all；raw 横切恒真）。
-            # 无订阅者时 trigger_async 直接短路返回，热路径零开销。
-            try:
-                await self.framework.hooks.trigger_async(
-                    HookPoints.MESSAGE_CLASSIFIED,
-                    {'event': ev, 'category': ev.category,
-                     'categories': ev.categories, 'bot_name': bot_name})
-            except Exception as e:
-                logger.error(f"message.classified 扩展点异常: {e}")
-            # 路由完成通知扩展点（无论命中与否、是否提前返回）
-            try:
-                await self.framework.hooks.trigger_async(
-                    HookPoints.ROUTER_AFTER_ROUTE,
-                    {'event': ev, 'message': message, 'bot_name': bot_name,
-                     'matched': matched_any, 'handler': handled_plugin})
-            except Exception as e:
-                logger.error(f"router.after_route 扩展点异常: {e}")
-            # 黑匣子：路由解析完成（done）—— 事件流第 16 步（命中/未命中/被接管均已落幕）
-            _bb_record('done', plugin='router', fn='route',
-                       event_id=event.get('_bb_eid'), step=16,
-                       msg=f"路由结束 matched={matched_any} handler={handled_plugin}")
+            # 所有返回路径统一汇流到同一套收尾（见 _emit_route_completion）。
+            await self._emit_route_completion(
+                ev, message, matched_any, handled_plugin, bot_name, event.get('_bb_eid'))
             # 路由结束：复位事件标识（handler 内的 ctx.send_msg 不再误关联）
             try:
                 _eid_var.reset(_eid_token)
             except Exception as _exc:
                 logger.debug('复位事件标识 contextvar 失败: %s', _exc)
+
+    async def _emit_route_completion(self, ev, message, matched_any, handled_plugin,
+                                     bot_name, event_id):
+        """路由收尾：四类分类完成扩展点 + 完成通知 + 黑匣子 done。
+
+        命中 / 未命中 / 终止传播 / 纯富媒体等所有 route() 返回路径共用，
+        避免纯富媒体分支绕过扩展点形成「只有 before 没有 after」的盲区。
+        无订阅者时 trigger_async 直接短路返回，热路径零开销。
+        """
+        try:
+            await self.framework.hooks.trigger_async(
+                HookPoints.MESSAGE_CLASSIFIED,
+                {'event': ev, 'category': ev.category,
+                 'categories': ev.categories, 'bot_name': bot_name})
+        except Exception as e:
+            logger.error(f"message.classified 扩展点异常: {e}")
+        try:
+            await self.framework.hooks.trigger_async(
+                HookPoints.ROUTER_AFTER_ROUTE,
+                {'event': ev, 'message': message, 'bot_name': bot_name,
+                 'matched': matched_any, 'handler': handled_plugin})
+        except Exception as e:
+            logger.error(f"router.after_route 扩展点异常: {e}")
+        _bb_record('done', plugin='router', fn='route',
+                   event_id=event_id, step=16,
+                   msg=f"路由结束 matched={matched_any} handler={handled_plugin}")
 
     async def _broadcast_message_event(self, ev, message: str) -> bool:
         """
