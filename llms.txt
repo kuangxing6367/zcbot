@@ -1,0 +1,41 @@
+# zcbot
+
+zcbot 是事件驱动的 IM 机器人框架：内核负责事件分发与插件加载，平台接入以插件形式提供。
+插件通过 `register(ctx)` 或模块级装饰器登记命令与 handler，清单写在 `plugin.yaml`。
+
+## 最小可运行插件
+
+```python
+from framework.plugin import command
+
+def register(ctx):
+    ctx.log("plugin loaded")
+
+@command("/hello")
+def hello(event, match):
+    return "hello"
+```
+
+## 自检
+
+命令：`zb plugin check <插件目录> --json`
+退出码 0：加载与登记成功、无 error（缺 `plugin.yaml` 只算 warning）。
+退出码 1：有 error，包括 `plugin.yaml` 清单校验违规。
+退出码 2：路径不存在或不是插件目录（缺 `main.py`）。
+加 `--strict` 后 warnings 也算失败（退出码 1）；`--json` 只输出 JSON，含 `schema_violations` 字段。
+清单规范见仓库根 `plugin.schema.json`（JSON Schema draft-07）。
+
+## 文档索引
+
+- docs/指南/编写插件.md — 怎么写 register(ctx)、命令与消息 handler。
+- docs/指南/配置系统.md — plugin.yaml、_conf_schema.json 与数据目录各管什么。
+- docs/进阶/扩展清单.md — 框架提供哪些扩展点与内置插件。
+- docs/进阶/插件加载机制.md — 加载顺序、热重载与失败降级行为。
+- docs/接口/基础/插件上下文.md — ctx 上可用方法的速查表。
+- docs/速查/调试排错.md — 插件加载失败时的定位步骤。
+
+## 已知坑
+
+- 插件里不许调 `db.close()`：会关掉框架共享的连接池。
+- 同步 hook 里不许长时间阻塞：会拖慢事件分发，重活交给任务或线程池。
+- 插件 import 期不许起线程或绑端口：加载与自检都应当没有副作用。

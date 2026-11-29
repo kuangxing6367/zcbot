@@ -77,12 +77,18 @@ def test_missing_or_non_plugin_path_exits_two(tmp_path):
 
 def test_json_output_is_pure_json_with_all_fields(tmp_path):
     d = _plugin(tmp_path, NORMAL_PLUGIN, 'json_plugin')
+    # 合规清单：本用例原本断言 warnings 为空，补齐清单后该断言保持不变。
+    with open(os.path.join(d, 'plugin.yaml'), 'w', encoding='utf-8') as f:
+        f.write('id: "json_plugin"\nname: "JSON Plugin"\nversion: "0.1.0"\n'
+                'description: "d"\nauthor: "tester"\n')
 
     proc = _run('plugin', 'check', d, '--json')
 
     assert proc.returncode == 0
     data = json.loads(proc.stdout)
-    assert set(data) == {'ok', 'name', 'path', 'handlers', 'errors', 'warnings'}
+    assert set(data) == {'ok', 'name', 'path', 'handlers', 'errors',
+                         'warnings', 'schema_violations'}
+    assert data['schema_violations'] == []
     assert data['ok'] is True
     assert data['name'] == 'json_plugin'
     assert data['path'] == os.path.abspath(d)
@@ -116,6 +122,20 @@ Database({'type': 'sqlite', 'path': ':memory:'}).close()
     assert strict.returncode == 1
     assert 'warnings' in strict.stdout
     assert '不可用' in strict.stdout
+
+
+def test_schema_violations_are_reported_in_json(tmp_path):
+    d = _plugin(tmp_path, NORMAL_PLUGIN, 'bad_manifest')
+    with open(os.path.join(d, 'plugin.yaml'), 'w', encoding='utf-8') as f:
+        f.write('id: "BadId"\nname: "x"\nversion: 7\n')
+
+    proc = _run('plugin', 'check', d, '--json')
+
+    assert proc.returncode == 1
+    data = json.loads(proc.stdout)
+    assert data['schema_violations']
+    assert all(v in data['errors'] for v in data['schema_violations'])
+    assert 'Traceback' not in proc.stderr
 
 
 def test_help_renders_and_invalid_args_are_human(tmp_path):

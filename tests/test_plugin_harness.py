@@ -133,6 +133,11 @@ t = threading.Thread(target=lambda: None, name='daemon_worker', daemon=True)
 t.start()
 """, 'daemon')
 
+    # 清单合规时不产生「缺 plugin.yaml」warning，保持本用例原本的断言强度。
+    (tmp_path / 'daemon' / 'plugin.yaml').write_text(
+        'id: "daemon"\nname: "Daemon"\nversion: "0.1.0"\n'
+        'description: "daemon"\nauthor: "tester"\n', encoding='utf-8')
+
     result = check_plugin(d)
     assert result.ok is True
     assert result.warnings == []

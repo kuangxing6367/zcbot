@@ -15,6 +15,8 @@
 
 ``__exit__`` 还原 ``sys.modules`` / ``sys.path`` / 装饰器待登记表 / 本模块安装的
 定向 monkeypatch，连续多次使用互不污染。加载期异常记入 ``errors``，不冒到调用方。
+有 ``plugin.yaml`` 时先按 ``plugin.schema.json`` 校验清单，违规进 ``errors`` 与
+``schema_violations``；没有清单则只记 warning，兼容老插件。
 """
 import importlib.util
 import inspect
@@ -23,10 +25,13 @@ import socket
 import sys
 import threading
 import types
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+import yaml
 
 from framework import plugin as plugin_api
 from framework.database.db import Database
+from framework.plugin_dev.schema_check import validate_plugin_yaml
 
 __all__ = [
     'CheckResult',
@@ -243,6 +248,7 @@ class PluginHarness:
         self.calls = self._ctx.calls
         self.errors = []
         self.warnings = []
+        self.schema_violations = []
         self._scope = _LoadScope(self.module_name)
         self._entered = False
         self._module = None
@@ -253,12 +259,39 @@ class PluginHarness:
         self._entered = True
         self._scope.__enter__()
         _install_guards(self._scope, self.module_name, self.warnings)
+        self._check_manifest()
         self._load()
         return self
 
     def __exit__(self, *exc):
         self._entered = False
         self._scope.__exit__(*exc)
+
+    def _check_manifest(self):
+        """先校验 plugin.yaml：违规进 errors；没有清单时只记 warning。"""
+        if not os.path.isdir(self.plugin_dir):
+            return
+        yaml_path = os.path.join(self.plugin_dir, 'plugin.yaml')
+        if not os.path.isfile(yaml_path):
+            self.warnings.append('缺少 plugin.yaml（老插件兼容，跳过清单校验）')
+            return
+        try:
+            with open(yaml_path, 'r', encoding='utf-8') as f:
+                data = yaml.safe_load(f) or {}
+        except Exception as exc:
+            detail = 'plugin.yaml 解析失败: %s: %s' % (type(exc).__name__, exc)
+            self.schema_violations.append(detail)
+            self.errors.append(detail)
+            return
+        try:
+            violations = validate_plugin_yaml(data)
+        except Exception as exc:
+            detail = 'plugin.yaml 校验器失败: %s: %s' % (type(exc).__name__, exc)
+            self.schema_violations.append(detail)
+            self.errors.append(detail)
+            return
+        self.schema_violations.extend(violations)
+        self.errors.extend(violations)
 
     def _load(self):
         main_path = os.path.join(self.plugin_dir, 'main.py')
@@ -320,6 +353,7 @@ class CheckResult:
     handlers: dict[str, list[str]]
     errors: list[str]
     warnings: list[str]
+    schema_violations: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -329,6 +363,7 @@ class CheckResult:
             'handlers': self.handlers,
             'errors': self.errors,
             'warnings': self.warnings,
+            'schema_violations': self.schema_violations,
         }
 
 
@@ -351,4 +386,5 @@ def check_plugin(plugin_dir) -> CheckResult:
             handlers=handlers,
             errors=list(harness.errors),
             warnings=list(harness.warnings),
+            schema_violations=list(harness.schema_violations),
         )

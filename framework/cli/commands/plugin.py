@@ -55,6 +55,7 @@ def _check(path, as_json, strict):
             print(json.dumps({
                 'ok': False, 'name': name, 'path': plugin_dir,
                 'handlers': {}, 'errors': [detail], 'warnings': [],
+                'schema_violations': [],
             }, ensure_ascii=False))
         else:
             print("错误：%s" % detail)
