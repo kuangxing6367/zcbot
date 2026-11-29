@@ -4,6 +4,7 @@ Event 对象
 """
 import logging
 import re
+import threading
 import time
 from collections import OrderedDict
 
@@ -35,6 +36,11 @@ _ROLE_CACHE_MAX = 5000
 _user_role_cache = OrderedDict()
 _group_role_cache = OrderedDict()
 _role_cache_checks = 0
+# 两套缓存会被 to_thread 工作线程并发读，同时被 Web 写请求/内存看门狗清空。
+# move_to_end 撞上已被删除的键会抛 KeyError，被 role() 的宽 except 吞成
+# member，导致管理员临时降权、黑名单用户绕过拦截。所有字典读写共用一把锁，
+# 锁内只做内存操作，DB 查询留在锁外。
+_role_cache_lock = threading.RLock()
 
 
 def invalidate_user_role_cache(user_id: int = None):
@@ -43,32 +49,46 @@ def invalidate_user_role_cache(user_id: int = None):
     多平台接入命名空间开启时，缓存键为 `<适配器uuid>@<id>` 字符串；
     此处额外按 `@<id>` 后缀扫描清除，保证手动失效尽力覆盖。
     """
-    if user_id is None:
-        _user_role_cache.clear()
-    else:
-        _user_role_cache.pop(user_id, None)
-        suf = '@' + str(user_id)
-        for k in [k for k in _user_role_cache
-                  if isinstance(k, str) and k.endswith(suf)]:
-            _user_role_cache.pop(k, None)
+    with _role_cache_lock:
+        if user_id is None:
+            _user_role_cache.clear()
+        else:
+            _user_role_cache.pop(user_id, None)
+            suf = '@' + str(user_id)
+            for k in [k for k in _user_role_cache
+                      if isinstance(k, str) and k.endswith(suf)]:
+                _user_role_cache.pop(k, None)
 
 
 def invalidate_group_role_cache(group_id: int = None, user_id: int = None):
     """清除群成员权限缓存（多平台命名空间开启时键含适配器 uuid，尽力覆盖）"""
-    if group_id is None:
+    with _role_cache_lock:
+        if group_id is None:
+            _group_role_cache.clear()
+        else:
+            g_suf = '@' + str(group_id)
+            u_suf = '@' + str(user_id) if user_id is not None else None
+            for k in list(_group_role_cache.keys()):
+                if not (isinstance(k, tuple) and len(k) == 2):
+                    continue
+                gid_key, uid_key = k
+                if gid_key == group_id or (isinstance(gid_key, str) and gid_key.endswith(g_suf)):
+                    if user_id is None or uid_key == user_id or (
+                            isinstance(uid_key, str) and u_suf is not None
+                            and uid_key.endswith(u_suf)):
+                        _group_role_cache.pop(k, None)
+
+
+def clear_role_caches() -> int:
+    """带锁清空两套角色缓存，返回清空前条目数（内存看门狗用）。
+
+    直接从模块外 clear() 会绕过锁，重演 move_to_end 的 KeyError 竞态。
+    """
+    with _role_cache_lock:
+        before = len(_user_role_cache) + len(_group_role_cache)
+        _user_role_cache.clear()
         _group_role_cache.clear()
-    else:
-        g_suf = '@' + str(group_id)
-        u_suf = '@' + str(user_id) if user_id is not None else None
-        for k in list(_group_role_cache.keys()):
-            if not (isinstance(k, tuple) and len(k) == 2):
-                continue
-            gid_key, uid_key = k
-            if gid_key == group_id or (isinstance(gid_key, str) and gid_key.endswith(g_suf)):
-                if user_id is None or uid_key == user_id or (
-                        isinstance(uid_key, str) and u_suf is not None
-                        and uid_key.endswith(u_suf)):
-                    _group_role_cache.pop(k, None)
+        return before
 
 
 def _extract_text(message):
@@ -303,17 +323,29 @@ class Event:
             # 只声明 _role_cache_checks 为 global：本函数不再重新绑定缓存字典本身，
             # 仅调用其方法（popitem / move_to_end），故无需 global 缓存名。
             global _role_cache_checks
-            _role_cache_checks += 1
-            if _role_cache_checks % 256 == 0:
+            with _role_cache_lock:
+                _role_cache_checks += 1
+                checks = _role_cache_checks
+            if checks % 256 == 0:
                 # 增量淘汰：O(超额量)，且必然收敛（旧实现在条目全新鲜时压不下去）
-                while len(_user_role_cache) > _ROLE_CACHE_MAX:
-                    _user_role_cache.popitem(last=False)
-                while len(_group_role_cache) > _ROLE_CACHE_MAX:
-                    _group_role_cache.popitem(last=False)
+                with _role_cache_lock:
+                    while len(_user_role_cache) > _ROLE_CACHE_MAX:
+                        _user_role_cache.popitem(last=False)
+                    while len(_group_role_cache) > _ROLE_CACHE_MAX:
+                        _group_role_cache.popitem(last=False)
 
-            # 用户级（super / blacklist）查询（60s TTL 内存缓存）
-            u_entry = _user_role_cache.get(ns_uid)
-            if u_entry is None or now - u_entry[2] > _ROLE_CACHE_TTL:
+            # 用户级（super / blacklist）查询（60s TTL 内存缓存）。
+            # 读取/TTL 判定/回写/move_to_end 与失效共用同一把锁；DB 查询放锁外，
+            # 回写前在锁内二次核对，避免失效清空后 move_to_end 抛 KeyError。
+            with _role_cache_lock:
+                u_entry = _user_role_cache.get(ns_uid)
+                u_hit = u_entry is not None and now - u_entry[2] <= _ROLE_CACHE_TTL
+            if u_hit:
+                with _role_cache_lock:
+                    # get 之后可能已被清：键不在了就别碰字典，直接用刚读到的快照
+                    if ns_uid in _user_role_cache:
+                        _user_role_cache.move_to_end(ns_uid)
+            else:
                 row = db.query_one(
                     "SELECT role, is_blacklist FROM users WHERE user_id=%s", (ns_uid,))
                 if row:
@@ -324,11 +356,15 @@ class Event:
                     )
                 else:
                     u_entry = ('', 0, now)
-                _user_role_cache[ns_uid] = u_entry
-                _user_role_cache.move_to_end(ns_uid)
-            else:
-                # 命中：移到 LRU 尾部，避免活跃用户被误淘汰（O(1)）
-                _user_role_cache.move_to_end(ns_uid)
+                with _role_cache_lock:
+                    # 查询期间别线程可能已写入更新鲜的结果，以它为准；
+                    # 二次核对后 move_to_end 的键必定存在。
+                    fresh = _user_role_cache.get(ns_uid)
+                    if fresh is None or now - fresh[2] > _ROLE_CACHE_TTL:
+                        _user_role_cache[ns_uid] = u_entry
+                    else:
+                        u_entry = fresh
+                    _user_role_cache.move_to_end(ns_uid)
             role, is_blacklist, _ = u_entry
 
             if role == 'super':
@@ -338,21 +374,31 @@ class Event:
                 self._role_cache = 'blacklist'
                 return 'blacklist'
 
-            # 群内角色（TTL 缓存）
+            # 群内角色（TTL 缓存），与用户级缓存同一把锁，DB 查询放锁外
             if self.is_group and self.group_id:
                 gkey = (ns_gid, ns_uid)
-                grp_cached = _group_role_cache.get(gkey)
-                if grp_cached is None or now - grp_cached[1] > _ROLE_CACHE_TTL:
+                with _role_cache_lock:
+                    grp_cached = _group_role_cache.get(gkey)
+                    grp_hit = (grp_cached is not None
+                               and now - grp_cached[1] <= _ROLE_CACHE_TTL)
+                if grp_hit:
+                    grole = grp_cached[0]
+                    with _role_cache_lock:
+                        if gkey in _group_role_cache:
+                            _group_role_cache.move_to_end(gkey)
+                else:
                     grp = db.query_one(
                         "SELECT role FROM group_members WHERE group_id=%s AND user_id=%s",
                         (ns_gid, ns_uid)
                     )
                     grole = (grp.get('role') or 'member') if grp else 'member'
-                    _group_role_cache[gkey] = (grole, now)
-                    _group_role_cache.move_to_end(gkey)
-                else:
-                    grole = grp_cached[0]
-                    _group_role_cache.move_to_end(gkey)
+                    with _role_cache_lock:
+                        fresh = _group_role_cache.get(gkey)
+                        if fresh is None or now - fresh[1] > _ROLE_CACHE_TTL:
+                            _group_role_cache[gkey] = (grole, now)
+                        else:
+                            grole = fresh[0]
+                        _group_role_cache.move_to_end(gkey)
                 if grole in ('owner', 'admin'):
                     self._role_cache = grole
                     return grole

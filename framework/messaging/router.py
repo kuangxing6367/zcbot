@@ -100,6 +100,14 @@ class _PermissionDecisionCache:
         self.maxsize = maxsize
         self._data = OrderedDict()   # key -> (role, pset, ts_monotonic)
         self._lock = threading.RLock()
+        # 单调递增的失效代数：to_thread 解析跨越 await，期间失效的旧快照
+        # 不能带着新时间戳回写，否则撤销的权限会在 TTL 内继续放行。
+        self._generation = 0
+
+    @property
+    def generation(self):
+        with self._lock:
+            return self._generation
 
     def get(self, key):
         now = time.monotonic()
@@ -123,6 +131,7 @@ class _PermissionDecisionCache:
 
     def invalidate(self, user_id=None):
         with self._lock:
+            self._generation += 1
             if user_id is None:
                 self._data.clear()
                 return
@@ -574,6 +583,9 @@ class MessageRouter(RouterMatchMixin, KeywordReplyMixin):
         if hit is not None:
             ev._role_cache, ev._perm_cache = hit
             return
+        # miss 之后才记代数：若失效发生在 get 与此处之间，本次解析用的是
+        # 失效后的权限，属于新快照，不应被误判为陈旧。
+        gen = self._perm_cache.generation
         try:
             role, pset = await asyncio.to_thread(
                 self._resolve_permissions_sync, ev)
@@ -585,6 +597,13 @@ class MessageRouter(RouterMatchMixin, KeywordReplyMixin):
             ev._role_cache = getattr(ev, 'sender_role', 'member') or 'member'
             ev._perm_cache = perm.PermissionSet(
                 ev.user_id, {}, ['default'], {}, {})
+            return
+        if self._perm_cache.generation != gen:
+            # 解析期间权限被撤销/授予：这份快照是失效前的，既不写缓存也不
+            # 注入事件，让该消息按当前权限重新解析，避免越权或错误拒绝。
+            logger.debug('权限在解析期间失效，丢弃陈旧快照: %s', key[0])
+            ev._role_cache = None
+            ev._perm_cache = None
             return
         self._perm_cache.put(key, role, pset)
         ev._role_cache, ev._perm_cache = role, pset

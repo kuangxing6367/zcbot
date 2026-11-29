@@ -428,13 +428,9 @@ class FrameworkRuntimeMixin:
                             f"[内存看门狗] RSS {rss_mb:.1f}MB / 提交内存 {commit_mb:.1f}MB "
                             f"超过限制 {self._memory_limit_mb}MB，触发清理"
                         )
-                        from framework.messaging.event import (
-                            _group_role_cache,
-                            _user_role_cache,
-                        )
-                        cache_before = len(_user_role_cache) + len(_group_role_cache)
-                        _user_role_cache.clear()
-                        _group_role_cache.clear()
+                        from framework.messaging.event import clear_role_caches
+                        # 与角色查询共用锁，避免看门狗清空时撞上 move_to_end
+                        cache_before = clear_role_caches()
                         if hasattr(self, 'stats_writer'):
                             self.stats_writer._cmd_hits.clear()
                             self.stats_writer._kw_hits.clear()

@@ -163,17 +163,31 @@ def _name_from_ref(ref: str, segment=None) -> str:
 
 
 def _unique_path(dest_dir: str, name: str) -> str:
-    """同目录同名不覆盖：追加 `-1`、`-2`……"""
+    """同目录同名不覆盖：用 O_EXCL 原子占名，追加 `-1`、`-2`……
+
+    返回的路径已被本进程创建成空占位文件，调用方必须用 ``os.replace``
+    覆盖它。旧实现 ``exists()`` 检查完才在 ``_finish`` 里 replace，两条
+    并发下载会拿到同名并互相覆盖；占名把「检查」和「占用」合成一步。
+    """
     candidate = os.path.join(dest_dir, name)
-    if not os.path.exists(candidate):
+    try:
+        fd = os.open(candidate, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        pass
+    else:
+        os.close(fd)
         return candidate
     stem, dot, ext = name.rpartition('.')
     if not dot:
         stem, ext = name, ''
     for i in range(1, 1000):
         cand = os.path.join(dest_dir, f'{stem}-{i}.{ext}' if ext else f'{stem}-{i}')
-        if not os.path.exists(cand):
-            return cand
+        try:
+            fd = os.open(cand, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            continue
+        os.close(fd)
+        return cand
     raise OSError(f'目标目录内同名文件过多: {name}')
 
 
@@ -200,13 +214,23 @@ def _result(status: str, ref: str, msg: str = '', *, kind: str = '',
 def _finish(tmp: str, dest_dir: str, name: str, ref: str, *,
             kind: str = '', mime: str = '') -> dict:
     """把临时文件转正。写入阶段的成败判断只在这里发生一次。"""
-    final = _unique_path(dest_dir, name)
-    if not _inside(dest_dir, final):
+    # 占名会真的创建文件，先确认名字本身不越界，避免在目标目录外留空文件
+    if not _inside(dest_dir, os.path.join(dest_dir, name)):
         os.unlink(tmp)
         return _result('failed', ref, '文件名解析后越出目标目录，已拒绝')
-    os.replace(tmp, final)
-    return _result('ok', ref, path=final, size=os.path.getsize(final),
-                   kind=kind, mime=mime)
+    final = _unique_path(dest_dir, name)   # 已原子占用，独占该文件名
+    try:
+        if not _inside(dest_dir, final):
+            os.unlink(tmp)
+            _discard(final)
+            return _result('failed', ref, '文件名解析后越出目标目录，已拒绝')
+        os.replace(tmp, final)             # 覆盖的是本进程刚占的占位文件
+        size = os.path.getsize(final)
+    except Exception:
+        # replace 失败时占位文件还没被正文覆盖，不能留一个看似正常的空文件
+        _discard(final)
+        raise
+    return _result('ok', ref, path=final, size=size, kind=kind, mime=mime)
 
 
 def _fail(msg: str, ref: str) -> dict:
