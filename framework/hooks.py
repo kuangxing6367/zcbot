@@ -441,6 +441,9 @@ class HookRegistry:
         - sync handler 直接执行；
         - async handler 经内核 loop fire-and-forget（不阻塞当前线程），
           若该扩展点不允许跳过且无可用 loop，则记告警并跳过。
+
+        只有「短路点位 + serial=True」的 handler 才算 guard；serial=False
+        是通知型 handler，不参与否决，其 False/Response 也不会回填进结果。
         """
         # 【踩坑保佑】设计哲学 7 短路语义
         # 坑：遇到首个False提前终止  →  trigger_sync
@@ -473,13 +476,16 @@ class HookRegistry:
             running = asyncio.get_running_loop()
         except RuntimeError:
             running = None
-        for _, name, handler, _serial, arity in self._snapshot(point):
+        for _, name, handler, serial, arity in self._snapshot(point):
+            # 与 trigger_async 的分组语义一致：并行 handler 只做通知，
+            # 不参与串行短路，也不能把 False/Response 塞进结果让调用方误杀。
+            participates = short_circuit and serial
             try:
                 hargs, hkwargs = self._fit_args(point, name, args, kwargs, arity)
                 if asyncio.iscoroutinefunction(handler):
                     if loop is not None and loop.is_running():
-                        if short_circuit:
-                            # 短路点的 async handler 必须等到结果：fire-and-forget
+                        if participates:
+                            # 短路点的 async guard 必须等到结果：fire-and-forget
                             # 会让 Guard 的否决永远不参与判定，等于 fail-open。
                             fut = asyncio.run_coroutine_threadsafe(
                                 handler(*hargs, **hkwargs), loop)
@@ -502,8 +508,8 @@ class HookRegistry:
                             if fut is None:
                                 continue
                             fut.add_done_callback(self._log_future_error)
-                    elif short_circuit:
-                        # 无 loop 且是短路点：不能静默跳过，fail-closed
+                    elif participates:
+                        # 无 loop 且是短路点的串行 guard：不能静默跳过，fail-closed
                         logger.warning(
                             f"扩展点 [{point}] 的 async 处理器 [{name}] 无可用事件循环，按否决处理")
                         results.append(False)
@@ -513,8 +519,8 @@ class HookRegistry:
                             f"扩展点 [{point}] 的 async 处理器 [{name}] 无可用事件循环，已跳过")
                         results.append(None)
                 else:
-                    if short_circuit:
-                        # 短路点仍要串行等结果：Guard 的 False 必须参与否决判定。
+                    if participates:
+                        # 短路点的串行 handler 仍要等结果：Guard 的 False 参与否决。
                         fut = self._sync_executor(self._framework).submit(handler, *hargs, **hkwargs)
                         try:
                             value = fut.result(timeout=self._SYNC_HOOK_TIMEOUT)
@@ -538,7 +544,11 @@ class HookRegistry:
                         # Web / 普通线程同样挪到线程池，但等待有上限。
                         fut = self._sync_executor(self._framework).submit(handler, *hargs, **hkwargs)
                         try:
-                            results.append(fut.result(timeout=self._SYNC_HOOK_TIMEOUT))
+                            value = fut.result(timeout=self._SYNC_HOOK_TIMEOUT)
+                            # 并行通知型 handler 返回的 False/Response 不能回填：
+                            # Web 层也按 status_code 判定，回填 None 同时保住结果个数。
+                            results.append(
+                                None if short_circuit and _is_veto(value) else value)
                         except TimeoutError:
                             logger.warning(
                                 f"扩展点 [{point}] 的同步处理器 [{name}] 超时，按 None 处理")
@@ -548,8 +558,9 @@ class HookRegistry:
                             results.append(None)
             except Exception as e:
                 logger.error(f"扩展点 [{point}] 处理器 [{name}] 异常: {e}")
-                # 与 trigger_async 一致：短路型点位上 Guard 崩溃按「否决」处理
-                if short_circuit:
+                # 与 trigger_async 一致：短路型点位的串行 Guard 崩溃按「否决」处理；
+                # 并行通知型 handler 崩溃不能否决请求。
+                if participates:
                     results.append(False)
                     return results
         return results

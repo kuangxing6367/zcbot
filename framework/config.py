@@ -1530,7 +1530,10 @@ def validate_config(config: dict) -> list:
     """
     issues = []
     if not isinstance(config, dict):
-        return ['配置根节点不是映射（dict），请检查 config.yaml 顶层结构']
+        return [ConfigIssue(
+            f'[根节点] 配置根节点不是映射（dict），实际为 {type(config).__name__}，'
+            '请检查 config.yaml 顶层结构；修复后重启',
+            'error')]
 
     for sec, spec in _CONFIG_SCHEMA.items():
         sec_val = config.get(sec)
@@ -1592,6 +1595,16 @@ def load_config(config_path: str = None) -> dict:
         _get_logger().critical(_default_values_banner(config))
     if config is None:
         config = {}
+    if not isinstance(config, dict):
+        # safe_load 对顶层 list/scalar 不报错，但紧接着的加密迁移、
+        # _autoload_core_plugins 都会直接 .get 抛裸 AttributeError；
+        # 在这里统一转成带路径的结构化校验错误，走启动拒绝横幅。
+        raise ConfigValidationError(
+            config_path,
+            [ConfigIssue(
+                f'[{os.path.abspath(config_path)}] 配置根节点不是映射（dict），'
+                f'实际为 {type(config).__name__}，请检查顶层结构；修复后重启',
+                'error')])
 
     # 凭据加密：有密钥就把明文 token 一次性加密写回（保留注释），内存字典同步加密；
     # 没有密钥时旧明文配置照常加载，只提示一次，绝不阻断启动。
@@ -2017,7 +2030,9 @@ def list_core_plugins_state():
 def set_core_plugin_enabled(name: str, enabled: bool, config: dict = None):
     """切换官方插件开关并回写 core_plugins.yaml。
 
-    返回 (ok, needs_restart)。plugin 不存在返回 (False, False)。
+    返回 (ok, needs_restart)：plugin 不存在返回 (False, False)；
+    写盘失败返回 (False, detail)，detail 是写回工具给出的原因字符串，
+    供调用方把「权限/磁盘错误」与「插件不存在」区分开。
 
     写回走 cli.utils 的按行原地替换：保留 yaml 里的注释、键顺序与未知字段。
     旧实现用 ``yaml.safe_dump`` 全量重写，会把用户手写的注释和排版一次性冲掉，
@@ -2037,7 +2052,9 @@ def set_core_plugin_enabled(name: str, enabled: bool, config: dict = None):
     ok, detail = _patch_yaml(yaml_path, name, bool(enabled))
     if not ok:
         _get_logger().warning(f"写回 core_plugins.yaml 失败: {detail}")
-        return False, False
+        # 不能与「插件不存在」复用 (False, False)：WebUI 会把权限/磁盘错误
+        # 误报成 404，管理员拿不到可操作的原因。
+        return False, str(detail) if detail else '写回 core_plugins.yaml 失败'
 
     # 块此前不存在时，按行工具只补了 enabled 一行；这里补齐 schema 默认值，
     # 与 _autoload_core_plugins 的「发现即补块」口径一致，避免私有键缺失。

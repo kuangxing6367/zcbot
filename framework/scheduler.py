@@ -731,13 +731,20 @@ class TaskScheduler:
             rec['runs'] = rec.get('runs', 0) + 1
         return status
 
-    def add_plugin_task(self, task: dict):
+    def add_plugin_task(self, task: dict) -> bool:
         """注册插件定时任务（job_id 为 `plugin:handler`，重复注册自动替换，
-        同一任务不会因插件重载而重复堆积）"""
+        同一任务不会因插件重载而重复堆积）。
+
+        返回是否真正挂到了调度器；失败返回 False，调用方据此回滚已写入的
+        tasks 行，避免 DB 里留下一个永远不会触发的任务。
+        """
         plugin_name = task['plugin_name']
         handler_name = task['handler_name']
         cron_expr = task['cron_expression']
         job_id = f"{plugin_name}:{handler_name}"
+        label = f"[{plugin_name}] {handler_name}"
+        record = None
+        new_record = False
 
         try:
             parts = (cron_expr or '').split()
@@ -745,7 +752,7 @@ class TaskScheduler:
                 logger.error(
                     f"[{plugin_name}] 定时任务 cron 表达式必须是 5 段"
                     f"（分 时 日 月 周），实际 {len(parts)} 段: {cron_expr!r}")
-                return
+                return False
             trigger_kwargs = {
                 'minute': parts[0],
                 'hour': parts[1],
@@ -758,9 +765,13 @@ class TaskScheduler:
             handler = getattr(module, handler_name, None) if module else None
             if handler is None:
                 logger.warning(f"[{plugin_name}] 定时任务 handler 不存在: {handler_name}")
-                return
+                return False
 
-            label = f"[{plugin_name}] {handler_name}"
+            # 先构造 CronTrigger 再写记录：非法 cron 在这里抛 ValueError，
+            # 失败时不会留下「有执行记录、没有 job」的僵尸条目。
+            trigger = CronTrigger(**trigger_kwargs, timezone=self._tz)
+
+            new_record = label not in self._task_records
             record = self._task_records.setdefault(label, {'runs': 0})
             record.update({'cron': cron_expr, 'plugin': plugin_name,
                            'handler': handler_name, 'job_id': job_id})
@@ -775,7 +786,6 @@ class TaskScheduler:
                     with self._inflight_lock:
                         self._inflight.discard(t)
 
-            trigger = CronTrigger(**trigger_kwargs, timezone=self._tz)
             self._scheduler.add_job(
                 _wrapper, trigger,
                 id=job_id, replace_existing=True, misfire_grace_time=600)
@@ -792,8 +802,12 @@ class TaskScheduler:
                 logger.debug('[add_plugin_task] 捕获异常后按降级路径继续: %s', _exc)
             logger.debug(f"[{plugin_name}] 定时任务已注册: {cron_expr} -> "
                          f"{handler_name}（下次 {task['next_run']}）")
+            return True
         except Exception as e:
             logger.error(f"[{plugin_name}] 注册定时任务失败: {handler_name} - {e}")
+            if new_record and record is not None:
+                self._task_records.pop(label, None)
+            return False
 
     def remove_plugin_tasks(self, plugin_name: str):
         """移除某插件的全部任务（冒号分隔的 job_id 前缀不会误伤同名前缀插件）"""

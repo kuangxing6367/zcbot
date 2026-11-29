@@ -635,8 +635,13 @@ def register(ctx):
         if not name.replace('_', '').replace('-', '').isalnum():
             return jsonify({'code': 400, 'msg': '非法插件名'}), 400
 
-        ok, _ = set_core_plugin_enabled(name, bool(enabled), framework.config)
+        ok, detail = set_core_plugin_enabled(name, bool(enabled), framework.config)
         if not ok:
+            # (False, False) 才是「插件不存在」；(False, 原因) 是写盘失败。
+            if detail is not False:
+                reason = detail if isinstance(detail, str) and detail else '写盘失败'
+                return jsonify({'code': 500,
+                                'msg': f'写回官方插件配置失败: {reason}'}), 500
             return jsonify({'code': 404, 'msg': f'未知官方插件: {name}'}), 404
 
         applied = False

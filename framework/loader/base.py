@@ -546,9 +546,12 @@ class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, P
                     (t['plugin_name'], t['cron_expression'], t['handler_name'], t['description'])
                 )
                 t['id'] = task_id
-                # 注册到调度器
+                # 注册到调度器；失败（如 cron 非法）时回滚刚插入的行，
+                # 免得面板里看得到任务、调度器里却永远没有对应 job。
                 if self.framework.scheduler is not None:
-                    self.framework.scheduler.add_plugin_task(t)
+                    if self.framework.scheduler.add_plugin_task(t) is False:
+                        self.db.execute(
+                            "DELETE FROM tasks WHERE id = %s", (task_id,))
 
         except Exception as e:
             logger.error(f"[{plugin_name}] 同步任务失败: {e}")
