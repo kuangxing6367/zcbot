@@ -8,6 +8,18 @@ from framework.hooks import HookPriority
 logger = logging.getLogger('zcbot')
 
 
+def _callable_name(handler: Callable) -> str:
+    """取命令 / 定时任务处理器的可用名字。
+
+    partial 与实现了 __call__ 的对象没有 __name__，逐级兜底（审计 D-05-1）。
+    """
+    name = getattr(handler, '__name__', None)
+    if name is not None:
+        return name
+    inner = getattr(handler, 'func', None)
+    return getattr(inner, '__name__', None) or type(handler).__name__
+
+
 class PluginEventsMixin:
     """命令 / 定时任务 / 事件订阅 / 扩展点 / 协议 API"""
 
@@ -54,11 +66,8 @@ class PluginEventsMixin:
 
         if not callable(handler):
             raise TypeError(f"handler '{getattr(handler, '__name__', handler)}' 不可调用")
-        # partial / callable 对象没有 __name__，不能假定存在（审计 D-05-1）
-        handler_name = getattr(handler, '__name__', None)
-        if handler_name is None:
-            inner = getattr(handler, 'func', None)
-            handler_name = getattr(inner, '__name__', None) or type(handler).__name__
+        # partial / callable 对象没有 __name__，统一走共用解析器（审计 D-05-1）
+        handler_name = _callable_name(handler)
 
         # 规范化 alias 为字符串
         if alias is not None:
@@ -176,14 +185,15 @@ class PluginEventsMixin:
         if not callable(executor):
             raise TypeError(f"executor '{executor.__name__ if hasattr(executor, '__name__') else executor}' 不可调用")
 
+        name = _callable_name(executor)
         self._tasks.append({
             'plugin_name': self._plugin_name,
             'cron_expression': cron_expr,
             'handler': executor,
-            'handler_name': executor.__name__,
+            'handler_name': name,
             'description': description or f"{self._plugin_name} 定时任务",
         })
-        self._journal('task', f"{cron_expr} -> {executor.__name__}")
+        self._journal('task', f"{cron_expr} -> {name}")
 
     # ---- 事件订阅/发布 ----
 

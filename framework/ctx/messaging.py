@@ -1,7 +1,13 @@
 """PluginContext 协议中立快捷动作 / 身份判断 / 群级插件开关（自 ctx.py 剥离的 mixin）"""
+import contextvars
 import logging
 
 logger = logging.getLogger('zcbot')
+
+# 身份查询失败标志按调用上下文隔离：同一 ctx 实例会被 asyncio.to_thread 并发
+# 调用（每插件只建一个实例），实例级标志会被另一路重置/置位，把查询失败误判
+# 成普通成员而放行（round_26 P1）。ContextVar 同时隔离线程与异步任务。
+_identity_query_failed = contextvars.ContextVar('zcbot_identity_query_failed', default=False)
 
 # 动作面是否接受某个发送关键字：按类型缓存（每次发送都做签名反射太浪费）
 _SEND_KWARG_SUPPORT = {}
@@ -277,7 +283,13 @@ class PluginMessagingMixin:
 
     def ban(self, group_id: int, user_id: int, duration: int = 600, bot: str = None):
         """快捷禁言群成员（duration=0 解禁）（同步桥接）"""
-        return self.actions.set_group_ban(group_id, user_id, duration=duration, bot=bot)
+        act = self.actions
+        # ActionProxy 的动态方法签名是 (bot=None, **params)，位置传参会与 bot=
+        # 冲突并抛 TypeError；与 recall 一样按动作面类型分流（round_26 P1）。
+        if hasattr(type(act), 'set_group_ban'):
+            return act.set_group_ban(group_id, user_id, duration=duration, bot=bot)
+        return act.call('set_group_ban', bot=bot, group_id=group_id,
+                        user_id=user_id, duration=duration)
 
     async def aban(self, group_id: int, user_id: int, duration: int = 600, bot: str = None):
         """异步快捷禁言群成员"""
@@ -288,7 +300,12 @@ class PluginMessagingMixin:
 
     def kick(self, group_id: int, user_id: int, reject_add_request: bool = False, bot: str = None):
         """快捷踢出群成员（同步桥接）"""
-        return self.actions.set_group_kick(group_id, user_id, reject_add_request=reject_add_request, bot=bot)
+        act = self.actions
+        if hasattr(type(act), 'set_group_kick'):
+            return act.set_group_kick(group_id, user_id,
+                                      reject_add_request=reject_add_request, bot=bot)
+        return act.call('set_group_kick', bot=bot, group_id=group_id,
+                        user_id=user_id, reject_add_request=reject_add_request)
 
     async def akick(self, group_id: int, user_id: int,
                     reject_add_request: bool = False, bot: str = None):
@@ -310,7 +327,11 @@ class PluginMessagingMixin:
 
     def set_card(self, group_id: int, user_id: int, card: str, bot: str = None):
         """快捷设置群名片（空字符串清除名片）（同步桥接）"""
-        return self.actions.set_group_card(group_id, user_id, card=card, bot=bot)
+        act = self.actions
+        if hasattr(type(act), 'set_group_card'):
+            return act.set_group_card(group_id, user_id, card=card, bot=bot)
+        return act.call('set_group_card', bot=bot, group_id=group_id,
+                        user_id=user_id, card=card)
 
     async def aset_card(self, group_id: int, user_id: int, card: str, bot: str = None):
         """异步快捷设置群名片"""
@@ -328,7 +349,11 @@ class PluginMessagingMixin:
 
     def get_member_info(self, group_id: int, user_id: int, bot: str = None):
         """快捷获取群成员信息（同步桥接）"""
-        return self.actions.get_group_member_info(group_id, user_id, bot=bot)
+        act = self.actions
+        if hasattr(type(act), 'get_group_member_info'):
+            return act.get_group_member_info(group_id, user_id, bot=bot)
+        return act.call('get_group_member_info', bot=bot, group_id=group_id,
+                        user_id=user_id)
 
     async def aget_member_info(self, group_id: int, user_id: int, bot: str = None):
         """异步快捷获取群成员信息"""
@@ -355,7 +380,7 @@ class PluginMessagingMixin:
             logger.warning('[%s] [is_group_admin] 身份查询失败（按非管理员处理） '
                            'group_id=%s user_id=%s: %s',
                            self._plugin_name, group_id, user_id, _exc)
-            self._identity_query_failed = True
+            _identity_query_failed.set(True)
             return False
 
     def is_group_owner(self, group_id: int, user_id: int) -> bool:
@@ -370,7 +395,7 @@ class PluginMessagingMixin:
             logger.warning('[%s] [is_group_owner] 身份查询失败（按非群主处理） '
                            'group_id=%s user_id=%s: %s',
                            self._plugin_name, group_id, user_id, _exc)
-            self._identity_query_failed = True
+            _identity_query_failed.set(True)
             return False
 
     def is_superuser(self, user_id: int) -> bool:
@@ -386,7 +411,7 @@ class PluginMessagingMixin:
         except Exception as _exc:
             logger.warning('[%s] [is_superuser] 身份查询失败（按非超管处理） '
                            'user_id=%s: %s', self._plugin_name, user_id, _exc)
-            self._identity_query_failed = True
+            _identity_query_failed.set(True)
             return False
 
     def is_blacklisted(self, user_id: int) -> bool:
@@ -401,7 +426,7 @@ class PluginMessagingMixin:
             # 返回值仍保持 False 兼容，但升级为 WARNING 供默认级别运维可见。
             logger.warning('[%s] [is_blacklisted] 身份查询失败（按非黑名单处理） '
                            'user_id=%s: %s', self._plugin_name, user_id, _exc)
-            self._identity_query_failed = True
+            _identity_query_failed.set(True)
             return False
 
     def get_user_role(self, group_id: int, user_id: int) -> str:
@@ -409,22 +434,25 @@ class PluginMessagingMixin:
         获取用户在群内的完整身份
         :return: "super"（超管）> "owner"（群主）> "admin"（管理员）> "member"（成员）> "blacklist"（黑名单）
         """
-        self._identity_query_failed = False
-        if self.is_superuser(user_id):
-            return "super"
-        if self.is_blacklisted(user_id):
-            return "blacklist"
-        if self.is_group_owner(group_id, user_id):
-            return "owner"
-        if self.is_group_admin(group_id, user_id):
-            return "admin"
-        if self._identity_query_failed:
-            # 任一身份查询失败时不能再返回 member 放行：按最严格的 blacklist
-            # 处理（返回值仍属于文档约定的集合，公开签名与成功路径不变）。
-            logger.warning('[%s] [get_user_role] 身份查询失败，按 blacklist 拒绝 '
-                           'group_id=%s user_id=%s', self._plugin_name, group_id, user_id)
-            return "blacklist"
-        return "member"
+        token = _identity_query_failed.set(False)
+        try:
+            if self.is_superuser(user_id):
+                return "super"
+            if self.is_blacklisted(user_id):
+                return "blacklist"
+            if self.is_group_owner(group_id, user_id):
+                return "owner"
+            if self.is_group_admin(group_id, user_id):
+                return "admin"
+            if _identity_query_failed.get():
+                # 任一身份查询失败时不能再返回 member 放行：按最严格的 blacklist
+                # 处理（返回值仍属于文档约定的集合，公开签名与成功路径不变）。
+                logger.warning('[%s] [get_user_role] 身份查询失败，按 blacklist 拒绝 '
+                               'group_id=%s user_id=%s', self._plugin_name, group_id, user_id)
+                return "blacklist"
+            return "member"
+        finally:
+            _identity_query_failed.reset(token)
 
     # ---- 群级插件开关 ----
 
