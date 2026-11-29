@@ -31,11 +31,13 @@ def register(ctx):
 @command("/hello")
 def hello(event, match):
     """示例命令：/hello"""
+    message = "hello, %s" % (event.sender.get("nickname") or event.user_id)
     _ctx.send_msg(
-        message="hello, %s" % (event.sender.get("nickname") or event.user_id),
+        message=message,
         user_id=event.user_id,
         group_id=event.group_id,
     )
+    return message
 
 
 @on_message
@@ -45,6 +47,56 @@ def on_message(event):
     # 示例只做进程内计数，需要持久化请用 _ctx.get_data_dir() 自行落盘。
     on_message.count = getattr(on_message, "count", 0) + 1
     _ctx.log("收到消息 #%d" % on_message.count)
+'''
+
+
+# 插件清单：键名对齐 framework/loader/base.py:210 read_plugin_yaml 返回后实际被消费的字段
+# （lifecycle.py:534-541 的 version/author/description、docs/指南/配置系统.md 的 name /
+# version / author / description / priority），另含任务书要求的 id 与入口 entry。
+PLUGIN_YAML_TEMPLATE = '''# 插件清单（由 `zb create plugin` 生成）
+id: "%(id)s"
+name: "%(name)s"
+version: "0.1.0"
+description: "%(desc)s"
+author: "your-name"
+entry: "main.py"
+'''
+
+PLUGIN_TEST_TEMPLATE = '''"""由 `zb create plugin` 生成的自检测试：只依赖框架公开 harness，开箱即过。"""
+import os
+from types import SimpleNamespace
+
+from framework.plugin_dev.harness import PluginHarness
+
+
+def test_plugin_scaffold():
+    plugin_dir = os.path.dirname(os.path.abspath(__file__))
+    with PluginHarness(plugin_dir, name="%(id)s") as harness:
+        assert not harness.errors, harness.errors
+        commands = dict(harness.commands())
+        assert "/hello" in commands, list(commands)
+        event = SimpleNamespace(
+            sender=SimpleNamespace(get=lambda key, default=None: "tester"),
+            user_id=1,
+            group_id=2,
+        )
+        result = commands["/hello"](event, None)
+        assert result, "命令 handler 应返回非空内容"
+'''
+
+PLUGIN_README_TEMPLATE = '''# %(name)s 插件
+
+由 `zb create plugin %(id)s` 生成的骨架：提供 `/hello` 命令和一个消息 handler。
+
+## 怎么改
+
+- 编辑 `main.py` 的 `register(ctx)`、`@command("/hello")` 与 `@on_message` 实现。
+- 编辑 `plugin.yaml` 改 id / 显示名 / 版本 / 描述 / 作者 / 入口。
+
+## 怎么测
+
+%(test_line)s
+- 或用 `zb plugin check <本目录> --json` 看能否加载与登记。
 '''
 
 ADAPTER_TEMPLATE = '''# -*- coding: utf-8 -*-
@@ -227,16 +279,45 @@ def _create_plugin(args, working_dir):
     if not re_fullmatch(name):
         print("错误：插件 id 只能含 [a-z0-9_]: %s" % name)
         return 2
-    target = os.path.join(_state_paths(working_dir)[1], name, "main.py")
-    if os.path.exists(target):
-        print("错误：插件已存在: %s" % target)
+
+    # --dir 指向插件根目录本身；相对路径按工作目录解析。缺省仍走原有解析路径。
+    plugin_dir = getattr(args, "plugin_dir", None)
+    if plugin_dir:
+        root = plugin_dir if os.path.isabs(plugin_dir) else os.path.join(working_dir, plugin_dir)
+        plugin_root = os.path.abspath(root)
+    else:
+        plugin_root = os.path.join(_state_paths(working_dir)[1], name)
+    no_test = getattr(args, "no_test", False)
+
+    # 存在且非空就整段拒绝：既不覆盖旧文件，也不写一半。
+    if os.path.exists(plugin_root) and (
+        not os.path.isdir(plugin_root) or os.listdir(plugin_root)
+    ):
+        print("错误：目标目录已存在且非空，未覆盖: %s" % plugin_root)
         return 1
+
     pretty = name.replace("_", " ").title()
-    _write(target, PLUGIN_TEMPLATE.format(
-        id=name, name=pretty, desc="%s 插件" % pretty))
+    desc = "%s 插件" % pretty
+    test_file = "test_%s.py" % name
+    _write(os.path.join(plugin_root, "main.py"), PLUGIN_TEMPLATE.format(
+        id=name, name=pretty, desc=desc))
+    _write(os.path.join(plugin_root, "plugin.yaml"), PLUGIN_YAML_TEMPLATE % {
+        "id": name, "name": pretty, "desc": desc})
+    if not no_test:
+        _write(os.path.join(plugin_root, test_file), PLUGIN_TEST_TEMPLATE % {
+            "id": name})
+    if no_test:
+        test_line = "- 本次用了 --no-test，没有生成测试文件。"
+    else:
+        test_line = "- 在框架仓库根目录运行：`python -m pytest %s -q`。" % test_file
+    _write(os.path.join(plugin_root, "README.md"), PLUGIN_README_TEMPLATE % {
+        "id": name, "name": pretty, "test_line": test_line})
+
+    target = os.path.join(plugin_root, "main.py")
     print("已创建插件: %s" % target)
     print("  register(ctx) 已注入全局 _ctx；@command / @on_message 可直接用")
     print("  启动后访问: %s plugin list" % PROG)
+    print("  - plugin.yaml / README.md%s" % ("" if no_test else " / " + test_file))
     return 0
 
 

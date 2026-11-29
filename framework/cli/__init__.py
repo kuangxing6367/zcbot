@@ -72,6 +72,10 @@ def build_parser():
 
     p_plug = cs.add_parser("plugin", help="创建 ZCBOT 插件")
     p_plug.add_argument("name", help="插件 id（全小写下划线）")
+    p_plug.add_argument("--dir", dest="plugin_dir", default=None,
+                        help="插件根目录（缺省为运行时用户插件目录下的 <name>）")
+    p_plug.add_argument("--no-test", action="store_true",
+                        help="不生成 test_<name>.py")
 
     p_adapt = cs.add_parser("adapter", help="创建 ZCBOT 适配器")
     p_adapt.add_argument("name", help="适配器 id（全小写下划线）")
