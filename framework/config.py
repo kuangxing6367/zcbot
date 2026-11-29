@@ -2220,6 +2220,9 @@ def check_config(path: str = None) -> int:
         col_no = (mark.column + 1) if mark is not None else '未知'
         print(f'配置检查失败：{path} 第 {line_no} 行第 {col_no} 列语法错误: {e}')
         return 2
+    # 与 load_config 同序：先做 ${VAR} 替换再校验。否则启停口径分叉——
+    # 启动能正常替换的占位符，在只读预检里被当成类型错误、以退出码 2 拦住门禁。
+    config = _env_replace(config)
     issues = validate_config(config)
     if issues:
         print(f'配置检查失败：{path} 共 {len(issues)} 处问题：')

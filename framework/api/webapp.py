@@ -638,6 +638,11 @@ def create_web_app(framework) -> Flask:
         try:
             results = hooks.trigger_sync('http.before_request', request)
             for r in (results or []):
+                if r is False:
+                    # 短路点 serial guard 崩溃/超时/无 loop 时，registry 用 False
+                    # 表达 fail-closed 否决（hooks.py:511-516、559-565）；Web 层
+                    # 若只认 Response 就会把崩掉的鉴权当成放行。
+                    return Response('Forbidden', status=403)
                 if hasattr(r, 'status_code'):   # 形如 Flask Response
                     return r
         except Exception as e:
