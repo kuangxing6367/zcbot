@@ -106,6 +106,12 @@ def build_parser():
     p_install.add_argument("id", help="插件 id")
     p_uninstall = ps.add_parser("uninstall", help="禁用 / 卸载插件")
     p_uninstall.add_argument("id", help="插件 id")
+    p_check = ps.add_parser("check", help="自检插件（能否加载 / 登记）")
+    p_check.add_argument("path", help="插件目录（含 main.py）")
+    p_check.add_argument("--json", action="store_true",
+                         help="只输出 JSON（CheckResult.to_dict），不加前缀文字")
+    p_check.add_argument("--strict", action="store_true",
+                         help="warnings 也算失败（退出码 1）")
 
     # ---- adapter ----
     p_adapter = sub.add_parser("adapter", help="管理适配器")

@@ -1,4 +1,5 @@
-"""``zb plugin`` —— 管理插件（list / search / store / install / uninstall）。"""
+"""``zb plugin`` —— 管理插件（list / search / store / install / uninstall / check）。"""
+import json
 import logging
 import os
 import webbrowser
@@ -35,8 +36,55 @@ def do_plugin(args, working_dir):
         return _enable(args.id, working_dir, True)
     if action == "uninstall":
         return _enable(args.id, working_dir, False)
+    if action == "check":
+        return _check(args.path, args.json, args.strict)
     print("未知 plugin 子命令: %s" % action)
     return 2
+
+
+def _check(path, as_json, strict):
+    """``zb plugin check`` 的实现：加载插件、输出摘要或 JSON、按约定返回退出码。"""
+    from framework.plugin_dev.harness import check_plugin
+
+    plugin_dir = os.path.abspath(path)
+    main_path = os.path.join(plugin_dir, 'main.py')
+    if not os.path.isdir(plugin_dir) or not os.path.isfile(main_path):
+        name = os.path.basename(os.path.normpath(plugin_dir))
+        detail = '不是插件目录（缺少 main.py）: %s' % plugin_dir
+        if as_json:
+            print(json.dumps({
+                'ok': False, 'name': name, 'path': plugin_dir,
+                'handlers': {}, 'errors': [detail], 'warnings': [],
+            }, ensure_ascii=False))
+        else:
+            print("错误：%s" % detail)
+        return 2
+
+    result = check_plugin(plugin_dir)
+    ok = result.ok and (not strict or not result.warnings)
+    if as_json:
+        # 只打 JSON：不混任何前缀文字，方便脚本直接 json.loads(stdout)
+        print(json.dumps(result.to_dict(), ensure_ascii=False))
+    else:
+        _print_check_summary(result, strict)
+    return 0 if ok else 1
+
+
+def _print_check_summary(result, strict):
+    print("插件自检: %s" % result.name)
+    print("路径: %s" % result.path)
+    if result.handlers:
+        print("注册的 handler:")
+        for method in sorted(result.handlers):
+            print("  %s: %s" % (method, ', '.join(result.handlers[method])))
+    else:
+        print("注册的 handler: （无）")
+    print("errors: %s" % ('；'.join(result.errors) if result.errors else '（无）'))
+    print("warnings: %s" % ('；'.join(result.warnings) if result.warnings else '（无）'))
+    if strict and result.warnings and not result.errors:
+        print("结论: 不可用（--strict：warnings 视为失败）")
+    else:
+        print("结论: %s" % ('可用' if result.ok else '不可用'))
 
 
 def _list(working_dir):
