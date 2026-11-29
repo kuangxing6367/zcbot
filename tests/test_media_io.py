@@ -223,9 +223,22 @@ def test_download_local_file(tmp_path):
     src = tmp_path / 'src.bin'
     src.write_bytes(raw)
     dest = tmp_path / 'out'
-    res = download(str(src), dest_dir=str(dest), expected_type='image')
+    res = download(str(src), dest_dir=str(dest), expected_type='image',
+                   trusted_dirs=[str(tmp_path)])
     assert res['status'] == 'ok'
     assert res['size'] == len(raw)
+
+
+def test_download_local_file_without_trusted_dirs_rejected(tmp_path):
+    """裸本地路径不给白名单时必须拒绝：否则消息段能借 /etc/passwd 把任意文件搬进媒体目录。"""
+    raw = _png()
+    src = tmp_path / 'src.bin'
+    src.write_bytes(raw)
+    dest = tmp_path / 'out'
+    res = download(str(src), dest_dir=str(dest), expected_type='image')
+    assert res['status'] == 'rejected'
+    assert res['rejected_reason']
+    assert not os.path.exists(dest) or not os.listdir(dest)
 
 
 def test_download_file_url(tmp_path):
@@ -234,7 +247,7 @@ def test_download_file_url(tmp_path):
     src.write_bytes(raw)
     dest = tmp_path / 'out'
     res = download('file://' + src.as_posix(), dest_dir=str(dest),
-                   expected_type='image')
+                   expected_type='image', trusted_dirs=[str(tmp_path)])
     assert res['status'] == 'ok'
     assert res['size'] == len(raw)
 
@@ -304,14 +317,16 @@ def test_download_local_over_limit(tmp_path):
     src = tmp_path / 'big.bin'
     src.write_bytes(b'x' * 4096)
     dest = tmp_path / 'out'
-    res = download(str(src), dest_dir=str(dest), max_bytes=1024)
+    res = download(str(src), dest_dir=str(dest), max_bytes=1024,
+                   trusted_dirs=[str(tmp_path)])
     assert res['status'] == 'failed'
     assert '超过上限' in res['msg']
     assert not os.listdir(dest)
 
 
 def test_download_local_missing(tmp_path):
-    res = download(str(tmp_path / 'nope.bin'), dest_dir=str(tmp_path))
+    res = download(str(tmp_path / 'nope.bin'), dest_dir=str(tmp_path),
+                   trusted_dirs=[str(tmp_path)])
     assert res['status'] == 'failed'
     assert '不存在' in res['msg']
 
