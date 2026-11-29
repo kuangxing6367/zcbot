@@ -14,6 +14,7 @@
 """
 import json
 import logging
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
@@ -25,6 +26,11 @@ _async_executor = ThreadPoolExecutor(
     max_workers=4,
     thread_name_prefix='async_plugin'
 )
+# 在途任务准入上限（运行中 + 排队中）。ThreadPoolExecutor 的工作队列默认无界，
+# 消息驱动下 submit 长期快于 4 个 worker 的处理速度时 Future 会无界堆积；该池由
+# 所有插件共用，任一插件打满队列会拖住其它插件的异步任务（round_27 P1）。
+_MAX_ASYNC_TASKS = 256
+_async_slots = threading.BoundedSemaphore(_MAX_ASYNC_TASKS)
 
 
 def _log_async_task_error(fut):
@@ -35,6 +41,12 @@ def _log_async_task_error(fut):
         return
     if exc is not None:
         logger.error(f"插件异步任务异常: {exc}", exc_info=exc)
+
+
+def _on_async_task_done(fut):
+    """任务结束（含停机取消）后归还在途名额，再走异常日志兜底。"""
+    _async_slots.release()
+    _log_async_task_error(fut)
 
 
 def shutdown_async_executor():
@@ -331,6 +343,7 @@ class PluginContext(PluginMessagingMixin, PluginEventsMixin, PluginWebuiMixin, P
 
         提交的任务在线程池中执行，返回 concurrent.futures.Future 对象。
         适合用于图片渲染、文件处理等不需要立即返回的耗时操作。
+        全局在途任务数达到 _MAX_ASYNC_TASKS 时抛 RuntimeError，不再入队。
 
         示例：
             def render_and_send():
@@ -339,9 +352,16 @@ class PluginContext(PluginMessagingMixin, PluginEventsMixin, PluginWebuiMixin, P
 
             ctx.run_async(render_and_send)
         """
-        fut = _async_executor.submit(func, *args, **kwargs)
+        if not _async_slots.acquire(blocking=False):
+            raise RuntimeError(
+                f"插件异步任务在途数已达上限 {_MAX_ASYNC_TASKS}，本次提交被拒绝")
+        try:
+            fut = _async_executor.submit(func, *args, **kwargs)
+        except BaseException:
+            _async_slots.release()
+            raise
         # 异常留在 Future 里无人取就静默失败（审计 D-4-4）：补一个兜底日志。
-        fut.add_done_callback(_log_async_task_error)
+        fut.add_done_callback(_on_async_task_done)
         return fut
 
     def audit_log(self, action: str, target_type: str = None,

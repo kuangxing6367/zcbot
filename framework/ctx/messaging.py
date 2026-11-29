@@ -317,7 +317,12 @@ class PluginMessagingMixin:
 
     def mute_all(self, group_id: int, enable: bool = True, bot: str = None):
         """快捷全员禁言/解禁（同步桥接）"""
-        return self.actions.set_group_whole_ban(group_id, enable=enable, bot=bot)
+        act = self.actions
+        # ActionProxy 的动态方法签名是 (bot=None, **params)，位置传参会与 bot=
+        # 冲突并抛 TypeError；与 ban/recall 一样按动作面类型分流（round_27 P1）。
+        if hasattr(type(act), 'set_group_whole_ban'):
+            return act.set_group_whole_ban(group_id, enable=enable, bot=bot)
+        return act.call('set_group_whole_ban', bot=bot, group_id=group_id, enable=enable)
 
     async def amute_all(self, group_id: int, enable: bool = True, bot: str = None):
         """异步快捷全员禁言/解禁"""
