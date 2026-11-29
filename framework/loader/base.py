@@ -427,8 +427,12 @@ class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, P
                         # 键缺失/缺列投影 None（debug 引擎、旧库）不覆盖默认启用
                         'is_active': 1 if r.get('is_active') is None else r.get('is_active'),
                     }
-            except Exception as _exc:
-                logger.debug('[_sync_commands] 捕获异常后按降级路径继续: %s', _exc)
+            except Exception as e:
+                # 读不到旧值就绝不写新值：继续 UPSERT 会用代码默认值覆盖用户在
+                # Web 端设置的 alias/description，并把手动禁用的命令重新启用。
+                logger.error(
+                    f"[{plugin_name}] 读取命令用户覆盖失败，跳过本次同步: {e}")
+                return
 
             # INSERT ... ON DUPLICATE KEY UPDATE 保持 ID 不变
             if commands:
@@ -497,9 +501,12 @@ class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, P
             return cached
         try:
             has = self.db.table_has_column('commands', 'require_perm')
-        except Exception as _exc:
-            logger.warning('[_commands_has_require_perm] 捕获异常后按降级路径继续: %s', _exc)
-            has = False
+        except Exception as e:
+            # 瞬时探测失败不能永久缓存 False：否则权限列再也不会写入，
+            # 声明了 require_perm 的命令会静默变成无权限要求。本次按列存在
+            # 拼 SQL（真没有列时 DB 自身会报错暴露），且不写缓存以便下次重试。
+            logger.warning('[_commands_has_require_perm] 列探测失败，本次按列存在处理: %s', e)
+            return True
         self._cmd_has_perm_col = has
         return has
 

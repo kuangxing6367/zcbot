@@ -154,6 +154,10 @@ def should_scan(plugin_name, config=None):
     allowlist = cfg.get('allowlist') or []
     if isinstance(allowlist, str):
         allowlist = [allowlist]
+    elif not isinstance(allowlist, (list, tuple, set)):
+        # 标量（数字/布尔等）不可迭代：收敛为空 allowlist，不能让 TypeError
+        # 从扫描阶段穿透 load_plugin，打断整批插件加载。
+        allowlist = []
     return str(plugin_name) not in {str(item) for item in allowlist}
 
 

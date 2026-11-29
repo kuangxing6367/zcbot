@@ -35,8 +35,12 @@ class PluginConfigMixin:
             try:
                 with open(schema_path, 'r', encoding='utf-8') as f:
                     schema = json.loads(f.read())
-                if schema:
+                if isinstance(schema, dict) and schema:
                     return schema
+                if schema:
+                    logger.warning(
+                        f"[{plugin_name}] _conf_schema.json 不是对象，忽略该文件: "
+                        f"{type(schema).__name__}")
             except Exception as e:
                 logger.warning(f"[{plugin_name}] 读取 _conf_schema.json 失败: {e}")
 

@@ -428,7 +428,13 @@ class PluginLifecycleMixin:
         # 把「插件写错就整个起不来」换成「能看到问题、行为不变」；
         # 需要硬拦截时把 plugins.source_scan.mode 改成 block。
         _scan_cfg = getattr(self.framework, 'config', None)
-        scan_issues = scan_plugin(plugin_name, main_path, _scan_cfg)
+        try:
+            scan_issues = scan_plugin(plugin_name, main_path, _scan_cfg)
+        except Exception as e:
+            # 扫描是加载前的静态检查：配置异常只影响当前插件，不能穿透
+            # load_plugin（它的调用点不在下面的统一 try 内）打断整批加载。
+            logger.warning(f'[{plugin_name}] 源码静态扫描失败，按无问题继续加载: {e}')
+            scan_issues = []
         if scan_issues:
             detail = '；'.join(str(i) for i in scan_issues[:5])
             if scan_mode(_scan_cfg) == 'block':
@@ -540,7 +546,11 @@ class PluginLifecycleMixin:
                     }
 
                 self._upsert_plugin_db(plugin_name, plugin_meta)
-                self.init_plugin_configs(plugin_name)
+                try:
+                    self.init_plugin_configs(plugin_name)
+                except Exception as e:
+                    # 配置初始化失败不应回滚已经成功的模块加载。
+                    logger.error(f"[{plugin_name}] 配置初始化失败，插件仍视为已加载: {e}")
                 # 记录文件快照，避免首个心跳周期重复注册
                 self._plugin_mtimes[plugin_name] = self._snapshot_mtime(plugin_name)
                 # 加载成功：清除历史失败记录（防残留）
@@ -555,6 +565,8 @@ class PluginLifecycleMixin:
                 return True
 
             except ImportError as e:
+                with self._lock:
+                    self._loaded_plugins.pop(plugin_name, None)
                 info = classify_load_error(e)
                 if info['kind']:
                     logger.warning(
@@ -608,6 +620,8 @@ class PluginLifecycleMixin:
                     return False
 
             except Exception as e:
+                with self._lock:
+                    self._loaded_plugins.pop(plugin_name, None)
                 info = classify_load_error(e)
                 if info['kind']:
                     logger.error(
