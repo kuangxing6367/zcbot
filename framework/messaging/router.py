@@ -313,7 +313,9 @@ class MessageRouter(RouterMatchMixin, KeywordReplyMixin):
         if (sig is not None and sig == self._routes_signature
                 and not self._force_refresh):
             return
-        self._routes_signature = sig
+        # 本次重建是否遇到明细查询失败：失败时保留上一份已知完好的命令/规则，
+        # 且不落签名，让下一次刷新继续重试（不能把空结果当成功缓存）。
+        build_failed = False
 
         try:
             rows = self.db.query(
@@ -382,7 +384,8 @@ class MessageRouter(RouterMatchMixin, KeywordReplyMixin):
                     for _c in cmds:
                         _c['require_perm'] = ''
                 except Exception as e:
-                    logger.error(f"构建路由表失败（命令查询）: {e}")
+                    logger.error(f"构建路由表失败（命令查询），保留旧命令: {e}")
+                    build_failed = True
                     cmds = []
 
             by_plugin = {}
@@ -396,6 +399,13 @@ class MessageRouter(RouterMatchMixin, KeywordReplyMixin):
                     table[name].commands = cmds
                     # 首字符倒排索引（一次性构建，热路径剪枝用）
                     table[name].index = build_command_index(cmds)
+            if build_failed:
+                # 查询失败不能让全部命令变 unmatched：沿用上一份已知完好的命令与索引。
+                for name in order:
+                    old = self._routes.get(name)
+                    if old is not None and old.commands:
+                        table[name].commands = old.commands
+                        table[name].index = old.index
 
             # 跨插件命令冲突检测：相同 pattern / alias 被多插件注册时，
             # 路由按 plugin_order 第一个匹配胜出，靠后者被静默遮蔽，此前无任何提示。
@@ -403,11 +413,16 @@ class MessageRouter(RouterMatchMixin, KeywordReplyMixin):
 
         # 4. 加载系统关键词自动回复（dynamic_commands 表，插件未命中时兜底）
         keyword_rules = self._load_keyword_rules()
+        if keyword_rules is None:
+            build_failed = True
+            keyword_rules = self._keyword_rules   # 保留上一份已知完好的规则
 
         with self._routes_lock:
             self._routes = table
             self._plugin_order = order
             self._keyword_rules = keyword_rules
+        # 失败时清空签名，保证下一次刷新必然重试；成功才记录本次签名。
+        self._routes_signature = None if build_failed else sig
 
     def _compile_command(self, c: dict) -> _RouteCommand | None:
         """预编译单条命令：正则编译 + 别名预解析"""

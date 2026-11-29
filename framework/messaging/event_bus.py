@@ -158,11 +158,10 @@ class EventBus:
         """返回某事件当前的订阅插件名列表（黑匣子 broadcast 阶段用，去重保序）。"""
         out = []
         seen = set()
-        for s in self._snapshot(event_name):
-            name = s.get('plugin_name')
-            if name and name not in seen:
-                seen.add(name)
-                out.append(name)
+        for plugin_name, _handler in self._snapshot(event_name):
+            if plugin_name and plugin_name not in seen:
+                seen.add(plugin_name)
+                out.append(plugin_name)
         return out
 
     def stats(self) -> dict:

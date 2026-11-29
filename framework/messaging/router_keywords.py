@@ -42,8 +42,8 @@ class KeywordReplyMixin:
         """MessageRouter.__init__ 调用：初始化关键词规则表"""
         self._keyword_rules: list = []
 
-    def _load_keyword_rules(self) -> list:
-        """从 dynamic_commands 表加载并预编译关键词自动回复规则（兼容旧表无 handler 列）"""
+    def _load_keyword_rules(self) -> list | None:
+        """从 dynamic_commands 表加载并预编译关键词规则；查询全部失败返回 None"""
         try:
             rows = self.db.query(
                 "SELECT id, keyword, response, match_type, handler, plugin_name "
@@ -57,8 +57,10 @@ class KeywordReplyMixin:
                     "FROM dynamic_commands WHERE is_active = 1 ORDER BY id ASC"
                 )
             except Exception as e:
+                # None 作失败信号：调用方据此保留上一份规则与路由表，
+                # 不能把空规则当成成功结果交换进去。
                 logger.error(f"加载关键词回复失败: {e}")
-                return []
+                return None
 
         rules = []
         for r in rows:

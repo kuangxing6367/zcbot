@@ -106,7 +106,7 @@ class AdapterRegistry:
 
 
 def namespace_identity(registry, adapter_key, enabled, raw_id):
-    """把裸身份改写为命名空间键（enabled=False 或无法解析时返回原值）。
+    """把裸身份改写为命名空间键（enabled=False / 无 adapter_key / 空 id 时返回原值）。
 
     形态：``<adapter_uuid>@<raw_id>``（即用户概念中的 user-<uuid> / group-<uuid>）。
     raw_id 为 0/空 时直接返回，避免生成 ``<uuid>@0`` 这类无意义键。
@@ -117,5 +117,9 @@ def namespace_identity(registry, adapter_key, enabled, raw_id):
         return raw_id
     uuid_val = registry.uuid_for(adapter_key)
     if not uuid_val:
-        return raw_id
+        # 命名空间已开启却拿不到 uuid（首次登记失败且未 refresh）：不能退回裸号，
+        # 否则两个适配器下的同号身份会共用 users 角色/黑名单/权限组，造成跨端越权。
+        # 用 adapter_key 做稳定兜底前缀，至少保证跨适配器身份仍相互隔离。
+        logger.warning('命名空间 uuid 不可用，按 adapter_key 兜底隔离: %s', adapter_key)
+        return f"{adapter_key}@{raw_id}"
     return f"{uuid_val}@{raw_id}"

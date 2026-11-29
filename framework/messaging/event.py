@@ -359,8 +359,10 @@ class Event:
             self._role_cache = 'member'
             return 'member'
         except Exception as _exc:
-            logger.debug('[role] 捕获异常后按降级路径继续: %s', _exc)
-            self._role_cache = self.sender_role
+            # fail-closed：上报的 sender.role 不可信，若在此回落，
+            # 自称 owner/admin 的事件会绕过黑名单与群管权限判定。
+            logger.warning('[role] 角色查询失败，按最低权限 member 降级: %s', _exc)
+            self._role_cache = 'member'
             return self._role_cache
 
     @property
