@@ -101,7 +101,9 @@ class PluginEventsMixin:
         :param methods: 允许的 HTTP 方法，默认 ['GET']
         :param auth: 是否复用框架鉴权（默认 True：需登录或有效 API Key）
         :param description: 可选说明（当前仅日志记录）
-        :return: True 表示已挂载；False 表示 Web 未启用（路由已登记，启用后自动挂载）
+        :return: True 表示已挂载；False 表示 Web 未启用（仅单进程模式：路由已登记，
+                 启用后自动挂载）。双进程宿主模式下远程注册失败会抛 RuntimeError，
+                 不会返回 False——那种情况下本地表已回滚，路由根本不会自动挂上。
         """
         from framework.api import registry as _api_registry
         if methods is None:
@@ -130,8 +132,11 @@ class PluginEventsMixin:
                 else:
                     rr.register_route(path, methods, handler, auth)
             except Exception as e:
-                self.log(f"远程 API 路由注册失败 {path} {methods}: {e}")
-                return False
+                # 远程注册失败时 _remote_routes 已回滚本地表，路由不会被重试挂载。
+                # 绝不能返回 False：False 的文档语义是「已登记、等待 Web 启用」，
+                # 会把失败误报成稍后自动挂上，调用方因此错失修复时机（round_25 P1）。
+                self.log(f"远程 API 路由注册失败 {path} {methods}: {e}", level='error')
+                raise RuntimeError(f"远程 API 路由注册失败 {path} {methods}: {e}") from e
             if description:
                 self.log(f"已注册远程 API 路由 {path} {methods}" + (f" ({description})" if description else ""))
             else:

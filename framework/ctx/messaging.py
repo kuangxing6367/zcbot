@@ -350,7 +350,12 @@ class PluginMessagingMixin:
             )
             return row and row['role'] in ('owner', 'admin')
         except Exception as _exc:
-            logger.debug('[is_group_admin] 捕获异常后按降级路径继续: %s', _exc)
+            # DB 故障不等于「不是管理员」：DEBUG 默认不可见（框架默认 INFO），
+            # 插件据此放行会越权（round_25 P1）。返回 False 保持兼容，但必须可见。
+            logger.warning('[%s] [is_group_admin] 身份查询失败（按非管理员处理） '
+                           'group_id=%s user_id=%s: %s',
+                           self._plugin_name, group_id, user_id, _exc)
+            self._identity_query_failed = True
             return False
 
     def is_group_owner(self, group_id: int, user_id: int) -> bool:
@@ -362,7 +367,10 @@ class PluginMessagingMixin:
             )
             return row and row['role'] == 'owner'
         except Exception as _exc:
-            logger.debug('[is_group_owner] 捕获异常后按降级路径继续: %s', _exc)
+            logger.warning('[%s] [is_group_owner] 身份查询失败（按非群主处理） '
+                           'group_id=%s user_id=%s: %s',
+                           self._plugin_name, group_id, user_id, _exc)
+            self._identity_query_failed = True
             return False
 
     def is_superuser(self, user_id: int) -> bool:
@@ -376,7 +384,9 @@ class PluginMessagingMixin:
             )
             return row and row.get('role') == 'super'
         except Exception as _exc:
-            logger.debug('[is_superuser] 捕获异常后按降级路径继续: %s', _exc)
+            logger.warning('[%s] [is_superuser] 身份查询失败（按非超管处理） '
+                           'user_id=%s: %s', self._plugin_name, user_id, _exc)
+            self._identity_query_failed = True
             return False
 
     def is_blacklisted(self, user_id: int) -> bool:
@@ -387,7 +397,11 @@ class PluginMessagingMixin:
             )
             return row and row.get('is_blacklist') == 1
         except Exception as _exc:
-            logger.debug('[is_blacklisted] 捕获异常后按降级路径继续: %s', _exc)
+            # 黑名单查询失败若按 False 放行，被拉黑用户会被当成普通成员（fail-open）。
+            # 返回值仍保持 False 兼容，但升级为 WARNING 供默认级别运维可见。
+            logger.warning('[%s] [is_blacklisted] 身份查询失败（按非黑名单处理） '
+                           'user_id=%s: %s', self._plugin_name, user_id, _exc)
+            self._identity_query_failed = True
             return False
 
     def get_user_role(self, group_id: int, user_id: int) -> str:
@@ -395,6 +409,7 @@ class PluginMessagingMixin:
         获取用户在群内的完整身份
         :return: "super"（超管）> "owner"（群主）> "admin"（管理员）> "member"（成员）> "blacklist"（黑名单）
         """
+        self._identity_query_failed = False
         if self.is_superuser(user_id):
             return "super"
         if self.is_blacklisted(user_id):
@@ -403,6 +418,12 @@ class PluginMessagingMixin:
             return "owner"
         if self.is_group_admin(group_id, user_id):
             return "admin"
+        if self._identity_query_failed:
+            # 任一身份查询失败时不能再返回 member 放行：按最严格的 blacklist
+            # 处理（返回值仍属于文档约定的集合，公开签名与成功路径不变）。
+            logger.warning('[%s] [get_user_role] 身份查询失败，按 blacklist 拒绝 '
+                           'group_id=%s user_id=%s', self._plugin_name, group_id, user_id)
+            return "blacklist"
         return "member"
 
     # ---- 群级插件开关 ----
