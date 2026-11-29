@@ -33,7 +33,10 @@ def _start_bg_loop():
 
 def _run_bg(loop, ready):
     asyncio.set_event_loop(loop)
-    ready.set()
+    # 置位必须由 loop 自己在 run_forever 之后执行：先 ready.set() 再
+    # run_forever() 之间有一个窗口，test 拿到 loop 时 loop.is_running() 仍为
+    # False，unregister() 会按「loop 没在跑」静默跳过派发，测试随机红。
+    loop.call_soon(ready.set)
     loop.run_forever()
 
 

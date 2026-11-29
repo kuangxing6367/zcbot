@@ -48,7 +48,8 @@ def bg_loop():
 
     def run():
         asyncio.set_event_loop(loop)
-        ready.set()
+        # 由 loop 自己置位，避免 run_forever 之前的窗口里 loop.is_running() 为 False
+        loop.call_soon(ready.set)
         loop.run_forever()
 
     thread = threading.Thread(target=run, daemon=True)
