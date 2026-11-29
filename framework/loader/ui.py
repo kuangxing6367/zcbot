@@ -8,8 +8,11 @@ PluginLoader 的 UI 相关能力（自 framework/loader/ 剥离）
 """
 import logging
 import os
+import re
 import threading
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import wait as futures_wait
 
 logger = logging.getLogger('zcbot')
 
@@ -26,6 +29,32 @@ def _split_pkg_name(spec: str) -> str:
 # 仪表盘卡片线程池（懒创建；global 指向本模块命名空间）
 _cards_executor = None
 
+# 共享池的准入闸门：把「排队+在跑」的任务总数限制在上限内，超限直接返回占位
+# Future，避免默认无界工作队列在批量接口下堆积。一批 future 只等一个总时限。
+_MAX_PENDING_TASKS = 16
+_BATCH_TIMEOUT = 2.0
+_pending_slots = threading.BoundedSemaphore(_MAX_PENDING_TASKS)
+_OVERLOAD = object()
+
+
+def _submit_capped(executor, fn, *args):
+    """提交到共享池；超过准入上限时直接返回已完成的占位 Future。"""
+    if not _pending_slots.acquire(blocking=False):
+        fut = Future()
+        fut.set_result(_OVERLOAD)
+        return fut
+
+    def _release(_f):
+        _pending_slots.release()
+
+    try:
+        fut = executor.submit(fn, *args)
+    except Exception:
+        _pending_slots.release()
+        raise
+    fut.add_done_callback(_release)
+    return fut
+
 
 class PluginUiExtensionsMixin:
     """仪表盘卡片同步 + 插件 UI 扩展点调用"""
@@ -41,9 +70,9 @@ class PluginUiExtensionsMixin:
         """
         获取所有仪表盘卡片（按优先级排序）
 
-        每个卡片 handler 在独立线程池中执行并限时 2 秒：防止某个插件卡片的慢操作
-        （如内存统计、网络请求）占满 Web 线程池导致仪表盘卡死；超时的卡片
-        返回占位数据并记录告警（超时任务在后台继续跑，不阻塞 Web 线程）。
+        每个卡片 handler 在独立线程池中执行，一批只等一个总时限：防止某个插件
+        卡片的慢操作占满 Web 线程池导致仪表盘卡死；超时的卡片返回占位数据并
+        记录告警（超时任务在后台继续跑，不阻塞 Web 线程）。
         """
         global _cards_executor
         result = []
@@ -56,26 +85,29 @@ class PluginUiExtensionsMixin:
         if not items:
             return result
 
-        from concurrent.futures import ThreadPoolExecutor
-        from concurrent.futures import TimeoutError as FutureTimeout
         if _cards_executor is None:
             _cards_executor = ThreadPoolExecutor(
                 max_workers=4, thread_name_prefix='zccards')
-        futures = {}
+        futures = []
         for name, card in items:
-            handler = card['handler']
-            fut = _cards_executor.submit(handler)
-            futures[fut] = (name, card)
-        for fut, (name, card) in futures.items():
-            try:
-                card_data = fut.result(timeout=2.0)
-            except FutureTimeout:
-                logger.warning(f"[{name}] 仪表盘卡片执行超时（>2s），已跳过: {card.get('title', '')}")
-                card_data = {"value": "⏳ 加载超时", "label": card.get('title', ''), "timeout": True}
+            fut = _submit_capped(_cards_executor, card['handler'])
+            futures.append((fut, name, card))
+        # 一批只等一个总时限，不再逐个 2 秒累加（N 个阻塞 handler 会放大到 N×2 秒）
+        futures_wait([fut for fut, _, _ in futures], timeout=_BATCH_TIMEOUT)
+        timed_out = 0
+        for fut, name, card in futures:
+            if not fut.done():
                 fut.cancel()
-            except Exception as e:
-                logger.error(f"[{name}] 仪表盘卡片异常: {e}")
-                card_data = None
+                timed_out += 1
+                card_data = {"value": "⏳ 加载超时", "label": card.get('title', ''), "timeout": True}
+            else:
+                try:
+                    card_data = fut.result()
+                except Exception as e:
+                    logger.error(f"[{name}] 仪表盘卡片异常: {e}")
+                    card_data = None
+                if card_data is _OVERLOAD:
+                    card_data = {"value": "⏳ 排队已满", "label": card.get('title', ''), "timeout": True}
             if card_data:
                 result.append({
                     'plugin_name': name,
@@ -84,6 +116,8 @@ class PluginUiExtensionsMixin:
                     'priority': card.get('priority', 50),
                     'data': card_data,
                 })
+        if timed_out:
+            logger.warning(f"仪表盘卡片批次超时（>{_BATCH_TIMEOUT}s），跳过 {timed_out} 张")
         result.sort(key=lambda x: x['priority'])
         return result
 
@@ -122,7 +156,7 @@ class PluginUiExtensionsMixin:
 
     def call_ui_extensions(self, scope: str, target_id, keys=None) -> dict:
         """
-        对单个群/用户调用扩展 handler（线程池 + 2 秒超时隔离，不卡 Web 线程）
+        对单个群/用户调用扩展 handler（线程池 + 批次总时限隔离，不卡 Web 线程）
 
         :param scope: 'groups' | 'users'
         :param target_id: group_id 或 user_id
@@ -140,31 +174,36 @@ class PluginUiExtensionsMixin:
         if not exts:
             return {}
 
-        from concurrent.futures import TimeoutError as FutureTimeout
         if _cards_executor is None:
-            from concurrent.futures import ThreadPoolExecutor
             _cards_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix='zccards')
         out = {}
-        futures = {}
+        futures = []
         for name, ext in exts:
-            handler = ext['handler']
-            fut = _cards_executor.submit(handler, target_id)
-            futures[fut] = (name, ext)
-        for fut, (name, ext) in futures.items():
-            try:
-                data = fut.result(timeout=2.0)
-            except FutureTimeout:
-                data = "⏳ 超时"
+            fut = _submit_capped(_cards_executor, ext['handler'], target_id)
+            futures.append((fut, name, ext))
+        futures_wait([fut for fut, _, _ in futures], timeout=_BATCH_TIMEOUT)
+        timed_out = 0
+        for fut, name, ext in futures:
+            if not fut.done():
                 fut.cancel()
-            except Exception as e:
-                logger.error(f"[{name}] UI 扩展[{ext['key']}] 异常: {e}")
-                data = "-"
+                timed_out += 1
+                data = "⏳ 超时"
+            else:
+                try:
+                    data = fut.result()
+                except Exception as e:
+                    logger.error(f"[{name}] UI 扩展[{ext['key']}] 异常: {e}")
+                    data = "-"
+                if data is _OVERLOAD:
+                    data = "⏳ 排队已满"
             out[ext['key']] = {
                 'type': ext['type'],
                 'plugin': name,
                 'title': ext['title'],
                 'data': data,
             }
+        if timed_out:
+            logger.warning(f"UI 扩展批次超时（>{_BATCH_TIMEOUT}s），跳过 {timed_out} 项")
         return out
 
     # ==================================================================
@@ -261,7 +300,17 @@ class PluginWebuiMixin:
 
     def get_plugin_webui_path(self, plugin_name: str) -> str:
         """获取插件 web/ 目录的绝对路径"""
+        if not isinstance(plugin_name, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', plugin_name):
+            return None
         plugin_path = os.path.join(self.plugins_dir, plugin_name, 'web')
+        try:
+            if os.path.commonpath([
+                os.path.abspath(plugin_path), os.path.abspath(self.plugins_dir)
+            ]) != os.path.abspath(self.plugins_dir):
+                return None
+        except ValueError:
+            # Windows 下盘符不同时 commonpath 抛 ValueError，按越界处理
+            return None
         return plugin_path if os.path.isdir(plugin_path) else None
 
     def get_plugin_webui_entry(self, plugin_name: str, entry: str = 'index.html') -> str:

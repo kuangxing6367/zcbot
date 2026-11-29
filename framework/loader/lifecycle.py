@@ -10,6 +10,7 @@ import logging
 import os
 import shutil
 import sys
+import threading
 import types
 
 from framework import i18n
@@ -18,6 +19,10 @@ from framework.deps import classify_load_error, pip_install_all
 from framework.loader.source_scan import scan_mode, scan_plugin
 
 logger = logging.getLogger('zcbot')
+
+# 卸载钩子限时（秒）：插件 on_unload / unregister 里可能有无超时阻塞调用
+# （socket.recv / thread.join / Event.wait），同步执行会永久卡住心跳线程。
+_UNLOAD_HOOK_TIMEOUT = 3.0
 
 
 def _purge_plugin_cache_for(framework, plugin_name: str) -> bool:
@@ -728,8 +733,28 @@ class PluginLifecycleMixin:
         for hook in ('on_unload', 'unregister'):
             try:
                 fn = getattr(module, hook, None)
-                if callable(fn):
-                    fn()
+                if not callable(fn):
+                    continue
+                # 钩子放进短生命周期守护线程，主线程只等有限时间。这样单个钩子里
+                # 的无超时阻塞调用不会卡死调用方（心跳线程 / 热重载 / 手动卸载）。
+                # 超时后钩子所在线程继续存在但不挡路；调用顺序与签名保持不变。
+                done = threading.Event()
+
+                def _run(_fn=fn, _done=done, _hook=hook):
+                    try:
+                        _fn()
+                    except Exception as e:
+                        logger.warning(f"[{plugin_name}] {_hook} 异常: {e}")
+                    finally:
+                        _done.set()
+
+                threading.Thread(
+                    target=_run, name=f'unload-{plugin_name}-{hook}', daemon=True
+                ).start()
+                if not done.wait(_UNLOAD_HOOK_TIMEOUT):
+                    logger.warning(
+                        f"[{plugin_name}] {hook} 超时（>{_UNLOAD_HOOK_TIMEOUT}s），不再等待"
+                    )
             except Exception as e:
                 logger.warning(f"[{plugin_name}] {hook} 异常: {e}")
 

@@ -8,6 +8,9 @@ from flask import jsonify, request
 
 logger = logging.getLogger('zcbot')
 
+# 批量扩展接口单次 id 上限：每个 id 都会触发一轮线程池调用，必须限制放大倍数
+_MAX_EXTENSION_IDS = 50
+
 
 def register(ctx):
     app = ctx.app
@@ -150,6 +153,8 @@ def register(ctx):
         try:
             body = request.get_json(silent=True) or {}
             ids = [int(x) for x in (body.get('ids') or []) if str(x).isdigit()]
+            if len(ids) > _MAX_EXTENSION_IDS:
+                return jsonify({'code': 400, 'msg': f'ids 数量超过上限 {_MAX_EXTENSION_IDS}'}), 400
             out = {}
             for gid in ids:
                 out[str(gid)] = framework.plugin_loader.call_ui_extensions('groups', gid)
@@ -165,6 +170,8 @@ def register(ctx):
         try:
             body = request.get_json(silent=True) or {}
             ids = [int(x) for x in (body.get('ids') or []) if str(x).isdigit()]
+            if len(ids) > _MAX_EXTENSION_IDS:
+                return jsonify({'code': 400, 'msg': f'ids 数量超过上限 {_MAX_EXTENSION_IDS}'}), 400
             out = {}
             for uid in ids:
                 out[str(uid)] = framework.plugin_loader.call_ui_extensions('users', uid)

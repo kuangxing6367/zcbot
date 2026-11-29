@@ -6,6 +6,7 @@ PluginRuntimeMixin：
   heartbeat_register     心跳：mtime 变化时增量重新 register
   self_check_orphans     孤儿任务/命令自检
 """
+import itertools
 import logging
 import os
 import sys
@@ -55,9 +56,9 @@ def _estimate_module_size(module, max_items: int = 4096) -> float:
             seen.add(id(value))
             total += _size_of(value)
             if isinstance(value, dict):
-                children = list(value.values())[:max_items]
+                children = itertools.islice(value.values(), max_items)
             elif isinstance(value, (list, tuple, set, frozenset)):
-                children = list(value)[:max_items]
+                children = itertools.islice(value, max_items)
             else:
                 children = ()
             for item in children:
