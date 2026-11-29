@@ -185,6 +185,53 @@ def test_concurrent_login_never_returns_overwritten_token(env, monkeypatch):
         assert stale[0][2] == 409, '冲突响应必须明确报错而不是给出 token'
 
 
+def test_concurrent_login_atomic_claim_always_exactly_one_wins(env, monkeypatch):
+    """两请求在写库前 Barrier 对齐，20 轮每轮恰好一个 200、一个 409。
+
+    不依赖时间窗或线程调度运气：两请求都在 SELECT（拿到期望 token_hash）之后、
+    CAS 写库之前的 bcrypt.checkpw 处对齐，期望值必然相同；DB 的 compare-and-swap
+    保证只有一个 UPDATE 命中，另一个 rowcount=0 判冲突返回 409。
+    """
+    barrier_box = [threading.Barrier(2)]
+    box_lock = threading.Lock()
+    real_checkpw = auth.bcrypt.checkpw
+
+    def sync_checkpw(pw, stored):
+        with box_lock:
+            barrier = barrier_box[0]
+        try:
+            barrier.wait(timeout=10)
+        except threading.BrokenBarrierError:
+            pass
+        return real_checkpw(pw, stored)
+
+    monkeypatch.setattr(auth.bcrypt, 'checkpw', sync_checkpw)
+
+    def login():
+        client = env['app'].test_client()
+        r = client.post('/api/login', json={'username': 'admin', 'password': 'admin123'})
+        body = r.get_json() or {}
+        return r.status_code, body.get('code'), (body.get('data') or {}).get('token')
+
+    for round_no in range(20):
+        with box_lock:
+            barrier_box[0] = threading.Barrier(2)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: login(), range(2)))
+
+        assert sorted(r[0] for r in results) == [200, 409], \
+            f'第 {round_no + 1} 轮原子抢占失效: {results}'
+        winner = next(r for r in results if r[0] == 200)
+        loser = next(r for r in results if r[0] == 409)
+        assert winner[1] == 0 and winner[2], f'胜者没拿到有效 token: {winner}'
+        assert loser[1] != 0 and loser[2] is None, f'败者拿到了成功/token: {loser}'
+
+        me = env['app'].test_client().get(
+            '/api/me', headers={'Authorization': 'Bearer ' + winner[2]})
+        assert me.status_code == 200, \
+            f'第 {round_no + 1} 轮胜者 token 立刻失效: {me.status_code}'
+
+
 # ── 4. 同 IP 多轮握手各自确认 ───────────────────────────────────
 
 def test_two_handshakes_from_same_ip_both_confirm():

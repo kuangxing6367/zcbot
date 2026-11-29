@@ -20,15 +20,16 @@ logger = logging.getLogger('zcbot')
 # 注意：若 sql/init.sql 的默认管理员种子哈希变更，此处必须同步更新，否则识别失效。
 DEFAULT_ADMIN_PASSWORD_HASH = b'$2b$12$YsniVDvsFqQU0ENEUQNVhuVqpbr/e03SBWLSEcaUFkmeQzOaMujpq'
 
-# 同一管理员的登录写库串行化；按到达顺序识别「已被后一次登录覆盖」的旧响应。
+# 进程内登录记账（best-effort 遥测 + 条目上限约束），不承担认证正确性。
+# 「同一账号只有一个活跃会话」由 login() 内对 admin_users.token_hash 的
+# 数据库级 compare-and-swap 保证：多进程部署下同样成立，不依赖本进程状态。
 _LOGIN_STATE_LOCK = threading.Lock()
 _LOGIN_STATE_CHANGED = threading.Condition(_LOGIN_STATE_LOCK)
-_LOGIN_ACCOUNT_LOCKS = {}   # 用户名 -> 写库锁
+_LOGIN_ACCOUNT_LOCKS = {}   # 用户名 -> 记账占位锁（不参与写库串行）
 _LOGIN_SEQUENCES = {}       # 用户名 -> 最近到达序号
 _LOGIN_INFLIGHT = {}        # 用户名 -> 在途请求序号集合
 _LOGIN_CANDIDATES = {}      # 用户名 -> {已通过密码校验的序号: 时间}
 _LOGIN_LAST_SEEN = {}       # 用户名 -> 最近到达时间（monotonic）
-_LOGIN_CONFLICT_WINDOW = 2  # 秒：候选序号保留时间，覆盖「稍晚到达先返回」的情形
 _MAX_LOGIN_KEYS = 512       # 登录状态表的全局条目上限
 _LOGIN_KEY_TTL = 600        # 秒：无活动的登录状态过期时间
 _MAX_LOGIN_KEY_LEN = 128
@@ -176,7 +177,8 @@ def register(ctx):
         db_query_failed = False
         try:
             row = db.query_one(
-                "SELECT id, username, password_hash, role, is_active FROM admin_users WHERE username = %s",
+                "SELECT id, username, password_hash, role, is_active, token_hash "
+                "FROM admin_users WHERE username = %s",
                 (username,)
             )
         except Exception as e:
@@ -225,80 +227,58 @@ def register(ctx):
         _clear_login_failures(client_ip)
         dual_auth.clear_soft_blacklist(client_ip)
 
-        # 先登记候选（此时还没拿账号写库锁）。若登记放在锁内，后到的请求会先
-        # 阻塞在锁上，先到者等待时看不到它，两个请求会先后返回成功、前者 token
-        # 被覆盖失效。密码校验已通过才登记，密码错误的请求不会挤掉正常登录。
-        with _LOGIN_STATE_CHANGED:
-            candidates = _LOGIN_CANDIDATES.setdefault(_login_key, {})
-            now = time.monotonic()
-            for s, t in list(candidates.items()):
-                if now - t > _LOGIN_CONFLICT_WINDOW:
-                    candidates.pop(s, None)
-            candidates[_login_seq] = now
-            later = any(s > _login_seq for s in candidates)
-            # 更晚到达的请求还在密码校验中时短暂等它登记；它若密码错误就不会
-            # 成为候选，本次照常成功。正常单登录不等待。
-            deadline = now + 0.05
-            while (not later
-                   and any(s > _login_seq for s in _LOGIN_INFLIGHT.get(_login_key, ()))
-                   and time.monotonic() < deadline):
-                _LOGIN_STATE_CHANGED.wait(deadline - time.monotonic())
-                later = any(s > _login_seq for s in candidates)
-            _LOGIN_STATE_CHANGED.notify_all()
-
-        if later:
-            # 已有更新的登录在途：本响应若报成功，其 token 会立刻被后者
-            # 覆盖失效，用户看到「刚登录就掉线」。明确报冲突而不是假成功。
+        # 数据库级原子抢占（compare-and-swap）：以登录开始前读到的 token_hash
+        # 作为期望值，只有该行此刻仍是期望值时 UPDATE 才命中一行。SQLite 的写串行
+        # 与 MySQL InnoDB 的行锁保证两个并发 UPDATE 恰好一个成功；另一个 rowcount
+        # 为 0，判为冲突返回 409。不依赖时间窗或进程内状态，多进程部署同样成立。
+        # 进程内的 _track_login_attempt 只做记账，不参与 200/409 判定。
+        expected_hash = row['token_hash']
+        token = secrets.token_hex(1024)  # 2048 字符：明文只随响应 / Cookie 返回客户端
+        token_hash = _hash_token(token)  # 库里只存哈希；token 列显式置 NULL 为双保险
+        if expected_hash is None:
+            claim_sql = (
+                "UPDATE admin_users SET token = NULL, token_hash = %s, "
+                "token_created_at = NOW(), last_login_at = NOW(), last_login_ip = %s "
+                "WHERE id = %s AND token_hash IS NULL")
+            claim_params = (token_hash, client_ip, row['id'])
+        else:
+            claim_sql = (
+                "UPDATE admin_users SET token = NULL, token_hash = %s, "
+                "token_created_at = NOW(), last_login_at = NOW(), last_login_ip = %s "
+                "WHERE id = %s AND token_hash = %s")
+            claim_params = (token_hash, client_ip, row['id'], expected_hash)
+        changed = db.execute(claim_sql, claim_params)
+        if changed != 1:
+            # 期望值已被别人改写：本响应若报成功，token 会立刻失效。明确报冲突，
+            # 且不签发 token（抢输的一方拿不到任何可用凭据）。
             audit_log(row['id'], username, 'login', result='failure',
                       error_message='同账号并发登录冲突')
             return jsonify({'code': 409, 'msg':
                             '该账号正在另一处登录，请稍后重试（本次登录未生效）'}), 409
 
-        with _LOGIN_STATE_LOCK:
-            account_lock = _LOGIN_ACCOUNT_LOCKS.setdefault(_login_key, threading.Lock())
+        # 返回前复核：库里的 token_hash 必须仍是本次写入值，防止别的写路径
+        # （另一进程、改密）覆盖后仍把已失效凭据当成功返回（审计 R10-P1）。
+        stored = db.query_one(
+            "SELECT token_hash FROM admin_users WHERE id = %s", (row['id'],))
+        if not stored or str(stored.get('token_hash') or '') != str(token_hash):
+            audit_log(row['id'], username, 'login', result='failure',
+                      error_message='登录凭据已被覆盖')
+            return jsonify({'code': 409, 'msg':
+                            '该账号的会话已被另一处登录替换，请重新登录'}), 409
+        audit_log(row['id'], username, 'login', result='success')
 
-        with account_lock:
-            # 等账号写库锁期间可能又有更晚的请求通过密码校验并登记，写库前复核一次。
-            with _LOGIN_STATE_LOCK:
-                if any(s > _login_seq for s in _LOGIN_CANDIDATES.get(_login_key, ())):
-                    audit_log(row['id'], username, 'login', result='failure',
-                              error_message='同账号并发登录冲突')
-                    return jsonify({'code': 409, 'msg':
-                                    '该账号正在另一处登录，请稍后重试（本次登录未生效）'}), 409
-
-            # 生成 2048 位随机 token：明文只随响应 / Cookie 返回客户端，库里只存哈希。
-            # token 列显式置 NULL 是双保险（历史明文列恒空），token_hash 覆盖旧值即让
-            # 该账号此前的会话立即失效（一个管理员同一时刻只有一个有效会话）。
-            token = secrets.token_hex(1024)  # 2048 字符
-            token_hash = _hash_token(token)
-            db.execute(
-                "UPDATE admin_users SET token = NULL, token_hash = %s, "
-                "token_created_at = NOW(), last_login_at = NOW(), last_login_ip = %s WHERE id = %s",
-                (token_hash, get_client_ip(), row['id'])
-            )
-            # 返回前复核：库里的 token_hash 必须仍是本次写入值，防止别的写路径
-            # （另一进程、改密）覆盖后仍把已失效凭据当成功返回（审计 R10-P1）。
-            stored = db.query_one(
-                "SELECT token_hash FROM admin_users WHERE id = %s", (row['id'],))
-            if not stored or str(stored.get('token_hash') or '') != str(token_hash):
-                audit_log(row['id'], username, 'login', result='failure',
-                          error_message='登录凭据已被覆盖')
-                return jsonify({'code': 409, 'msg':
-                                '该账号的会话已被另一处登录替换，请重新登录'}), 409
-            audit_log(row['id'], username, 'login', result='success')
-
-            resp = jsonify({
-                'code': 0,
-                'msg': '登录成功',
-                'data': {
-                    'token': token,
-                    'username': username,
-                    'role': row['role'],
-                    'default_password': _is_default_password(row['password_hash']),
-                }
-            })
-            _sync_token_cookie(resp, token)
-            return resp
+        resp = jsonify({
+            'code': 0,
+            'msg': '登录成功',
+            'data': {
+                'token': token,
+                'username': username,
+                'role': row['role'],
+                'default_password': _is_default_password(row['password_hash']),
+            }
+        })
+        _sync_token_cookie(resp, token)
+        return resp
 
     @app.route('/api/logout', methods=['POST'])
     @require_auth
