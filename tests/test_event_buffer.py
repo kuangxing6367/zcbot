@@ -359,3 +359,45 @@ def test_close_flushes_l4_residuals_on_file_backend(tmp_path):
         buf2.close()
 
     asyncio.run(run())
+
+
+def test_file_l2_corrupt_line_drains_counter_and_no_busy_spin(tmp_path):
+    """P1: file 型 L2 的损坏行被跳过后必须递减 _rows，文件清空时计数直接归零。
+    否则合法事件消费完后计数仍 >0，get_async 在清信号复查处反复 continue 空转，
+    empty_all / wait_drained 的排空判据也永远不成立。"""
+    async def run():
+        cfg = {
+            'maxsize': 2000,
+            'buffer': {'l2_backend': 'file', 'l1_max_bytes': 512 * 1024},
+        }
+        b1 = EventBuffer(cfg, str(tmp_path))
+        assert b1._l2_file.write(_ev(7, 'ok')) is True
+        b1.close()   # 只关句柄，文件内容保留供下次启动清点
+
+        # 模拟进程在 append 一行 JSON 的中途被杀：文件尾留下无法 json.loads 的残片
+        with open(b1.l2_path, 'a', encoding='utf-8', newline='') as fh:
+            fh.write('{"type": "message", "seq": 8, "trunc')
+
+        # 下次启动：_count_lines 把合法行与损坏行都计入 _rows
+        buf = EventBuffer(cfg, str(tmp_path))
+        assert buf._l2_rows() == 2
+        batch = buf._l2_file.pop_batch(10)
+        assert [item[0]['seq'] for item in batch] == [7]
+        assert buf._l2_rows() == 0
+
+        # 计数归零后，无事件时 get_async 必须落到 _wakeup.wait()，
+        # 而不是因残留计数反复调用 pop_batch 空转（用调用次数证明没有空转）
+        calls = {'n': 0}
+        orig_pop = buf._l2_file.pop_batch
+
+        def counting_pop(n):
+            calls['n'] += 1
+            return orig_pop(n)
+
+        buf._l2_file.pop_batch = counting_pop
+        with pytest.raises(asyncio.TimeoutError):
+            await asyncio.wait_for(buf.get_async(), timeout=0.2)
+        assert calls['n'] == 0
+        buf.close()
+
+    asyncio.run(run())

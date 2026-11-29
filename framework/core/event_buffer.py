@@ -169,6 +169,9 @@ class _FileL2Backend:
                     return []
                 self._fh.seek(self._read_offset)
                 items = []
+                # 本轮实际读掉的非空行数：损坏行虽不进 items，但已从文件消化，
+                # 必须一并从 _rows 扣除，否则计数虚高会让待消化判据永远为真。
+                consumed = 0
                 for _ in range(n):
                     line = self._fh.readline()
                     if not line:
@@ -176,6 +179,7 @@ class _FileL2Backend:
                     line = line.rstrip('\n')
                     if not line.strip():
                         continue
+                    consumed += 1
                     try:
                         data = json.loads(line)
                         if isinstance(data, list) and len(data) == 2:
@@ -196,13 +200,15 @@ class _FileL2Backend:
                     # 大小查询失败：不能当成「已读完」而截断，保留积压（审计 D-10-2）
                     pass
                 elif self._read_offset >= size:
-                    # 已全部消化：截断复位，归还磁盘空间
+                    # 已全部消化：截断复位，归还磁盘空间；计数直接归零，
+                    # 不依赖逐行累加（跳过/损坏行可能从未计入 items）。
                     self._fh.truncate(0)
                     self._fh.seek(0)
                     self._read_offset = 0
+                    self._rows = 0
                 elif self._read_offset > size / 2:
                     self._compact()
-                self._rows = max(0, self._rows - len(items))
+                self._rows = max(0, self._rows - consumed)
             return items
         except Exception as e:
             logger.warning(f"L2 文件缓冲读取失败: {e}")
