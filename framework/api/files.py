@@ -74,13 +74,19 @@ def register(ctx):
     _SENSITIVE_NAMES = {
         'config.yaml', 'config.yml', 'core_plugins.yaml', 'core_plugins.yml',
         'local.debug.js', 'system_config.json',
+        # 默认拒绝之外再点名一次：上传守卫也走这张表，不能让同名文件落盘
+        'config_secret.yaml', 'admin_emergency.yaml',
     }
     _SENSITIVE_EXTS = {
         '.db', '.sqlite', '.sqlite3', '.db-wal', '.db-shm',
         '.key', '.pem', '.p12', '.pfx',
     }
+    # <home>/data 顶层是框架内部状态（主加密密钥、应急管理员凭据、控制通道令牌、
+    # 遥测……）。按文件名/后缀逐个拉黑永远追不上新增的密钥文件，所以默认全部
+    # 视为敏感；白名单只列确实可被普通管理员预览的顶层文件，目前没有。
+    _DATA_PREVIEW_ALLOWLIST = frozenset()
 
-    def _is_sensitive_file(abs_path: str) -> bool:
+    def _is_sensitive_file(abs_path: str, *, for_upload: bool = False) -> bool:
         name = os.path.basename(abs_path).lower()
         if name in _SENSITIVE_NAMES or name.startswith('.env'):
             return True
@@ -89,7 +95,19 @@ def register(ctx):
         # 统一成 / 分隔再做子串判断，Windows 的反斜杠路径同样命中
         norm = abs_path.replace('\\', '/').lower()
         # 降级后 JSON 行集与系统配置落在这里，同样含全量登录态
-        return ('/data/db/' in norm) or ('/plugins_dat/' in norm and name.endswith('.json'))
+        if ('/data/db/' in norm) or ('/plugins_dat/' in norm and name.endswith('.json')):
+            return True
+        # 上传是要往 data 顶层落文件的（运维投放/回归用例），默认拒绝只用于
+        # 读/下载；上传仍受上面的名字/后缀/子目录黑名单约束。
+        if for_upload:
+            return False
+        # data 顶层（= state_dir()）的任意文件默认敏感：以后新增密钥文件自动覆盖。
+        # 比较前 realpath 解符号链接、normcase 处理 Windows 盘符大小写差异。
+        data_dir = os.path.realpath(os.path.normpath(_data_dir()))
+        parent = os.path.realpath(os.path.dirname(os.path.abspath(abs_path)))
+        if os.path.normcase(parent) == os.path.normcase(data_dir):
+            return name not in _DATA_PREVIEW_ALLOWLIST
+        return False
 
     @app.route('/api/files/list', methods=['GET'])
     @require_auth
@@ -354,7 +372,7 @@ def register(ctx):
             if not name or name in ('.', '..'):
                 failed.append({'name': f.filename, 'err': '非法文件名'})
                 continue
-            if _is_sensitive_file(os.path.join(abs_dir, name)) or \
+            if _is_sensitive_file(os.path.join(abs_dir, name), for_upload=True) or \
                     os.path.splitext(name)[1].lower() in BLOCKED_WRITE_EXTS:
                 failed.append({'name': name, 'err': '不允许上传该类型文件'})
                 continue

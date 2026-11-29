@@ -26,6 +26,8 @@
 import threading
 import time
 
+from framework.api.path_utils import canonical_api_path
+
 logger = __import__('logging').getLogger('zcbot')
 
 
@@ -185,8 +187,9 @@ class RateLimitGuard:
                 self._blocked += 1
             return False, 1
 
-        # 路由分档：命中高危前缀走 strict，否则普通档
-        is_strict = any(path.startswith(p) for p in self.strict_paths)
+        # 路由分档：先归一 /api/v1 别名，命中高危前缀走 strict，否则普通档
+        canonical = canonical_api_path(path)
+        is_strict = any(canonical.startswith(p) for p in self.strict_paths)
         limiter = self._strict if is_strict else self._ip
         if not limiter.allow(ip):
             with self._lock:

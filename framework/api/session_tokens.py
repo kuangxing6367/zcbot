@@ -37,6 +37,8 @@ import time
 
 from flask import Response, jsonify, request
 
+from framework.api.path_utils import canonical_api_path
+
 logger = logging.getLogger('zcbot')
 
 _lock = threading.Lock()
@@ -226,7 +228,8 @@ def register(ctx):
 
     @app.before_request
     def _session_gate():
-        path = request.path or ''
+        # /api/v1/* 别名必须与握手/确认/登录的豁免名单保持一致
+        path = canonical_api_path(request.path or '')
         if not path.startswith('/api/'):
             return None
         if request.method == 'OPTIONS':

@@ -46,6 +46,7 @@ from flask import Flask, Response, jsonify, request
 
 from framework.api.emergency_admin import verify_token as _verify_emergency_token
 from framework.api.honeypot import tarpit as _tarpit_sleep
+from framework.api.path_utils import canonical_api_path
 from framework.dual_auth import DualRequestAuthSystem
 from framework.log_broker import log_broker
 from framework.security.redact import redact_detail
@@ -417,7 +418,8 @@ def create_web_app(framework) -> Flask:
         if dual_auth.is_whitelisted(ip) or not dual_auth.is_blacklisted(ip):
             return None
         if dual_auth.is_soft_blacklisted(ip):
-            path = request.path or ''
+            # /api/v1/* 与原路径共用策略，归一后再判自救白名单
+            path = canonical_api_path(request.path or '')
             # 页面与静态资源（登录页能加载）。注意排除 /js/local.debug.js：
             # 那是强证据陷阱，若随 /js/ 一起放行，软封禁 IP 命中它就会被升级成
             # 硬封禁、失去自救能力；让它按蜜罐正常走（命中→硬封禁是应有行为）。
@@ -464,7 +466,7 @@ def create_web_app(framework) -> Flask:
         """全局限速闸门：覆盖全部 /api/*（含此前零限速的端点）。
         白名单/内网 IP 默认豁免；命中认证/挑战等高危前缀走更严档；
         超限返回 429 + Retry-After（便于正常客户端退避，而非 444 静默）。"""
-        path = request.path or ''
+        path = canonical_api_path(request.path or '')
         if not path.startswith('/api/'):
             return None
         ip = get_client_ip()
@@ -510,7 +512,7 @@ def create_web_app(framework) -> Flask:
         """未携带有效通行票据的 API 请求 → 静默丢弃（诱饵端点与插件路由除外）"""
         if not _HC_ENABLED or _HC_APPLY_TO == 'none':
             return None
-        path = request.path or ''
+        path = canonical_api_path(request.path or '')
         if not path.startswith('/api/'):
             return None
         # 挑战接口本身、以及插件自建页面（iframe 无法携带票据）免检
