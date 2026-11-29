@@ -325,6 +325,62 @@ def _translate_sql_for_mysql(sql: str, max_key_bytes: int = 3072) -> str:
     return _mysql_prefix_indexes(sql, max_key_bytes=max_key_bytes)
 
 
+def escape_mysql_literal_percent(sql: str) -> str:
+    """MySQL 带参执行前，把字面量里的 `%` 变成 `%%`，占位符 `%s` 保持原样。
+
+    pymysql 用 `query % escaped_args` 绑定参数：字面量 `%s` 会吃掉真实参数，
+    裸 `%` 会直接抛 `TypeError: not enough arguments for format string`。
+    这层只处理 SQL 文本，参数值里的 `%` 由驱动转义，不在这里碰。
+    """
+    if '%' not in sql:
+        return sql
+    out = []
+    i = 0
+    n = len(sql)
+    in_str = False
+    quote = ''
+    while i < n:
+        ch = sql[i]
+        if in_str:
+            if ch == '\\' and i + 1 < n:
+                out.append(ch)
+                out.append(sql[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                if i + 1 < n and sql[i + 1] == quote:
+                    out.append(ch)
+                    out.append(ch)
+                    i += 2
+                    continue
+                in_str = False
+            if ch == '%':
+                # 字面量里的 `%s` 也是普通文本，必须一起加倍，
+                # 否则 pymysql 的 % 格式化会把 s 当占位符吃掉参数。
+                out.append('%%')
+            else:
+                out.append(ch)
+            i += 1
+            continue
+        if ch in ("'", '"', '`'):
+            in_str = True
+            quote = ch
+            out.append(ch)
+            i += 1
+            continue
+        if ch == '%':
+            if i + 1 < n and sql[i + 1] == 's':
+                out.append('%s')
+                i += 2
+                continue
+            out.append('%%')
+            i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return ''.join(out)
+
+
 # 各版本 InnoDB 单列/组合索引的字节上限：
 #   5.5 / 5.6         767  （COMPACT 行格式，innodb_large_prefix 默认 OFF）
 #   5.7 / 8.0        3072  （DYNAMIC 行格式，utf8mb4 下约 768 字符）

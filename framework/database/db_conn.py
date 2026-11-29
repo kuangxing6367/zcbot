@@ -23,6 +23,25 @@ _MYSQL_RECONNECT_KEYWORDS = (
     'connection reset by peer',
 )
 
+
+def _is_disconnect_error(exc) -> bool:
+    """只有连接断开类错误才值得让 DBUtils 重连重试。
+
+    DBUtils 的 SteadyDBConnection 把 OperationalError 一律当成可 failover 的错误：
+    死锁（1213）、锁等待超时（1205）会先被它在内部重试一次，重试成功后**吞掉原异常**，
+    上层以为写入成功。这里作为 isfatal 回调交给池，只有真正的断连才放行 failover。
+    """
+    if exc is None:
+        return False
+    code = None
+    if isinstance(getattr(exc, 'args', None), (tuple, list)) and exc.args:
+        code = exc.args[0]
+    if isinstance(code, int) and code in _MYSQL_RECONNECT_ERRORS:
+        return True
+    msg = str(exc).lower()
+    return any(kw in msg for kw in _MYSQL_RECONNECT_KEYWORDS)
+
+
 logger = logging.getLogger('zcbot')
 
 
@@ -182,6 +201,8 @@ class DatabaseConnMixin:
             maxshared=0,
             blocking=False,                         # 池满不无限等待，由 _get_conn_mysql 有界重试
             setsession=[],
+            # 死锁 / 锁等待超时不是断连，不能让 DBUtils 内部重试把错误吞掉。
+            isfatal=_is_disconnect_error,
             reset=True,                             # 借出时回滚残留事务
             # 不在借出时无脑 ping：交给 _ping_if_idle 按 ping_interval 判空闲。
             # 实测（aarch64 板 / MySQL 8.0 本机）单次点查：
@@ -275,7 +296,8 @@ class DatabaseConnMixin:
         """
         name = type(exc).__name__
         return any(k in name for k in (
-            'TooManyRequests', 'PoolNotOpen', 'PoolClosed', 'Unavailable'))
+            'TooManyRequests', 'TooManyConnections',
+            'PoolNotOpen', 'PoolClosed', 'Unavailable'))
 
     @staticmethod
     def _raw_conn(conn):
@@ -437,17 +459,7 @@ class DatabaseConnMixin:
     @staticmethod
     def _is_reconnect_error(exc: Exception) -> bool:
         """判断异常是否为 MySQL 连接断开类错误（需要自动重连）"""
-        if exc is None:
-            return False
-        # 按错误码判断（pymysql 异常 args[0] 通常为错误码）
-        code = None
-        if isinstance(getattr(exc, 'args', None), (tuple, list)) and exc.args:
-            code = exc.args[0]
-        if isinstance(code, int) and code in _MYSQL_RECONNECT_ERRORS:
-            return True
-        # 按错误消息关键字兜底判断
-        msg = str(exc).lower()
-        return any(kw in msg for kw in _MYSQL_RECONNECT_KEYWORDS)
+        return _is_disconnect_error(exc)
 
     def _get_conn(self):
         """获取连接。处于事务中时返回被固定（pin）的事务连接，确保事务内所有操作走同一连接，原子生效。"""
@@ -496,8 +508,10 @@ class DatabaseConnMixin:
         """获取连接池状态"""
         if self.db_type == 'mysql' and self._pool is not None:
             try:
-                checked_out = len(getattr(self._pool, '_usage', {}))
-                idle = len(getattr(self._pool, '_idle_cache', []))
+                # DBUtils 3.x 用 _connections（int）记已借出数，没有 _usage；
+                # 旧写法恒为 0，池泄漏/耗尽在状态里完全看不见。
+                checked_out = int(getattr(self._pool, '_connections', 0) or 0)
+                idle = len(getattr(self._pool, '_idle_cache', []) or [])
                 return {
                     'type': self.db_type,
                     'max': self._pool_max,

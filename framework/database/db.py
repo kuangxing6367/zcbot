@@ -52,6 +52,7 @@ from .dialect import (
     _replace_now,
     _translate_sql_for_mysql,
     _translate_sql_for_sqlite,
+    escape_mysql_literal_percent,
 )
 from .schema import _auto_create_tables
 
@@ -224,6 +225,8 @@ class Database(DatabaseConnMixin):
     def _exec(self, cursor, sql: str, params=None):
         """执行 sql，自动处理 params 为 None 的情况"""
         if params is not None:
+            if self.db_type == 'mysql' and not isinstance(params, dict):
+                sql = escape_mysql_literal_percent(sql)
             cursor.execute(sql, params)
         else:
             cursor.execute(sql)
@@ -240,7 +243,9 @@ class Database(DatabaseConnMixin):
                 rows = cursor.fetchall()
                 if self.db_type == 'sqlite':
                     return [dict(r) for r in rows]
-                return rows
+                # pymysql 的空结果集是 ()，非空是 list；公开契约是 list[dict]，
+                # 不能让调用方对空结果拿到 tuple（判定方式随是否有行而变）。
+                return list(rows)
             finally:
                 cursor.close()
                 if self.db_type == 'mysql' and not getattr(self._local, 'in_txn', False):
@@ -290,6 +295,8 @@ class Database(DatabaseConnMixin):
             try:
                 if many:
                     sql, params = self._translate_write_many(sql, params)
+                    if self.db_type == 'mysql':
+                        sql = escape_mysql_literal_percent(sql)
                     cursor.executemany(sql, params)
                 else:
                     sql, params = self._translate_write_sql(sql, params)
