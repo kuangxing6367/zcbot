@@ -307,7 +307,7 @@ def test_reload_official_core_plugin(tmp_path, monkeypatch):
     try:
         fw._load_core_plugins()
         # 官方插件必须在 register(ctx) 前进入 loader，否则 ctx.webui() 静默丢失
-        assert any(w['title'] == '黑匣子'
+        assert any(w['title'] == '插件优先级'
                    for w in fw.plugin_loader.get_plugin_webuis())
         web_dir = fw.plugin_loader.get_plugin_webui_path('webuiplus')
         assert web_dir and str(web_dir).replace('\\', '/').endswith(
