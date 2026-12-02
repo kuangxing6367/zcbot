@@ -308,11 +308,12 @@ def main():
 
     got_qq = loop.run_until_complete(_broadcast('qq_official'))
     # qq_official：白名单 [hello, guardian] → broad 被拒
-    check("qq_official 广播只到白名单插件", got_qq == ['hello', 'guardian'], got_qq)
+    # 订阅顺序按 priority → 插件名稳定排序，不再依赖注册先后
+    check("qq_official 广播只到白名单插件", got_qq == ['guardian', 'hello'], got_qq)
     got_one = loop.run_until_complete(_broadcast('onebot'))
     # onebot：无白名单；guardian 声明仅 qq_official → 被拒；broad 声明 onebot → 放行
     check("onebot 广播按插件声明过滤（guardian 被拒）",
-          got_one == ['hello', 'broad'], got_one)
+          got_one == ['broad', 'hello'], got_one)
 
     print(f"\n结果：{PASS} passed, {FAIL} failed")
     sys.exit(1 if FAIL else 0)
