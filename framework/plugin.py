@@ -37,7 +37,6 @@ logger = logging.getLogger('zcbot')
 
 class PluginRegistrationError(RuntimeError):
     """strict 模式下装饰器注册失败。"""
-    pass
 
 
 # module_name -> [(kind, kwargs, handler_or_None), ...]

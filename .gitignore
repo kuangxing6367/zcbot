@@ -215,3 +215,6 @@ core_plugins/image_renderer/.assets/
 
 # 本地 pytest basetemp（避免被 ruff 扫到临时脚本）
 .pytest-tmp/
+
+# pytest 迁移并发测试留下的锁目录
+/tests/.zcbot-migration-locks/

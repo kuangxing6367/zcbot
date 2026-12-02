@@ -25,7 +25,8 @@ def test_nested_submodule_alias_shares_instance():
 
 
 def test_from_import_works():
-    from zcbot import ctx
     from zcbot.plugin import command
+
+    from zcbot import ctx
     assert ctx is importlib.import_module('framework.ctx')
     assert command is importlib.import_module('framework.plugin').command

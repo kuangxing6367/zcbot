@@ -48,8 +48,10 @@ class Backend:
                     os.remove(p)
             return
         if self.name == 'postgres':
-            import psycopg
             from types import SimpleNamespace
+
+            import psycopg
+
             from framework.database.integrity import clear_marker
             name = self.config['database']
             user = self.config['user']
@@ -86,6 +88,7 @@ class Backend:
         # 删库重建后，初始化标记文件还留在状态目录；不清掉会让 init_db 误判
         # 为「存量库缺表，按策略不补建」，导致 conformance 拿不到任何表。
         from types import SimpleNamespace
+
         from framework.database.integrity import clear_marker
         clear_marker(SimpleNamespace(db_type='mysql', config=self.config))
 
