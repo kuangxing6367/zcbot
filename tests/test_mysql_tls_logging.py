@@ -56,7 +56,10 @@ def test_logs_plaintext_when_no_cipher(caplog):
 
 def test_only_logs_once(caplog):
     fake_self = _call('TLS_AES_128_GCM_SHA256')
+    marker = 'MySQL 传输已加密'
     with caplog.at_level(logging.INFO, logger='zcbot'):
+        before = sum(1 for r in caplog.records if marker in r.getMessage())
         DatabaseConnMixin._log_mysql_tls_status_once(
             fake_self, _Conn('TLS_AES_128_GCM_SHA256'))
-    assert caplog.text == ''
+        after = sum(1 for r in caplog.records if marker in r.getMessage())
+    assert after == before

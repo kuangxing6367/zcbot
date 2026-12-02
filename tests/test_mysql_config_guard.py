@@ -42,7 +42,8 @@ def test_normalize_ok():
 def test_normalize_defaults():
     p = DatabaseConnMixin._normalize_mysql_params(_obj({'type': 'mysql'}))
     assert p == {'host': '127.0.0.1', 'port': 3306, 'user': 'root',
-                 'password': '', 'database': 'zcbot', 'charset': 'utf8mb4'}, p
+                 'password': '', 'database': 'zcbot', 'charset': 'utf8mb4',
+                 'ssl': None}, p
 
 
 def test_nested_dict_rejected():
