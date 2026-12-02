@@ -304,8 +304,7 @@ class PluginWebuiMixin:
             return None
         # 官方插件（core_plugins/）的注册信息里带自身目录；优先用它，
         # 否则只查用户插件目录会报「插件 webuiplus 未提供 WebUI」。
-        with self._lock:
-            info = self._loaded_plugins.get(plugin_name)
+        info = getattr(self, '_loaded_plugins', {}).get(plugin_name)
         if info and info.get('path'):
             core_web = os.path.join(info['path'], 'web')
             if os.path.isdir(core_web):
