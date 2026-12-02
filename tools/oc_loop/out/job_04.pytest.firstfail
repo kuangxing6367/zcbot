@@ -1,0 +1,66 @@
+.....xx................................................................. [  3%]
+........................................................................ [  7%]
+........................................................................ [ 11%]
+........................................................................ [ 15%]
+........................................................................ [ 19%]
+........................................................................ [ 23%]
+..................s.................................................F
+================================== FAILURES ===================================
+_______________ test_plugin_yaml_is_parseable_and_plugin_loads ________________
+
+tmp_path = WindowsPath('C:/Users/wb/AppData/Local/Temp/1/pytest-of-wb/pytest-611/test_plugin_yaml_is_parseable_0')
+
+    def test_plugin_yaml_is_parseable_and_plugin_loads(tmp_path):
+        plugin_dir, code = _make(tmp_path)
+        assert code == 0
+    
+        with open(os.path.join(plugin_dir, "plugin.yaml"), encoding="utf-8") as f:
+            data = yaml.safe_load(f)
+        assert data == {
+            "id": "hello_demo",
+            "name": "Hello Demo",
+            "version": "0.1.0",
+            "description": "Hello Demo 插件",
+            "author": "your-name",
+            "entry": "main.py",
+        }
+>       assert check_plugin(plugin_dir).ok is True
+E       assert False is True
+E        +  where False = CheckResult(ok=False, name='hello_demo', path='C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-611\\test_....yaml 校验器失败: FileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\zc-repos\\\\zcbot\\\\plugin.schema.json'"]).ok
+E        +    where CheckResult(ok=False, name='hello_demo', path='C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-611\\test_....yaml 校验器失败: FileNotFoundError: [Errno 2] No such file or directory: 'C:\\\\zc-repos\\\\zcbot\\\\plugin.schema.json'"]) = check_plugin('C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-611\\test_plugin_yaml_is_parseable_0\\scaffold\\hello_demo')
+
+tests\test_create_plugin_scaffold.py:61: AssertionError
+---------------------------- Captured stdout call -----------------------------
+已创建插件: C:\Users\wb\AppData\Local\Temp\1\pytest-of-wb\pytest-611\test_plugin_yaml_is_parseable_0\scaffold\hello_demo\main.py
+  register(ctx) 已注入全局 _ctx；@command / @on_message 可直接用
+  启动后访问: zb plugin list
+  - plugin.yaml / README.md / test_hello_demo.py
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_04_r86xk\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_create_plugin_scaffold.py::test_plugin_yaml_is_parseable_and_plugin_loads
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 497 passed, 1 skipped, 2 xfailed, 13 warnings in 73.02s (0:01:13)

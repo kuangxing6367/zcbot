@@ -1,0 +1,127 @@
+I001 [*] Import block is un-sorted or un-formatted
+ --> run_test36.py:1:1
+  |
+1 | / import sys
+2 | | import os
+  | |_________^
+3 |   sys.path.insert(0, '.')
+  |
+help: Organize imports
+  |
+1 + import os
+2 | import sys
+  - import os
+3 +
+4 | sys.path.insert(0, '.')
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> run_test36.py:14:1
+   |
+12 | assert ip in sys_obj._risk_ips, f"explorer后 _risk_ips 应包含 {ip}"
+13 | nonce = sys_obj._gen_nonce()
+14 | import time
+   | ^^^^^^^^^^^
+15 | with sys_obj._lock:
+16 |     sys_obj._cleanup_expired()
+   |
+help: Organize imports
+   |
+14 | import time
+15 +
+16 | with sys_obj._lock:
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> run_test36_2.py:1:1
+  |
+1 | / import sys
+2 | | import os
+  | |_________^
+3 |   sys.path.insert(0, '.')
+  |
+help: Organize imports
+  |
+1 + import os
+2 | import sys
+  - import os
+3 +
+4 | sys.path.insert(0, '.')
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> run_test36_3.py:1:1
+  |
+1 | / import sys
+2 | | import os
+  | |_________^
+3 |   sys.path.insert(0, '.')
+  |
+help: Organize imports
+  |
+1 + import os
+2 | import sys
+  - import os
+3 +
+4 | sys.path.insert(0, '.')
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> run_test36_3.py:21:1
+   |
+19 | # Step 2: successful auth should clean _risk_ips (this is the fix)
+20 | # Currently _handle_auth does NOT clean _risk_ips, so this assertion will fail
+21 | import time
+   | ^^^^^^^^^^^
+22 | with sys_obj._lock:
+23 |     sys_obj._cleanup_expired()
+   |
+help: Organize imports
+   |
+21 | import time
+22 +
+23 | with sys_obj._lock:
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> tests\test_round36_dual_auth_blacklist_bound.py:3:1
+  |
+1 |   """第 36 轮 P0/P1 修复回归：_blacklist 最大条目限制"""
+2 |
+3 | / import sys
+4 | | import os
+  | |_________^
+5 |
+6 |   ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+  |
+help: Organize imports
+  |
+2 |
+3 + import os
+4 | import sys
+  - import os
+5 |
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> tests\test_round36_dual_auth_risk_ips_cleanup.py:3:1
+  |
+1 |   """第 36 轮 P0/P1 修复回归：_risk_ips 登录成功后清理"""
+2 |
+3 | / import sys
+4 | | import os
+  | |_________^
+5 |
+6 |   ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+  |
+help: Organize imports
+  |
+2 |
+3 + import os
+4 | import sys
+  - import os
+5 |
+  |
+
+Found 7 errors.
+[*] 7 fixable with `--fix`.

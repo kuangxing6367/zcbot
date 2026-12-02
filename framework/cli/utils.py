@@ -8,6 +8,14 @@ import os
 import re
 import sys
 import threading
+import time
+from contextlib import contextmanager
+
+from framework.bootstrap.instance_lock import (
+    LOCK_BYTE_OFFSET,
+    open_lock_file,
+    try_lock,
+)
 
 logger = logging.getLogger('zcbot')
 
@@ -30,6 +38,48 @@ def _atomic_write_text(path, text):
         except OSError:
             pass
         raise
+
+
+@contextmanager
+def _locked_update(path, timeout=10.0):
+    """串行化对同一文件的「读-改-写」（跨进程 / 跨线程）。
+
+    锁文件与目标文件分离：目标文件写回走 ``os.replace`` 会换 inode，锁在它上面
+    对并发进程立即失效；独立锁文件全程不变，才能把整个 read-modify-write 圈进
+    同一个临界区。锁不可用时按项目既有风格退化为无锁写入，不阻塞 CLI。
+    """
+    fd = None
+    lock_path = "%s.lock" % path
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(lock_path)), exist_ok=True)
+        fd = open_lock_file(lock_path)
+    except Exception as e:
+        logger.debug('[locked_update] 锁文件不可用，退化为无锁写入: %s', e)
+        yield
+        return
+    try:
+        deadline = time.monotonic() + timeout
+        while not try_lock(fd):
+            if time.monotonic() >= deadline:
+                logger.warning('等待文件锁超时，退化为无锁写入: %s', lock_path)
+                break
+            time.sleep(0.01)
+        yield
+    finally:
+        try:
+            if sys.platform == 'win32':
+                import msvcrt
+                os.lseek(fd, LOCK_BYTE_OFFSET, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_UN)
+        except Exception as _exc:
+            logger.debug('[locked_update] 释放文件锁失败: %s', _exc)
+        try:
+            os.close(fd)
+        except Exception as _exc:
+            logger.debug('[locked_update] 关闭锁文件描述符失败: %s', _exc)
 
 
 def read_version():
@@ -229,101 +279,108 @@ def set_core_plugin_enabled(yaml_path, plugin_id, enabled):
     找不到 ``enabled:`` 则在该插件块内插入一行；文件不存在则新建。
     返回 (ok, detail)。
     """
-    if not os.path.isfile(yaml_path):
-        text = "core_plugins:\n"
-    else:
-        text = read_file(yaml_path)
-    lines = text.splitlines()
-    out = []
-    i = 0
-    n = len(lines)
-    in_block = False
-    placed = False
-    while i < n:
-        line = lines[i]
-        if not in_block:
-            out.append(line)
-            if re.match(r"^core_plugins\s*:\s*$", line):
-                in_block = True
-            i += 1
-            continue
-        m = re.match(r"^  ([A-Za-z0-9_]+):", line)
-        if m:
-            out.append(line)
-            if m.group(1) == plugin_id:
-                # 处理该插件块内的 enabled
-                j = i + 1
-                block = []
-                while j < n and re.match(r"^    [A-Za-z0-9_]", lines[j]):
-                    block.append(lines[j])
-                    j += 1
-                found = False
-                for bl in block:
-                    em = re.match(r"^    enabled\s*:\s*", bl)
-                    if em:
-                        # 保留行尾注释（"enabled: false  # 说明" → 只换值，不吞注释）。
-                        # 只认 # 前有空白的情况，避免误伤 token: 'a#b' 这类值内井号。
-                        cm = re.search(r"\s+#.*$", bl)
-                        comment = cm.group(0) if cm else ""
-                        out.append("    enabled: %s%s" % (
-                            "true" if enabled else "false", comment))
-                        found = True
-                    else:
-                        out.append(bl)
-                if not found:
-                    out.append("    enabled: %s" % ("true" if enabled else "false"))
-                i = j
-                placed = True
-                in_block = False
-                continue
-            i += 1
-            continue
-        # 块结束
-        out.append(line)
+    # 两次并发 install/enable 若各自读到同一份旧文本再写回，后写者会静默吞掉
+    # 前写者的改动；把整个 read-modify-write 放进同一把跨进程锁。
+    with _locked_update(yaml_path):
+        if not os.path.isfile(yaml_path):
+            text = "core_plugins:\n"
+        else:
+            text = read_file(yaml_path)
+        lines = text.splitlines()
+        out = []
+        i = 0
+        n = len(lines)
         in_block = False
-        i += 1
-    if not placed:
-        # 插件条目不存在：在 core_plugins 块里追加
-        if not any(re.match(r"^core_plugins\s*:\s*$", l) for l in out):
-            out.append("core_plugins:")
-        out.append("  %s:" % plugin_id)
-        out.append("    enabled: %s" % ("true" if enabled else "false"))
-    new_text = "\n".join(out).rstrip() + "\n"
-    try:
-        _atomic_write_text(yaml_path, new_text)
-    except Exception as e:
-        logger.debug('[set_core_plugin_enabled] 捕获异常后按降级路径继续: %s', e)
-        return False, "写入失败: %s" % e
+        placed = False
+        while i < n:
+            line = lines[i]
+            if not in_block:
+                out.append(line)
+                if re.match(r"^core_plugins\s*:\s*$", line):
+                    in_block = True
+                i += 1
+                continue
+            m = re.match(r"^  ([A-Za-z0-9_]+):", line)
+            if m:
+                out.append(line)
+                if m.group(1) == plugin_id:
+                    # 处理该插件块内的 enabled
+                    j = i + 1
+                    block = []
+                    while j < n and re.match(r"^    [A-Za-z0-9_]", lines[j]):
+                        block.append(lines[j])
+                        j += 1
+                    found = False
+                    for bl in block:
+                        em = re.match(r"^    enabled\s*:\s*", bl)
+                        if em:
+                            # 保留行尾注释（"enabled: false  # 说明" → 只换值，不吞注释）。
+                            # 只认 # 前有空白的情况，避免误伤 token: 'a#b' 这类值内井号。
+                            cm = re.search(r"\s+#.*$", bl)
+                            comment = cm.group(0) if cm else ""
+                            out.append("    enabled: %s%s" % (
+                                "true" if enabled else "false", comment))
+                            found = True
+                        else:
+                            out.append(bl)
+                    if not found:
+                        out.append("    enabled: %s" % ("true" if enabled else "false"))
+                    i = j
+                    placed = True
+                    in_block = False
+                    continue
+                i += 1
+                continue
+            # 块结束
+            out.append(line)
+            in_block = False
+            i += 1
+        if not placed:
+            # 插件条目不存在：在 core_plugins 块里追加
+            if not any(re.match(r"^core_plugins\s*:\s*$", l) for l in out):
+                out.append("core_plugins:")
+            out.append("  %s:" % plugin_id)
+            out.append("    enabled: %s" % ("true" if enabled else "false"))
+        new_text = "\n".join(out).rstrip() + "\n"
+        try:
+            _atomic_write_text(yaml_path, new_text)
+        except Exception as e:
+            logger.debug('[set_core_plugin_enabled] 捕获异常后按降级路径继续: %s', e)
+            return False, "写入失败: %s" % e
     return True, "core_plugins.%s.enabled = %s" % (plugin_id, enabled)
 
 
 def enable_user_plugin(working_dir, plugin_id, enabled):
     """用户插件启用/禁用：在 plugins/ 与 plugins_disabled/ 之间移动目录。"""
-    src = os.path.join(working_dir, "plugins", plugin_id)
-    dst = os.path.join(working_dir, "plugins_disabled", plugin_id)
-    if enabled:
-        if os.path.isdir(dst):
-            try:
-                import shutil
-                shutil.move(dst, src)
-                return True, "已启用（从 plugins_disabled 移回 plugins）"
-            except Exception as e:
-                logger.debug('[enable_user_plugin] 捕获异常后按降级路径继续: %s', e)
-                return False, "移回失败: %s" % e
-        if os.path.isdir(src):
-            return True, "已启用"
-        return False, "未找到插件目录: plugins/%s" % plugin_id
-    else:
-        if os.path.isdir(src):
-            try:
-                os.makedirs(os.path.dirname(dst), exist_ok=True)
-                import shutil
-                shutil.move(src, dst)
-                return True, "已禁用（移入 plugins_disabled）"
-            except Exception as e:
-                logger.debug('[enable_user_plugin] 捕获异常后按降级路径继续: %s', e)
-                return False, "移出失败: %s" % e
-        return True, "已是禁用状态"
+    # isdir 检查与 shutil.move 之间若有并发 enable/disable 把目录搬走，move 会
+    # 报「未找到」或让同一插件同时出现在两个目录；用独立锁文件把检查+移动串成
+    # 一个临界区，后到的调用看到的是前一次移动后的真实状态。
+    with _locked_update(os.path.join(working_dir, ".plugin_toggle")):
+        src = os.path.join(working_dir, "plugins", plugin_id)
+        dst = os.path.join(working_dir, "plugins_disabled", plugin_id)
+        if enabled:
+            if os.path.isdir(dst):
+                try:
+                    import shutil
+                    shutil.move(dst, src)
+                    return True, "已启用（从 plugins_disabled 移回 plugins）"
+                except Exception as e:
+                    logger.debug('[enable_user_plugin] 捕获异常后按降级路径继续: %s', e)
+                    return False, "移回失败: %s" % e
+            if os.path.isdir(src):
+                return True, "已启用"
+            return False, "未找到插件目录: plugins/%s" % plugin_id
+        else:
+            if os.path.isdir(src):
+                try:
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    import shutil
+                    shutil.move(src, dst)
+                    return True, "已禁用（移入 plugins_disabled）"
+                except Exception as e:
+                    logger.debug('[enable_user_plugin] 捕获异常后按降级路径继续: %s', e)
+                    return False, "移出失败: %s" % e
+            return True, "已是禁用状态"
 
 
 # --------------------------------------------------------------------------

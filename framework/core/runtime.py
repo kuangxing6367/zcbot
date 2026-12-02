@@ -132,7 +132,14 @@ class FrameworkRuntimeMixin:
                     # 应用官方插件模块级装饰器登记的注册项（@command/@on/@hook/...）
                     try:
                         from framework.plugin import flush as _flush_plugin
-                        _flush_plugin(module.__name__, ctx)
+                        _report = _flush_plugin(module.__name__, ctx)
+                        _failed = _report.get('failed', []) if isinstance(_report, dict) else []
+                        if _failed:
+                            _detail = '; '.join(
+                                f"{e.get('kind')}/{e.get('handler')}: {e.get('error')}"
+                                for e in _failed[:3])
+                            logger.warning(
+                                f"官方插件 [{name}] 装饰器注册失败 {len(_failed)} 项: {_detail}")
                     except Exception as e:
                         logger.warning(f"官方插件 [{name}] 装饰器 flush 失败: {e}")
 

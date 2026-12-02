@@ -18,6 +18,14 @@ from .command import terminal_commands
 logger = logging.getLogger('zcbot')
 
 
+def _log_background_error(future):
+    """后台命令的异常必须被取走，否则 concurrent Future 会报未取异常。"""
+    if not future.cancelled():
+        exc = future.exception()
+        if exc is not None:
+            logger.error(f"终端命令后台执行异常: {exc}")
+
+
 class TerminalInput:
     """终端输入监听器"""
 
@@ -79,15 +87,27 @@ class TerminalInput:
         while self._running:
             try:
                 line = input()
-                if not line.strip():
+                line = line.strip()
+                if not line:
                     continue
-                # 在事件循环中执行命令（同步等待：长时交互命令如 ops tui 面板
-                # 会一直占用到此返回，期间本线程不再读 stdin，天然不与 TUI 抢键）
+                # 在事件循环中执行命令。独占 stdin 的交互命令（debug/tui 等，
+                # 归属 core）继续同步等待：本线程停在 .result() 上，期间不读
+                # stdin，天然不与交互界面抢键。
                 if self.framework.loop and self.framework.loop.is_running():
-                    asyncio.run_coroutine_threadsafe(
-                        self._execute_command(line.strip()),
+                    name = line.split(maxsplit=1)[0].lower()
+                    role = getattr(self.framework, '_role', 'standard')
+                    target = terminal_commands.get_target(name)
+                    future = asyncio.run_coroutine_threadsafe(
+                        self._execute_command(line),
                         self.framework.loop
-                    ).result()
+                    )
+                    # 双进程的 host/both 命令要等 IPC 往返（arequest_host 默认
+                    # timeout=30s），无条件 .result() 会把输入线程卡到超时，
+                    # 终端看似死机；这类命令改为后台执行，立即回到 input()。
+                    if role == 'core' and target in ('host', 'both'):
+                        future.add_done_callback(_log_background_error)
+                    else:
+                        future.result()
             except EOFError:
                 break
             except KeyboardInterrupt:

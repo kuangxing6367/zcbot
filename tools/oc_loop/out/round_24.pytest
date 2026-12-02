@@ -1,0 +1,53 @@
+.....xx...ssssssssssssssssssssssssssssssssssssssssssssss................ [  3%]
+........................................................................ [  7%]
+........................................................................ [ 11%]
+........................................................................ [ 15%]
+........................................................................ [ 19%]
+........................................................................ [ 22%]
+................................................................s....... [ 26%]
+........................................................................ [ 30%]
+........................................................................ [ 34%]
+........................................................................ [ 38%]
+......................................s................................. [ 41%]
+........................................................................ [ 45%]
+.............................................s.......................... [ 49%]
+........................................................................ [ 53%]
+........................................................................ [ 57%]
+........................................................................ [ 60%]
+........................................................................ [ 64%]
+........................................................................ [ 68%]
+........................................................................ [ 72%]
+....................................................................s... [ 76%]
+........................................................................ [ 79%]
+........................................................................ [ 83%]
+........................................................................ [ 87%]
+........................................................................ [ 91%]
+........................................................................ [ 95%]
+........................................................................ [ 98%]
+...................                                                      [100%]
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_c7ytbbjm\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1839 passed, 50 skipped, 2 xfailed, 13 warnings in 403.27s (0:06:43)

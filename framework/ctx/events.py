@@ -53,7 +53,10 @@ class PluginEventsMixin:
         :param handler: 处理函数 (event, match) -> None
         :param priority: 优先级，越小越优先
         :param dynamic: 是否为动态命令（dynamic=True 表示该命令在动态命令 tab 展示，仅标记用）
-        :param alias: 命令别名，逗号分隔的字符串或列表（如 "/help,/h" 或 ["/help", "/h"]）
+        :param alias: 命令别名，逗号分隔的字符串或列表（如 "/help,/h" 或 ["/help", "/h"]）。
+            同一 handler 注册多条命令时，额外 pattern 会自动合并为别名，
+            不必也不应为同一逻辑重复注册；正则 pattern 无法作为别名，
+            请改用 alias 参数或为它单独写 handler。
         :param description: 命令描述文本
         :param require_admin: 需要管理员/群主/超管权限（旧的身份轴判定）
         :param require_superuser: 需要超级管理员权限（高于 require_admin）
@@ -173,10 +176,16 @@ class PluginEventsMixin:
         :return: concurrent.futures.Future（可在原线程阻塞 .result()，或忽略让其后台运行）
         """
         import asyncio
+
+        # 局部导入避开 base.py -> events.py 的模块级循环导入。
+        from framework.ctx.base import _log_async_task_error
+        # 与 run_async 共用同一异常日志兜底：忽略 Future 时协程异常不能静默丢失。
         loop = getattr(self._framework, 'loop', None)
         if loop is None or not loop.is_running():
             raise RuntimeError("框架主事件循环未运行")
-        return asyncio.run_coroutine_threadsafe(coro, loop)
+        fut = asyncio.run_coroutine_threadsafe(coro, loop)
+        fut.add_done_callback(_log_async_task_error)
+        return fut
 
     # ---- 定时任务 ----
 
@@ -201,6 +210,19 @@ class PluginEventsMixin:
         """订阅系统事件（handler 支持 async def 和普通 def）"""
         self._framework.event_bus.subscribe(event_name, self._plugin_name, handler)
         self._journal('on', event_name)
+
+    def off(self, event_name: str, handler: Callable):
+        """
+        取消本插件对某事件的订阅（与 on 配对）。
+
+        运行期动态订阅必须能逐个撤销：event_bus 只按 handler 相等去重，
+        新闭包互不相等，若没有退订出口，订阅表与重复执行会随调用次数无界增长。
+        :param event_name: 事件名
+        :param handler: 传给 on 的同一个 handler 对象
+        :return: True 表示已执行退订
+        """
+        self._framework.event_bus.unsubscribe(event_name, self._plugin_name, handler)
+        return True
 
     def on_raw_message(self, handler: Callable):
         """

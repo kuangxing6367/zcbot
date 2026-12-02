@@ -1,6 +1,7 @@
 """消息处理链工作流：按 QQ 选链、节点顺序、默认行为保持。"""
 import os
 import sys
+import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
@@ -156,6 +157,92 @@ def test_store_invalidate_sees_new_binding():
     assert resolve(store, user_id=111).allowed is None
     store.set_bindings(wid, ['111'])
     assert resolve(store, user_id=111).order == ['echo']
+
+
+class _DepthRLock:
+    """可重入锁替身：记录进入次数与当前嵌套深度。"""
+
+    def __init__(self):
+        self._real = threading.RLock()
+        self.enters = 0
+        self.depth = 0
+
+    def __enter__(self):
+        self._real.acquire()
+        self.enters += 1
+        self.depth += 1
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.depth -= 1
+        self._real.release()
+        return False
+
+
+class _LockAwareDB(FakeDB):
+    """记录每次 execute 时调用方持有 store 锁的深度。"""
+
+    def __init__(self, lock):
+        super().__init__()
+        self.lock = lock
+        self.exec_depths = []
+
+    def execute(self, sql, params=None):
+        self.exec_depths.append(self.lock.depth)
+        return super().execute(sql, params)
+
+
+def _tracked_store():
+    lock = _DepthRLock()
+    db = _LockAwareDB(lock)
+    store = WorkflowStore(db)
+    store._lock = lock
+    return store, db, lock
+
+
+def test_list_get_bindings_hold_store_lock():
+    """list/get/bindings 必须在 _lock 的保护下读库。"""
+    store, _db, lock = _tracked_store()
+    for call, label in (
+        (lambda: store.list(), 'list()'),
+        (lambda: store.get(1), 'get()'),
+        (lambda: store.bindings(), 'bindings()'),
+    ):
+        before = lock.enters
+        call()
+        assert lock.enters > before, '%s 未持有 _lock' % label
+
+
+def test_create_update_delete_mutate_db_under_lock():
+    """create/update/delete 的 DB 写入必须与 invalidate 处于同一锁作用域。"""
+    store, db, _lock = _tracked_store()
+
+    wid = store.create('原子写', [])
+    assert db.exec_depths and all(d >= 1 for d in db.exec_depths), \
+        'create() 的 DB 写入不在锁内: %s' % db.exec_depths
+
+    db.exec_depths.clear()
+    store.update(wid, '原子写2', [])
+    assert db.exec_depths and all(d >= 1 for d in db.exec_depths), \
+        'update() 的 DB 写入不在锁内: %s' % db.exec_depths
+
+    db.exec_depths.clear()
+    store.delete(wid)
+    assert db.exec_depths and all(d >= 1 for d in db.exec_depths), \
+        'delete() 的 DB 写入不在锁内: %s' % db.exec_depths
+
+
+def test_set_bindings_delete_insert_all_under_lock():
+    """set_bindings 的 DELETE + INSERT 序列必须在同一临界区内。"""
+    store, db, _lock = _tracked_store()
+    wid = store.create('绑定', [])
+    db.exec_depths.clear()
+
+    store.set_bindings(wid, ['111', '222'])
+
+    assert len(db.exec_depths) == 3, db.exec_depths  # 1 DELETE + 2 INSERT
+    assert all(d >= 1 for d in db.exec_depths), \
+        'set_bindings() 的 DELETE/INSERT 不在锁内: %s' % db.exec_depths
 
 
 if __name__ == '__main__':

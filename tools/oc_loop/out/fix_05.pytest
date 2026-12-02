@@ -1,0 +1,297 @@
+.....xx................................................................. [  4%]
+........................................................................ [  8%]
+........................................................................ [ 12%]
+........................................................................ [ 17%]
+........................................................................ [ 21%]
+........................................................................ [ 25%]
+............s........................................................... [ 30%]
+........................................................................ [ 34%]
+........................................................................ [ 38%]
+...................................................s.................... [ 43%]
+........................................................................ [ 47%]
+.......................................................s................ [ 51%]
+........................................................................ [ 56%]
+........................................................................ [ 60%]
+........................................................................ [ 64%]
+........................................................................ [ 69%]
+........................................................................ [ 73%]
+........................................................................ [ 77%]
+........................................................................ [ 81%]
+........................................................................ [ 86%]
+............Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1344, in run
+    self.function(*self.args, **self.kwargs)
+  File "C:\zc-repos\zcbot\core_plugins\telegram\main.py", line 571, in _reschedule
+    _t.start()
+  File "C:\Program Files\Python313\Lib\threading.py", line 981, in start
+    self._started.wait()  # Will set ident and native_id
+  File "C:\Program Files\Python313\Lib\threading.py", line 656, in wait
+    with self._cond:
+  File "C:\Program Files\Python313\Lib\threading.py", line 303, in __enter__
+    def __enter__(self):
+  File "C:\Program Files\Python313\Lib\asyncio\base_events.py", line 1907, in call_exception_handler
+    self.default_exception_handler(context)
+  File "C:\Program Files\Python313\Lib\asyncio\base_events.py", line 1879, in default_exception_handler
+    logger.error('\n'.join(log_lines), exc_info=exc_info)
+Message: "Task was destroyed but it is pending!\ntask: <Task pending name='Task-1505' coro=<test_graceful_abandon_on_timeout.<locals>._long() done, defined at C:\\zc-repos\\zcbot\\tests\\test_scheduler_graceful.py:95> wait_for=<Future pending cb=[Task.task_wakeup()]>>"
+Arguments: ()
+..--- Logging error ---
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1344, in run
+    self.function(*self.args, **self.kwargs)
+  File "C:\zc-repos\zcbot\core_plugins\telegram\main.py", line 571, in _reschedule
+    _t.start()
+  File "C:\Program Files\Python313\Lib\threading.py", line 981, in start
+    self._started.wait()  # Will set ident and native_id
+  File "C:\Program Files\Python313\Lib\threading.py", line 656, in wait
+    with self._cond:
+  File "C:\Program Files\Python313\Lib\threading.py", line 303, in __enter__
+    def __enter__(self):
+  File "C:\Program Files\Python313\Lib\asyncio\base_events.py", line 1907, in call_exception_handler
+    self.default_exception_handler(context)
+  File "C:\Program Files\Python313\Lib\asyncio\base_events.py", line 1879, in default_exception_handler
+    logger.error('\n'.join(log_lines), exc_info=exc_info)
+Message: "Task was destroyed but it is pending!\ntask: <Task pending name='Task-1505' coro=<test_graceful_abandon_on_timeout.<locals>._long() done, defined at C:\\zc-repos\\zcbot\\tests\\test_scheduler_graceful.py:95> wait_for=<Future pending cb=[Task.task_wakeup()]>>"
+Arguments: ()
+.--- Logging error ---
+......................................................... [ 90%]
+...............................--- Logging error ---
+Traceback (most recent call last):
+Call stack:
+......................................... [ 94%]
+.............................Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该告警在 10s 内重复 3 次：服务 [scheduler] 已注册，将被覆盖'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该告警在 10s 内重复 3 次：服务 [scheduler] 已注册，将被覆盖'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该告警在 10s 内重复 3 次：服务 [scheduler] 已注册，将被覆盖'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该告警在 10s 内重复 3 次：服务 [scheduler] 已注册，将被覆盖'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该告警在 10s 内重复 3 次：服务 [scheduler] 已注册，将被覆盖'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该告警在 10s 内重复 3 次：服务 [scheduler] 已注册，将被覆盖'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该告警在 10s 内重复 3 次：服务 [scheduler] 已注册，将被覆盖'
+Arguments: ()
+--- Logging error ---
+.Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+.  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该告警在 10s 内重复 3 次：服务 [scheduler] 已注册，将被覆盖'
+Arguments: ()
+Message: '[日志合并] 该告警在 10s 内重复 3 次：服务 [scheduler] 已注册，将被覆盖'
+Arguments: ()
+..  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+.Message: '[日志合并] 该告警在 10s 内重复 3 次：服务 [scheduler] 已注册，将被覆盖'
+Arguments: ()
+...................................... [ 99%]
+.............                                                            [100%]
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_zgivkrv4\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1664 passed, 3 skipped, 2 xfailed, 13 warnings in 576.16s (0:09:36)

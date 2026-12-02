@@ -28,11 +28,15 @@ class IpcServer:
         self._listener = mpc.Listener((host, port), family='AF_INET',
                                       authkey=authkey)
         self.address = self._listener.address   # ('127.0.0.1', actual_port)
+        self._listener._listener._socket.settimeout(1.0)
         self.conn = None                        # 已接受的 JsonRpcConnection
         self._accept_thread = None
         self._loop = None
         self._closed = False
         self._lock = threading.Lock()
+        # accept 失败的可观测指标：上层可据此发现连接始终建不起来
+        self.accept_error_count = 0
+        self.last_accept_error = None
 
     @property
     def connected(self) -> bool:
@@ -64,9 +68,11 @@ class IpcServer:
             try:
                 raw_conn = self._listener.accept()
             except Exception as e:
+                self.last_accept_error = e
+                self.accept_error_count += 1
                 if self._closed:
                     break
-                logger.error(f"IPC accept 失败: {e}")
+                logger.error(f"IPC accept 失败（累计 {self.accept_error_count} 次）: {e}")
                 continue
             with self._lock:
                 # 复用共享方法/事件表；若已有连接，先关旧的（单宿主）

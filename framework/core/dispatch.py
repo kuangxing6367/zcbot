@@ -668,6 +668,20 @@ class FrameworkDispatchMixin:
             return 10.0
         return timeout if timeout > 0 else None
 
+    def _workflow_resolve_timeout(self):
+        """工作流解析超时（秒，None=不限制）
+
+        配置：framework.workflow_resolve_timeout，默认 2s，<=0 表示不限制。
+        解析本身是同步内存操作，正常毫秒级完成；一旦 store 卡在 IO 或超大
+        快照上，必须给消息分发设上界，避免拖住整个事件循环。
+        """
+        try:
+            cfg = (self.config or {}).get('framework', {})
+            timeout = float(cfg.get('workflow_resolve_timeout', 2.0))
+        except (TypeError, ValueError, AttributeError):
+            return 2.0
+        return timeout if timeout > 0 else None
+
     async def _dispatch_raw_message_handlers(self, data: dict, bot_name: str) -> bool:
         """
         按插件优先级分发原始消息事件（未提取纯文本、含全部消息段）
@@ -688,10 +702,23 @@ class FrameworkDispatchMixin:
         _wf_store = getattr(self, 'workflow_store', None)
         _wf_plan = None
         if _wf_store is not None:
+            wf_timeout = self._workflow_resolve_timeout()
             try:
                 from framework.workflow import resolve as _wf_resolve
-                _wf_plan = _wf_resolve(
-                    _wf_store, data.get('user_id'), data.get('group_id'))
+                if wf_timeout is None:
+                    _wf_plan = _wf_resolve(
+                        _wf_store, data.get('user_id'), data.get('group_id'))
+                else:
+                    # 解析是同步调用：放到线程里跑，超时只放弃等待结果，
+                    # 不再让卡住的 store 阻塞事件循环（线程本身无法强制终止）。
+                    _wf_plan = await asyncio.wait_for(
+                        asyncio.to_thread(
+                            _wf_resolve, _wf_store,
+                            data.get('user_id'), data.get('group_id')),
+                        timeout=wf_timeout)
+            except (asyncio.TimeoutError, TimeoutError):
+                logger.warning('原始消息工作流解析超时（>%.2fs），按全部放行继续',
+                               wf_timeout)
             except Exception as _wf_exc:
                 logger.warning('原始消息工作流解析失败（按全部放行继续）: %s', _wf_exc)
 

@@ -20,6 +20,7 @@ flask / framework.api.registry / framework.log_broker 仍在函数内延迟导�
 """
 import asyncio
 import logging
+from collections import deque
 
 logger = logging.getLogger('zcbot')
 
@@ -228,12 +229,18 @@ class _EventBatcher:
     #          佛祖保佑             永无BUG
 
 
+    # 断连期间最多暂存多少批；超出后丢最旧的并计入 dropped_event_count
+    REPLAY_MAX_BATCHES = 64
+
     def __init__(self, server, max_batch=64, max_delay=0.005):
         self._server = server
         self._max_batch = max(1, int(max_batch))
         self._max_delay = max(0.0, float(max_delay))
         self._buf = []
         self._task = None
+        self._replay = deque()             # 断连窗口内待补发的批次（FIFO）
+        self.dropped_event_count = 0       # 队列溢出后累计丢弃的事件数（可观测）
+        self._flush_lock = asyncio.Lock()  # flush 串行，避免补发与当前批次交错
 
     async def push(self, event, wait: bool = False):
         if self._max_batch <= 1:
@@ -250,14 +257,36 @@ class _EventBatcher:
             await self.flush()
 
     async def flush(self):
-        if not self._buf:
-            return
-        batch = self._buf
-        self._buf = []
+        async with self._flush_lock:
+            batch = self._buf
+            self._buf = []
+            # 先补发断连期间暂存的老批次，再发当前批次，保证全局顺序
+            await self._replay_batches()
+            if batch:
+                await self._send_batch(batch)
+
+    async def _replay_batches(self):
+        while self._replay:
+            batch = self._replay[0]
+            try:
+                await self._server.asend_event_batch(batch)
+            except Exception as e:
+                logger.warning(f"事件补发失败（保留 {len(batch)} 条待重发）: {e}")
+                return
+            self._replay.popleft()
+
+    async def _send_batch(self, batch):
         try:
             await self._server.asend_event_batch(batch)
         except Exception as e:
-            logger.warning(f"事件批量推送失败（丢弃 {len(batch)} 条）: {e}")
+            self._queue_for_replay(batch)
+            logger.warning(f"事件批量推送失败（暂存 {len(batch)} 条待重发）: {e}")
+
+    def _queue_for_replay(self, batch):
+        self._replay.append(batch)
+        while len(self._replay) > self.REPLAY_MAX_BATCHES:
+            old = self._replay.popleft()
+            self.dropped_event_count += len(old)
 
     async def _flush_loop(self):
         try:

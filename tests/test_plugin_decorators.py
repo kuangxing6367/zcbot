@@ -5,7 +5,9 @@
 """
 import types
 
-from framework.plugin import clear_module, flush
+import pytest
+
+from framework.plugin import PluginRegistrationError, clear_module, flush
 
 _SRC = '''
 from framework.plugin import (
@@ -107,3 +109,37 @@ def test_flush_is_noop_for_undecorated_module():
     # 未使用装饰器的模块 flush 不应抛错、也不应注册任何东西
     flush('module_without_decorators', ctx)
     clear_module('fake_plugin_deco_test')
+
+
+def _failing_module(name):
+    clear_module(name)
+    mod = types.ModuleType(name)
+    exec('from framework.plugin import command\n'
+         '@command("/x")\n'
+         'def h(event, match): ...\n', mod.__dict__)
+    return mod
+
+
+def test_flush_returns_report_and_attaches_errors():
+    name = 'fake_plugin_flush_report'
+    _failing_module(name)
+    ctx = types.SimpleNamespace(
+        command=lambda *a, **k: (_ for _ in ()).throw(RuntimeError('boom')))
+    report = flush(name, ctx)
+
+    assert report['total'] == 1
+    assert report['applied'] == 0
+    assert report['failed_count'] == 1
+    assert report['failed'][0]['kind'] == 'command'
+    assert 'boom' in report['failed'][0]['error']
+    assert ctx._registration_report is report
+    assert len(ctx._registration_errors) == 1
+
+
+def test_flush_strict_raises_after_collecting_all():
+    name = 'fake_plugin_flush_strict'
+    _failing_module(name)
+    ctx = types.SimpleNamespace(
+        command=lambda *a, **k: (_ for _ in ()).throw(RuntimeError('boom')))
+    with pytest.raises(PluginRegistrationError, match='boom'):
+        flush(name, ctx, strict=True)

@@ -56,8 +56,9 @@ def register(fw):
                         fw.stop(), loop).result(timeout=15)
                 else:
                     asyncio.run(fw.stop())
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"框架重启失败: {e}", file=sys.stderr)
+                raise
             # os.execv 用当前解释器原地重载唯一入口 startup.py（与 /api/restart 一致）
             from framework.paths import code_root
             python = sys.executable

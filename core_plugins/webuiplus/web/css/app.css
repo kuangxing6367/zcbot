@@ -92,3 +92,17 @@ input, textarea {
 .card .body { white-space: pre-wrap; word-break: break-word; }
 .card img { max-width: 100%; max-height: 260px; border-radius: 8px; margin-top: 8px; display: block; }
 .empty { color: var(--muted); padding: 24px; text-align: center; }
+.bb-block {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin-bottom: var(--gap);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.bb-line { border-bottom: 1px solid var(--border); padding: 2px 0; }
+.bb-line:last-child { border-bottom: 0; }

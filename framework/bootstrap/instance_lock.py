@@ -262,22 +262,19 @@ def acquire_instance_lock(root):
         logger.warning("实例锁冲突：锁被占用但 PID 未知，本进程退出")
         return None
 
-    # stale 锁：持有者已死或无法确认 -> 清理残留并重新获取
+    # stale 锁：持有者已死或无法确认 -> 在原 fd 上重试获取，不能删文件重建。
+    # os.remove + 重新 open 会让锁落在新 inode 上：真正持有旧 inode 锁的并发
+    # 实例与新实例各锁一把文件，单实例保护被绕过；删掉到重获之间的窗口也把
+    # 保护整个放空了。锁本身才是唯一可靠的互斥凭据，直接重试即可。
     print(f"\n[实例锁] 发现残留锁文件（记录的 PID {holder_pid} 已不存在或无效），"
           f"判定为 stale，清理后继续启动。")
     logger.info(f"实例锁：清理 stale 锁文件（原 PID {holder_pid}），路径 {lock_path}")
-    remove_stale_lock(lock_path, fd)
-    try:
-        fd = open_lock_file(lock_path)
-    except Exception as e:
-        logger.warning(f"实例锁文件重建失败，跳过单实例保护: {e}")
-        return None
     if try_lock(fd):
         _INSTANCE_LOCK['path'] = lock_path
         _INSTANCE_LOCK['fd'] = fd
         write_lock_pid(fd)
         return fd
-    # 重建后仍失败（极少见，可能真有并发启动）-> 保守拒绝并提示
+    # 仍失败：锁确实还被占用（并发启动 / 未确认存活的持有者）-> 保守拒绝
     try:
         os.close(fd)
     except Exception as _exc:

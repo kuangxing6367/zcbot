@@ -90,6 +90,11 @@ def read_request_body(handler, max_bytes=DEFAULT_MAX_BODY_BYTES,
     时会被 RST，拿不到响应（实测 2 MiB body 得到 BrokenPipe / 无响应）。
     排空有上界（默认 8 MiB）且受 socket 读超时保护，不会形成新的 Slowloris 面。
     """
+    # http.server 不解析 Transfer-Encoding: chunked 的请求体；若继续按「无
+    # Content-Length → 空 body」处理，真实 payload 会被静默丢弃还回 200 确认。
+    transfer_encoding = handler.headers.get('Transfer-Encoding')
+    if transfer_encoding and str(transfer_encoding).strip().lower() != 'identity':
+        raise InputRejected('transfer-encoded body not supported', 400)
     length = content_length_value(handler.headers)
     if length > max_bytes:
         remaining = min(length, drain_limit)
@@ -176,8 +181,8 @@ def token_ok(received, expected, prefix='Bearer '):
 
     用 bytes 比较，避免 compare_digest 对含非 ASCII 的 str 抛 TypeError。
     """
-    if not expected:
-        return True
+    if expected is None or expected == "":
+        raise InputRejected('missing expected token for comparison')
     if not isinstance(received, str) or not received:
         return False
     candidates = [received]
@@ -423,6 +428,8 @@ def sanitize_log_text(value, max_len=_MAX_LOG_VALUE_CHARS):
     · CR/LF/TAB/NUL/C0/DEL/C1/ESC → 可见转义（消除日志伪造与终端操控）
     · bidi / 零宽 / tag 控制符 → ``<U+XXXX>`` 可见标记（不静默删除，
       避免阿拉伯语与 emoji 被破坏，同时让审计者看见「这里有猫腻」）
+    · 孤立 UTF-16 代理项 → ``<U+XXXX>`` 可见标记（否则日志 SSE 的 utf-8
+      strict 编码会抛 UnicodeEncodeError，中断整条推送与历史回放）
     · 超长值截断并加省略标记
     """
     if value is None:
@@ -443,7 +450,8 @@ def sanitize_log_text(value, max_len=_MAX_LOG_VALUE_CHARS):
         elif (0x202A <= cp <= 0x202E or 0x2066 <= cp <= 0x2069
               or cp in (0x200B, 0x200E, 0x200F, 0x2060, 0xFEFF, 0x180E)
               or 0xE0000 <= cp <= 0xE007F
-              or 0xE0100 <= cp <= 0xE01EF):
+              or 0xE0100 <= cp <= 0xE01EF
+              or 0xD800 <= cp <= 0xDFFF):
             out.append('<U+%04X>' % cp)
         else:
             out.append(ch)

@@ -41,6 +41,8 @@ Discord / WS 总线 / HTTP 注入……）接进来后，对机器人发 ``/echo
 """
 from typing import TYPE_CHECKING, cast
 
+from framework.plugin import command
+
 if TYPE_CHECKING:
     from framework.ctx import PluginContext as PluginContext
 
@@ -60,21 +62,11 @@ __plugin_meta__ = {
 
 
 def register(ctx):
-    ctx.command(
-        "/echo",
-        handle_echo,
-        priority=1,
-        description="连通性自检：/echo 文本 → 原样回显「文本」",
-    )
-    ctx.command(
-        "/ping",
-        handle_ping,
-        priority=1,
-        description="健康检查：回复 pong",
-    )
     ctx.log("echo 自检插件已就绪（/echo 你好 验证链路；对所有接入端生效）")
 
 
+@command("/echo", priority=1,
+         description="连通性自检：/echo 文本 → 原样回显「文本」")
 def handle_echo(event, match):
     """/echo 你好 → 回「你好」"""
     text = (match.group(1) or "").strip()
@@ -90,6 +82,7 @@ def handle_echo(event, match):
     )
 
 
+@command("/ping", priority=1, description="健康检查：回复 pong")
 def handle_ping(event, match):
     ctx.send_msg(
         user_id=event.user_id, group_id=event.group_id,

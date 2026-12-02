@@ -358,6 +358,8 @@ def auto_init_database(database, allow_repair: bool | None = None) -> bool:
     try:
         if database.db_type == 'mysql':
             stats = _init_mysql(database, seed_credentials=not already_initialized)
+        elif database.db_type == 'postgres':
+            stats = _init_postgres(database, seed_credentials=not already_initialized)
         elif database.db_type == 'debug':
             stats = _init_debug(database, seed_credentials=not already_initialized)
         else:
@@ -623,6 +625,45 @@ def _ensure_sqlite_indexes(database, sql_filename="init.sql") -> dict:
     else:
         logger.debug("SQLite 索引补建：%d 个索引已就绪", created)
     return {"created": created, "failed": failed}
+
+
+def _ensure_postgres_indexes(database, sql_filename="init.sql") -> dict:
+    """补建 init.sql 里的普通索引（PG 建表翻译会移除内联 INDEX 声明）。"""
+    from framework.database.dialect import build_sqlite_index_ddl, extract_plain_indexes
+
+    sql_file = _find_sql_file(sql_filename)
+    if not sql_file:
+        return {"created": 0, "failed": []}
+    with open(sql_file, 'r', encoding='utf-8') as f:
+        indexes = extract_plain_indexes(f.read())
+    if not indexes:
+        return {"created": 0, "failed": []}
+    created, failed = 0, []
+    for ddl in build_sqlite_index_ddl(indexes):
+        try:
+            database.execute(ddl)
+            created += 1
+        except Exception as e:
+            failed.append((ddl[:60], str(e)[:100]))
+    if failed:
+        logger.warning("PostgreSQL 索引补建：失败 %d 个（首个：%s → %s）",
+                       len(failed), failed[0][0], failed[0][1])
+    return {"created": created, "failed": failed}
+
+
+def _init_postgres(database, seed_credentials=True) -> dict:
+    """PostgreSQL 模式自动建表：走框架统一翻译层，只补缺失表。"""
+    from framework.database.dialect import _translate_sql_for_postgres
+
+    stats = _apply_init_sql(
+        database, transform=_translate_sql_for_postgres, label="PostgreSQL 建表",
+        seed_credentials=seed_credentials)
+    try:
+        stats = dict(stats)
+        stats['indexes'] = _ensure_postgres_indexes(database)['created']
+    except Exception as e:
+        logger.debug("PostgreSQL 索引补建异常（不影响建表结果）: %s", e)
+    return stats
 
 
 def _init_sqlite(database, seed_credentials=True) -> dict:

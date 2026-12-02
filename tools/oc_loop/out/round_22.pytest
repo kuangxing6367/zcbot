@@ -1,0 +1,228 @@
+.x...................................................................... [ 11%]
+........................................................................ [ 23%]
+........................................................................ [ 35%]
+..................--- Logging error ---
+..Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\multiprocessing\connection.py", line 250, in recv
+    buf = self._recv_bytes()
+  File "C:\Program Files\Python313\Lib\multiprocessing\connection.py", line 430, in _recv_bytes
+    buf = self._recv(4)
+  File "C:\Program Files\Python313\Lib\multiprocessing\connection.py", line 395, in _recv
+    chunk = read(handle, remaining)
+ConnectionResetError: [WinError 10054] 远程主机强迫关闭了一个现有的连接。
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\zc-repos\zcbot\framework\ipc\protocol.py", line 220, in _read_loop
+    msg = self._conn.recv()
+  File "C:\Program Files\Python313\Lib\multiprocessing\connection.py", line 250, in recv
+    buf = self._recv_bytes()
+  File "C:\Program Files\Python313\Lib\multiprocessing\connection.py", line 430, in _recv_bytes
+    buf = self._recv(4)
+  File "C:\Program Files\Python313\Lib\multiprocessing\connection.py", line 395, in _recv
+    chunk = read(handle, remaining)
+ConnectionResetError: [WinError 10054] 远程主机强迫关闭了一个现有的连接。
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+.  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\ipc\protocol.py", line 226, in _read_loop
+    logger.info(f"IPC 连接关闭（对端断开）: {e}")
+Message: 'IPC 连接关闭（对端断开）: [WinError 10054] 远程主机强迫关闭了一个现有的连接。'
+Arguments: ()
+...--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+--- Logging error ---
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+.  File "C:\zc-repos\zcbot\framework\ipc\ipc_server.py", line 83, in _accept_loop
+    logger.info(f"IPC 宿主已连接: {self.address}")
+Message: "IPC 宿主已连接: ('127.0.0.1', 50659)"
+Arguments: ()
+Traceback (most recent call last):
+  File "C:\zc-repos\zcbot\framework\ipc\protocol.py", line 220, in _read_loop
+    msg = self._conn.recv()
+  File "C:\Program Files\Python313\Lib\multiprocessing\connection.py", line 250, in recv
+    buf = self._recv_bytes()
+  File "C:\Program Files\Python313\Lib\multiprocessing\connection.py", line 430, in _recv_bytes
+    buf = self._recv(4)
+  File "C:\Program Files\Python313\Lib\multiprocessing\connection.py", line 395, in _recv
+    chunk = read(handle, remaining)
+ConnectionResetError: [WinError 10054] 远程主机强迫关闭了一个现有的连接。
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\ipc\protocol.py", line 226, in _read_loop
+    logger.info(f"IPC 连接关闭（对端断开）: {e}")
+............................................... [ 47%]
+........................................................................ [ 59%]
+........................................................................ [ 71%]
+........................Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+.  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该告警在 10s 内重复 3 次：数据库迁移: 首次接管该库（无迁移账本），历史迁移将一次性执行收敛（含 destructive 级）：v2 commands.unique_index。此后新增的 destructive 迁移必须人工授权。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+.  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+............................................--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+.  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该告警在 10s 内重复 2 次：[插件预检]   C:/Users/wb/AppData/Local/Temp/1/pytest-of-wb/pytest-581/test_max_report_truncates0/plugins/p1/main.py:2:0 [blocking_import] 模块加载期调用 time.sleep() 会同步阻塞'
+Arguments: ()
+. [ 82%]
+....................................................--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+.  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+................... [ 94%]
+.....................Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\core\loop_watchdog.py", line 190, in _run
+    self._probe(loop)
+  File "C:\zc-repos\zcbot\framework\core\loop_watchdog.py", line 236, in _probe
+    self._exit_stall(lag_ms)
+  File "C:\zc-repos\zcbot\framework\core\loop_watchdog.py", line 298, in _exit_stall
+    logger.warning(
+Message: '事件循环恢复：本次阻塞约 3146ms。若频繁出现，检查插件里的同步网络请求 / 大循环 / 阻塞 IO。'
+Arguments: ()
+...........                                         [100%]
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_v41i_9r5\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+607 passed, 1174 deselected, 1 xfailed, 13 warnings in 165.97s (0:02:45)

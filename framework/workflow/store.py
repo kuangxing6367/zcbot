@@ -13,6 +13,11 @@ logger = logging.getLogger('zcbot')
 
 _SNAPSHOT_TTL = 5.0
 
+# 单次快照加载的行数上界：workflows 与 workflow_bindings 各自独立计数。
+# 快照在消息热路径上长期驻留，不能随表里记录数线性膨胀。
+_MAX_LOAD_WORKFLOWS = 500
+_MAX_LOAD_BINDINGS = 2000
+
 
 class WorkflowStore:
     """工作流存储 + TTL 快照。
@@ -39,12 +44,18 @@ class WorkflowStore:
         try:
             rows = self.db.query(
                 'SELECT id, name, nodes, enabled, is_default FROM workflows '
-                'ORDER BY id ASC')
+                'ORDER BY id ASC LIMIT %s', (_MAX_LOAD_WORKFLOWS,))
             binds = self.db.query(
-                'SELECT user_id, workflow_id FROM workflow_bindings WHERE enabled=1')
+                'SELECT user_id, workflow_id FROM workflow_bindings WHERE enabled=1 '
+                'ORDER BY id ASC LIMIT %s', (_MAX_LOAD_BINDINGS,))
         except Exception as e:
             logger.warning('加载工作流快照失败（按无工作流处理）: %s', e)
             return {'workflows': {}, 'by_user': {}, 'default': None}
+
+        # DB 层 LIMIT 负责少读；这里再按同一上界截断，防止不落实 LIMIT 的
+        # 驱动/桩把超量行全部构造成 dict 后驻留在快照里。
+        rows = rows[:_MAX_LOAD_WORKFLOWS]
+        binds = binds[:_MAX_LOAD_BINDINGS]
 
         workflows = {}
         default = None
@@ -91,85 +102,92 @@ class WorkflowStore:
 
     # ── 管理面 CRUD ───────────────────────────────────────
     def list(self):
-        try:
-            rows = self.db.query(
-                'SELECT id, name, description, nodes, enabled, is_default, '
-                'created_at, updated_at FROM workflows ORDER BY id ASC')
-        except Exception as e:
-            logger.error('列出工作流失败: %s', e)
-            return []
-        out = []
-        for row in rows:
+        with self._lock:
             try:
-                nodes = json.loads(row.get('nodes') or '[]')
-            except (TypeError, ValueError):
-                nodes = []
-            out.append({**row, 'nodes': nodes})
-        return out
+                rows = self.db.query(
+                    'SELECT id, name, description, nodes, enabled, is_default, '
+                    'created_at, updated_at FROM workflows ORDER BY id ASC')
+            except Exception as e:
+                logger.error('列出工作流失败: %s', e)
+                return []
+            out = []
+            for row in rows:
+                try:
+                    nodes = json.loads(row.get('nodes') or '[]')
+                except (TypeError, ValueError):
+                    nodes = []
+                out.append({**row, 'nodes': nodes})
+            return out
 
     def get(self, wid):
-        rows = self.db.query(
-            'SELECT id, name, description, nodes, enabled, is_default, '
-            'created_at, updated_at FROM workflows WHERE id=%s', (wid,))
-        if not rows:
-            return None
-        row = rows[0]
-        try:
-            row['nodes'] = json.loads(row.get('nodes') or '[]')
-        except (TypeError, ValueError):
-            row['nodes'] = []
-        return row
+        with self._lock:
+            rows = self.db.query(
+                'SELECT id, name, description, nodes, enabled, is_default, '
+                'created_at, updated_at FROM workflows WHERE id=%s', (wid,))
+            if not rows:
+                return None
+            row = rows[0]
+            try:
+                row['nodes'] = json.loads(row.get('nodes') or '[]')
+            except (TypeError, ValueError):
+                row['nodes'] = []
+            return row
 
     def create(self, name, nodes, description='', enabled=True, is_default=False):
-        now = self._now()
-        payload = json.dumps(nodes, ensure_ascii=False)
-        self.db.execute(
-            'INSERT INTO workflows (name, description, nodes, enabled, is_default, '
-            'created_at, updated_at) VALUES (%s,%s,%s,%s,%s,%s,%s)',
-            (name, description, payload, int(bool(enabled)), int(bool(is_default)),
-             now, now))
-        self.invalidate()
-        rows = self.db.query('SELECT id FROM workflows WHERE name=%s', (name,))
-        return rows[0]['id'] if rows else None
+        with self._lock:
+            now = self._now()
+            payload = json.dumps(nodes, ensure_ascii=False)
+            self.db.execute(
+                'INSERT INTO workflows (name, description, nodes, enabled, is_default, '
+                'created_at, updated_at) VALUES (%s,%s,%s,%s,%s,%s,%s)',
+                (name, description, payload, int(bool(enabled)), int(bool(is_default)),
+                 now, now))
+            self.invalidate()
+            rows = self.db.query('SELECT id FROM workflows WHERE name=%s', (name,))
+            return rows[0]['id'] if rows else None
 
     def update(self, wid, name, nodes, description='', enabled=True, is_default=False):
-        payload = json.dumps(nodes, ensure_ascii=False)
-        self.db.execute(
-            'UPDATE workflows SET name=%s, description=%s, nodes=%s, enabled=%s, '
-            'is_default=%s, updated_at=%s WHERE id=%s',
-            (name, description, payload, int(bool(enabled)), int(bool(is_default)),
-             self._now(), wid))
-        self.invalidate()
+        with self._lock:
+            payload = json.dumps(nodes, ensure_ascii=False)
+            self.db.execute(
+                'UPDATE workflows SET name=%s, description=%s, nodes=%s, enabled=%s, '
+                'is_default=%s, updated_at=%s WHERE id=%s',
+                (name, description, payload, int(bool(enabled)), int(bool(is_default)),
+                 self._now(), wid))
+            self.invalidate()
 
     def delete(self, wid):
-        self.db.execute('DELETE FROM workflow_bindings WHERE workflow_id=%s', (wid,))
-        self.db.execute('DELETE FROM workflows WHERE id=%s', (wid,))
-        self.invalidate()
+        with self._lock:
+            self.db.execute('DELETE FROM workflow_bindings WHERE workflow_id=%s', (wid,))
+            self.db.execute('DELETE FROM workflows WHERE id=%s', (wid,))
+            self.invalidate()
 
     def bindings(self, wid=None):
-        if wid is None:
-            rows = self.db.query(
-                'SELECT id, user_id, workflow_id, note, created_at '
-                'FROM workflow_bindings ORDER BY id ASC')
-        else:
-            rows = self.db.query(
-                'SELECT id, user_id, workflow_id, note, created_at '
-                'FROM workflow_bindings WHERE workflow_id=%s ORDER BY id ASC', (wid,))
-        return rows
+        with self._lock:
+            if wid is None:
+                rows = self.db.query(
+                    'SELECT id, user_id, workflow_id, note, created_at '
+                    'FROM workflow_bindings ORDER BY id ASC')
+            else:
+                rows = self.db.query(
+                    'SELECT id, user_id, workflow_id, note, created_at '
+                    'FROM workflow_bindings WHERE workflow_id=%s ORDER BY id ASC', (wid,))
+            return rows
 
     def set_bindings(self, wid, user_ids):
         """整组替换某条工作流的 QQ 绑定，避免逐条比对。"""
-        self.db.execute('DELETE FROM workflow_bindings WHERE workflow_id=%s', (wid,))
-        seen = set()
-        for value in user_ids:
-            uid = str(value).strip()
-            if not uid or uid in seen:
-                continue
-            seen.add(uid)
-            self.db.execute(
-                'INSERT INTO workflow_bindings (user_id, workflow_id, enabled) '
-                'VALUES (%s,%s,1)', (uid, wid))
-        self.invalidate()
+        with self._lock:
+            self.db.execute('DELETE FROM workflow_bindings WHERE workflow_id=%s', (wid,))
+            seen = set()
+            for value in user_ids:
+                uid = str(value).strip()
+                if not uid or uid in seen:
+                    continue
+                seen.add(uid)
+                self.db.execute(
+                    'INSERT INTO workflow_bindings (user_id, workflow_id, enabled) '
+                    'VALUES (%s,%s,1)', (uid, wid))
+            self.invalidate()
 
     @staticmethod
     def _now():

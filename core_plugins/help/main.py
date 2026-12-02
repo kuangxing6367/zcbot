@@ -8,6 +8,8 @@
 实现：直接从 commands 表读取当前所有已注册命令，按插件分组回显，使「查看命令」
 开箱即用；新增/卸载插件后列表自动更新。
 """
+from framework.plugin import command
+
 __plugin_meta__ = {
     "name": "help",
     "version": "1.0.0",
@@ -21,19 +23,12 @@ __plugin_meta__ = {
 ctx = None
 
 
-def register(plugin_ctx):
-    global ctx
-    ctx = plugin_ctx
-    ctx.command(
-        "/help",
-        handle_help,
-        priority=1,
-        alias=["/帮助", "/菜单"],
-        description="查看全部已注册命令与说明",
-    )
+def register(ctx):
     ctx.log("help 帮助菜单已就绪（/help 列出全部命令；对所有接入端生效）")
 
 
+@command("/help", priority=1, alias=["/帮助", "/菜单"],
+         description="查看全部已注册命令与说明")
 def handle_help(event, match):
     rows = ctx.db_query(
         "SELECT plugin_name, pattern, description, priority FROM commands "

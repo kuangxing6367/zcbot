@@ -1,0 +1,154 @@
+.....xx...ssssssssssssssssssssssssssssssssssssssssssssss................ [  3%]
+........................................................................ [  7%]
+........................................................................ [ 11%]
+........................................................................ [ 15%]
+........................................................................ [ 18%]
+........................................................................ [ 22%]
+................................................................s....... [ 26%]
+........................................................................ [ 30%]
+........................................................................ [ 33%]
+........................................................................ [ 37%]
+................................................s....................... [ 41%]
+........................................................................ [ 45%]
+..........................................................s............. [ 48%]
+.............F
+================================== FAILURES ===================================
+_______________ test_resolve_backend_handles_data_dir_exception _______________
+
+tmp_path = WindowsPath('C:/Users/wb/AppData/Local/Temp/1/pytest-of-wb/pytest-652/test_resolve_backend_handles_d0')
+isolated_core_plugin_config = None
+
+    def test_resolve_backend_handles_data_dir_exception(tmp_path, isolated_core_plugin_config):
+        """get_data_dir() 自己抛异常（宿主实现有问题）时也不能连累插件。"""
+        main = _load_main()
+    
+        class Boom(_FakeCtx):
+            def get_data_dir(self):
+                raise RuntimeError('host exploded')
+    
+        main._CTX = Boom({'backend': 'pil', 'asset_consent': 'ask'}, None)
+        main._ASSETS = None
+        main._BACKEND_READY = False
+    
+>       main._resolve_backend()
+
+tests\test_image_renderer_assets.py:532: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+core_plugins\image_renderer\main.py:377: in _resolve_backend
+    w_ok, w_reason, w_free = _ASSETS.probe_writable()
+                             ^^^^^^^^^^^^^^^^^^^^^^^^
+core_plugins\image_renderer\assets.py:364: in probe_writable
+    ok, reason, free = self._preflight()
+                       ^^^^^^^^^^^^^^^^^
+core_plugins\image_renderer\assets.py:322: in _preflight
+    os.remove(probe)
+C:\Users\wb\AppData\Local\Programs\WorkBuddy\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py:1270: in _safe_remove
+    _try_trash(abs_path)
+C:\Users\wb\AppData\Local\Programs\WorkBuddy\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py:1129: in _try_trash
+    _check_bulk_delete_guard(abs_path)
+C:\Users\wb\AppData\Local\Programs\WorkBuddy\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py:1005: in _check_bulk_delete_guard
+    _exit_bulk_guard_control(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+message = '[safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] {"count":50,"threshold":50,"scope":"turn","targets":["C:\\\\zc-repos\\\\zcbot\\\\core_plugins\\\\image_renderer\\\\.assets\\\\image_renderer\\\\.zcbot_write_probe"],"targetCount":1}'
+
+    def _exit_bulk_guard_control(message):
+        try:
+            sys.stderr.write(message)
+            if not message.endswith("\n"):
+                sys.stderr.write("\n")
+            sys.stderr.flush()
+        finally:
+>           raise SystemExit(1)
+E           SystemExit: 1
+
+C:\Users\wb\AppData\Local\Programs\WorkBuddy\resources\app.asar.unpacked\cli\vendor\sandbox-center-runtime-kit\shim\sitecustomize.py:978: SystemExit
+---------------------------- Captured stdout call -----------------------------
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+[03:29:38] WARNING [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+---------------------------- Captured stderr call -----------------------------
+[safe-delete][SAFE_DELETE_BULK_CONFIRM_REQUIRED] {"count":50,"threshold":50,"scope":"turn","targets":["C:\\zc-repos\\zcbot\\core_plugins\\image_renderer\\.assets\\image_renderer\\.zcbot_write_probe"],"targetCount":1}
+------------------------------ Captured log call ------------------------------
+WARNING  zcbot:main.py:319 [image_renderer] 获取 data 目录失败（RuntimeError: host exploded），资源将尝试落在插件目录下（该目录通常只读，失败是预期结果）
+WARNING  zcbot:main.py:323 [image_renderer] 未拿到可写的 data 目录，渲染资源只能手动放置；PIL 后端不受影响（缺字体字集会回退系统字体）
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_ljitel_e\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_image_renderer_assets.py::test_resolve_backend_handles_data_dir_exception
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 898 passed, 49 skipped, 2 xfailed, 13 warnings in 197.71s (0:03:17)

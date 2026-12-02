@@ -90,6 +90,7 @@ _HELP = (
     '  full      可执行 —— + shell / python / db_execute / plugin_action\n'
     '斜杠命令：/agent 人格 · /sessions 会话管理（进入/新建/重命名/配置/删除）· /memory 长期记忆 · '
     '/history 历史 · /settings 配置 · /model <名> · /mode <模式> · /new 清空当前会话 · '
+    '/context 查看上下文用量 · /compact 手动压缩上下文 · '
     '/plugins 列插件 · /plugin <名> 生成插件骨架 · /help · /exit\n'
     '显示开关（防刷屏）：/tools on|off 是否显示工具调用 · /detail on|off 是否展开工具参数与思考全文 · '
     '/think on|off 是否请求深度思考（模型需支持，如 deepseek-reasoner）\n'
@@ -665,6 +666,19 @@ class AgentApp(App):
                 self._sys('模式已切换：%s' % arg)
             else:
                 self._err('用法 /mode readonly|workspace|full')
+        elif cmd == 'context':
+            usage = self.plugin._STORE.context_usage(self.plugin._session_key())
+            self._sys(
+                '上下文: %s/%s tokens（%.1f%%）· %s 字符 · %s 条消息 · 压缩阈值 %s 字符'
+                % (usage['tokens'], usage['limit'], usage['ratio'] * 100,
+                   usage['chars'], usage['turns'], usage['threshold_chars']))
+        elif cmd == 'compact':
+            key = self.plugin._session_key()
+            before = len(self.plugin._STORE.history(key))
+            self.plugin._STORE.compact(key, self.plugin._summarize)
+            self.plugin._STORE.save()
+            after = len(self.plugin._STORE.history(key))
+            self._sys('上下文压缩完成：%s → %s 条消息' % (before, after))
         elif cmd in ('new', 'clear', 'reset'):
             self.plugin._STORE.clear(self.plugin._session_key())
             self.plugin._STORE.save()

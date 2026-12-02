@@ -21,13 +21,18 @@ def _init_sql_text():
     return open(os.path.join(_ROOT, 'sql', 'init.sql'), encoding='utf-8').read()
 
 
+def _schema_expr(db):
+    return 'DATABASE()' if db.db_type == 'mysql' else 'current_schema()'
+
+
 def _tables(db):
     if db.db_type == 'sqlite':
         rows = db.query("SELECT name FROM sqlite_master WHERE type='table' "
                         "AND name NOT LIKE 'sqlite_%'")
     else:
-        rows = db.query("SELECT table_name AS name FROM information_schema.tables "
-                        "WHERE table_schema = DATABASE()")
+        rows = db.query(
+            f"SELECT table_name AS name FROM information_schema.tables "
+            f"WHERE table_schema = {_schema_expr(db)}")
     return {r['name'].lower() for r in rows}
 
 
@@ -46,9 +51,9 @@ def _columns(db, table):
         return [r['name'].lower() for r in db.query(
             f"PRAGMA table_info({table})")]
     rows = db.query(
-        "SELECT column_name FROM information_schema.columns "
-        "WHERE table_schema=DATABASE() AND table_name=%s "
-        "ORDER BY ordinal_position", (table,))
+        f"SELECT column_name FROM information_schema.columns "
+        f"WHERE table_schema={_schema_expr(db)} AND table_name=%s "
+        f"ORDER BY ordinal_position", (table,))
     return [_low(r)['column_name'].lower() for r in rows]
 
 
@@ -63,6 +68,22 @@ def _index_columns(db, table):
                     f"PRAGMA index_info({name})")
                 if x['name'])
             out[name] = cols
+    elif db.db_type == 'postgres':
+        rows = db.query(
+            "SELECT i.indexname AS index_name, a.attname AS column_name "
+            "FROM pg_indexes i "
+            "JOIN pg_class ic ON ic.relname = i.indexname "
+            "JOIN pg_namespace ns ON ns.oid = ic.relnamespace AND ns.nspname = i.schemaname "
+            "JOIN pg_index x ON x.indexrelid = ic.oid "
+            "JOIN LATERAL unnest(x.indkey) WITH ORDINALITY AS k(attnum, ord) ON TRUE "
+            "JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = k.attnum "
+            "WHERE i.schemaname = current_schema() AND i.tablename = %s "
+            "AND NOT x.indisprimary "
+            "ORDER BY i.indexname, k.ord", (table,))
+        for r in rows:
+            d = _low(r)
+            out.setdefault(d['index_name'], []).append(d['column_name'].lower())
+        out = {k: tuple(v) for k, v in out.items()}
     else:
         rows = db.query(
             "SELECT index_name, column_name FROM information_schema.statistics "

@@ -1,0 +1,31 @@
+........................................................................ [ 21%]
+........................................................................ [ 43%]
+...................................s.................................... [ 65%]
+........................................................................ [ 87%]
+...........................................                              [100%]
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_2uurty3k\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+330 passed, 1 skipped, 1397 deselected, 13 warnings in 95.09s (0:01:35)

@@ -1,0 +1,48 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+________________ test_concurrent_commit_rollback_no_double_pop ________________
+
+    def test_concurrent_commit_rollback_no_double_pop():
+        """Concurrent commit/rollback calls should not double-pop or lose
+        tx_map entries, which would cause RuntimeError: 未知/已结束的事务."""
+        mgr, _ = _new_mgr()
+    
+        # Start one transaction and get its tx_id
+        tx_id = mgr.begin()
+    
+        commit_ok = []
+        rollback_ok = []
+        errors = []
+    
+        def do_commit():
+            try:
+                mgr.commit(tx_id)
+                commit_ok.append(True)
+            except Exception as e:
+                errors.append(f'commit: {e}')
+    
+        def do_rollback():
+            try:
+                mgr.rollback(tx_id)
+                rollback_ok.append(True)
+            except Exception as e:
+                errors.append(f'rollback: {e}')
+    
+        threads = []
+        for _ in range(5):
+            threads.append(threading.Thread(target=do_commit))
+            threads.append(threading.Thread(target=do_rollback))
+    
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+    
+>       assert not errors, f"Errors: {errors}"
+E       AssertionError: Errors: ['rollback: 未知/已结束的事务: tx1', 'commit: 未知/已结束的事务: tx1', 'rollback: 未知/已结束的事务: tx1', 'commit: 未知/已结束的事务: tx1', 'rollback: 未知/已结束的事务: tx1', 'commit: 未知/已结束的事务: tx1', 'rollback: 未知/已结束的事务: tx1', 'commit: 未知/已结束的事务: tx1', 'rollback: 未知/已结束的事务: tx1']
+E       assert not ['rollback: 未知/已结束的事务: tx1', 'commit: 未知/已结束的事务: tx1', 'rollback: 未知/已结束的事务: tx1', 'commit: 未知/已结束的事务: tx1', 'rollback: 未知/已结束的事务: tx1', 'commit: 未知/已结束的事务: tx1', ...]
+
+tests\test_remote_tx_lock.py:120: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_remote_tx_lock.py::test_concurrent_commit_rollback_no_double_pop
+1 failed in 0.36s

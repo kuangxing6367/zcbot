@@ -1,0 +1,6 @@
+job	title	gate	commit
+01	plugin_check	green	e0daac5
+02	plugin_scaffold	green	4388b4e
+03	plugin_spec	green	eec6303
+05	db_matrix	green	20460e2
+04	image_service	green	e780211

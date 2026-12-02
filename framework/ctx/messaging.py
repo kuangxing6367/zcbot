@@ -441,21 +441,27 @@ class PluginMessagingMixin:
         """
         token = _identity_query_failed.set(False)
         try:
+            # 不能在查到超管/群主/管理员时立即 return：前置查询可能已经失败并置位
+            # （is_blacklisted / is_superuser 等按兼容语义返回 False），此时后置查询
+            # 命中 owner/admin 会绕过下面的 fail-closed 兜底造成越权（round_28 P0）。
+            # 保留原有短路顺序，只把「决定返回值」推迟到统一检查失败标志之后。
+            role = "member"
             if self.is_superuser(user_id):
-                return "super"
-            if self.is_blacklisted(user_id):
-                return "blacklist"
-            if self.is_group_owner(group_id, user_id):
-                return "owner"
-            if self.is_group_admin(group_id, user_id):
-                return "admin"
+                role = "super"
+            elif self.is_blacklisted(user_id):
+                role = "blacklist"
+            elif self.is_group_owner(group_id, user_id):
+                role = "owner"
+            elif self.is_group_admin(group_id, user_id):
+                role = "admin"
             if _identity_query_failed.get():
-                # 任一身份查询失败时不能再返回 member 放行：按最严格的 blacklist
-                # 处理（返回值仍属于文档约定的集合，公开签名与成功路径不变）。
+                # 任一身份查询失败时不能再返回 member / owner / admin 放行：
+                # 按最严格的 blacklist 处理（返回值仍属于文档约定的集合，
+                # 公开签名与成功路径不变）。
                 logger.warning('[%s] [get_user_role] 身份查询失败，按 blacklist 拒绝 '
                                'group_id=%s user_id=%s', self._plugin_name, group_id, user_id)
                 return "blacklist"
-            return "member"
+            return role
         finally:
             _identity_query_failed.reset(token)
 

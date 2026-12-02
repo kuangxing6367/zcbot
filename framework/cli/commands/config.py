@@ -5,7 +5,20 @@
 import os
 import re
 
-from ..utils import PROG
+import yaml
+
+from ..utils import PROG, _locked_update
+
+
+def _yaml_scalar(value):
+    """把用户输入的字符串转成安全的 YAML 标量文本。
+
+    借 PyYAML 自己的转义规则（用一个临时映射取值），不手写字符黑名单：
+    `#`、`:`、`[`、换行等会破坏 YAML 结构的字符会被自动加引号/转义；
+    简单值仍保持原样（``language: en``），不引入文档结束标记 ``...``。
+    """
+    dumped = yaml.safe_dump({'v': value}, allow_unicode=True, sort_keys=False)
+    return dumped.split(':', 1)[1].strip()
 
 
 def _print_config_item(key, value):
@@ -61,6 +74,8 @@ def do_config(args, working_dir):
             print("用法: %s config set <key> <value>" % PROG)
             return 2
         value = " ".join(value_parts)
+        # 写盘用转义后的标量，展示/语言归一化仍用原值
+        yaml_value = _yaml_scalar(value)
         if key == "language":
             norm = i18n.normalize(value)
             if norm != value.strip().lower():
@@ -73,24 +88,27 @@ def do_config(args, working_dir):
         if not os.path.isfile(path):
             print("配置文件不存在: %s（先启动一次让框架生成默认配置）" % path)
             return 1
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                text = f.read()
-        except Exception as e:
-            print("读取失败: %s" % e)
-            return 1
-        # 只匹配「行首（可含空格）+ key:」，注释行以 # 开头不会被误伤
-        pattern = re.compile(r"(?m)^([ \t]*" + re.escape(key) + r"[ \t]*:[ \t]*).*$")
-        if pattern.search(text):
-            new_text = pattern.sub(lambda m: m.group(1) + value, text, count=1)
-        else:
-            new_text = text.rstrip() + "\n%s: %s\n" % (key, value)
-        try:
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(new_text)
-        except Exception as e:
-            print("写入失败: %s" % e)
-            return 1
+        # 两条并发 config set 各自读到同一份旧文本再写回时，后写者会静默吞掉
+        # 前者的修改；把读文本 + 替换/追加 + 写回放进同一把跨进程锁。
+        with _locked_update(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    text = f.read()
+            except Exception as e:
+                print("读取失败: %s" % e)
+                return 1
+            # 只匹配「行首（可含空格）+ key:」，注释行以 # 开头不会被误伤
+            pattern = re.compile(r"(?m)^([ \t]*" + re.escape(key) + r"[ \t]*:[ \t]*).*$")
+            if pattern.search(text):
+                new_text = pattern.sub(lambda m: m.group(1) + yaml_value, text, count=1)
+            else:
+                new_text = text.rstrip() + "\n%s: %s\n" % (key, yaml_value)
+            try:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(new_text)
+            except Exception as e:
+                print("写入失败: %s" % e)
+                return 1
         print("已设置 %s = %s（重启后生效）" % (key, value))
         return 0
 

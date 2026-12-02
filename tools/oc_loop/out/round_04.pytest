@@ -1,0 +1,38 @@
+........................................................................ [ 25%]
+........................................................................ [ 51%]
+........................................................................ [ 76%]
+......................................--- Logging error ---
+Message: '[日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed'
+Arguments: ()
+.Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+..........................        [100%]
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_va3wxxsp\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+281 passed, 1417 deselected, 13 warnings in 56.91s

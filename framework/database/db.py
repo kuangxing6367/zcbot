@@ -37,12 +37,14 @@
 - schema.py   自动建表 + 运行时迁移
 - db.py       连接管理（Database）+ 查询/执行/事务 + 全局单例
 """
+import hashlib
 import logging
 import os
 import re
 import threading
 import time
 import weakref
+from datetime import datetime
 from contextlib import contextmanager
 from threading import local
 
@@ -51,6 +53,7 @@ from framework.paths import home_dir
 from .dialect import (
     _replace_now,
     _translate_sql_for_mysql,
+    _translate_sql_for_postgres,
     _translate_sql_for_sqlite,
     escape_mysql_literal_percent,
 )
@@ -148,6 +151,8 @@ class Database(DatabaseConnMixin):
     def __init__(self, config: dict):
         self.config = config
         self.db_type = config.get('type', 'sqlite').lower()
+        if self.db_type == 'pgsql':
+            self.db_type = 'postgres'
         self._local = local()
         # SQLite 连接登记表：线程本地连接在 Database 被回收 / 进程退出时统一关闭，
         # 否则 sqlite3 在 dealloc 时抛 ResourceWarning: unclosed database，
@@ -184,6 +189,8 @@ class Database(DatabaseConnMixin):
 
         if self.db_type == 'mysql':
             self._init_mysql()
+        elif self.db_type == 'postgres':
+            self._init_postgres()
         else:
             # 启动警告：SQLite 模式下配置了 MySQL 字段，字段将被忽略
             mysql_only = ['host', 'port', 'user', 'password']
@@ -206,6 +213,8 @@ class Database(DatabaseConnMixin):
         """按当前方言翻译 SQL（查询类语句）"""
         if self.db_type == 'sqlite':
             return _translate_sql_for_sqlite(sql)
+        if self.db_type == 'postgres':
+            return _translate_sql_for_postgres(sql)
         return _translate_sql_for_mysql(sql)
 
     def _translate_write_sql(self, sql: str, params=None):
@@ -248,9 +257,10 @@ class Database(DatabaseConnMixin):
                 return list(rows)
             finally:
                 cursor.close()
-                if self.db_type == 'mysql' and not getattr(self._local, 'in_txn', False):
+                if self.db_type in ('mysql', 'postgres') and not getattr(
+                        self._local, 'in_txn', False):
                     # 归还连接池（而非真关闭）；事务内连接被 pin，归还要等 transaction() 统一做
-                    conn.close()
+                    self._return_conn(conn)
         try:
             return self._run_with_reconnect(_do, sql, params)
         except Exception as e:
@@ -272,9 +282,10 @@ class Database(DatabaseConnMixin):
                 return row
             finally:
                 cursor.close()
-                if self.db_type == 'mysql' and not getattr(self._local, 'in_txn', False):
+                if self.db_type in ('mysql', 'postgres') and not getattr(
+                        self._local, 'in_txn', False):
                     # 归还连接池（而非真关闭）；事务内连接被 pin，归还要等 transaction() 统一做
-                    conn.close()
+                    self._return_conn(conn)
         try:
             return self._run_with_reconnect(_do, sql, params)
         except Exception as e:
@@ -303,6 +314,11 @@ class Database(DatabaseConnMixin):
                     self._exec(cursor, sql, params)
                 if self._should_commit():
                     conn.commit()
+                if return_id and self.db_type == 'postgres':
+                    row = cursor.fetchone()
+                    if isinstance(row, dict):
+                        return row.get('id')
+                    return row[0] if row else None
                 return cursor.lastrowid if return_id else cursor.rowcount
             except Exception:
                 if not getattr(self._local, 'in_txn', False):
@@ -313,9 +329,10 @@ class Database(DatabaseConnMixin):
                 raise
             finally:
                 cursor.close()
-                if self.db_type == 'mysql' and not getattr(self._local, 'in_txn', False):
+                if self.db_type in ('mysql', 'postgres') and not getattr(
+                        self._local, 'in_txn', False):
                     # 归还连接池（而非真关闭）；事务内连接被 pin，归还要等 transaction() 统一做
-                    conn.close()
+                    self._return_conn(conn)
 
         try:
             result = self._run_with_reconnect(_do, sql, params)
@@ -367,7 +384,73 @@ class Database(DatabaseConnMixin):
 
     def insert(self, sql: str, params: tuple = None) -> int:
         """插入并返回自增 ID"""
+        if self.db_type == 'postgres' and 'returning' not in sql.lower():
+            sql = sql.rstrip().rstrip(';') + ' RETURNING id'
         return self._write(sql, params, return_id=True)
+
+    # ── 原生二进制图片存储（不做 base64） ─────────────────────────
+
+    _IMAGE_TABLE = 'framework_images'
+
+    def _ensure_image_store(self):
+        if getattr(self, '_image_store_ready', False):
+            return
+        ddl = (
+            "CREATE TABLE IF NOT EXISTS framework_images ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "image_key VARCHAR(128) NOT NULL UNIQUE, "
+            "mime VARCHAR(64) NOT NULL DEFAULT '', "
+            "filename VARCHAR(255) NOT NULL DEFAULT '', "
+            "size INTEGER NOT NULL DEFAULT 0, "
+            "data BLOB, "
+            "created_at VARCHAR(32) NOT NULL DEFAULT '')")
+        if self.db_type == 'mysql':
+            ddl = ddl.replace('BLOB', 'LONGBLOB')
+        elif self.db_type == 'postgres':
+            ddl = ddl.replace('BLOB', 'BYTEA')
+        self.execute(ddl)
+        self._image_store_ready = True
+
+    def save_image(self, data: bytes, *, image_key: str = None,
+                   mime: str = '', filename: str = '') -> str:
+        """把图片二进制直接存入 DB，返回图片键（默认内容 sha256）。"""
+        if isinstance(data, str):
+            raise TypeError('save_image 需要 bytes，不要传 base64 字符串')
+        data = bytes(data)
+        key = image_key or hashlib.sha256(data).hexdigest()
+        self._ensure_image_store()
+        now = datetime.now().isoformat(timespec='seconds')
+        with self.transaction():
+            exists = self.query_one(
+                'SELECT id FROM framework_images WHERE image_key = %s', (key,))
+            if exists:
+                self.execute(
+                    'UPDATE framework_images SET mime=%s, filename=%s, size=%s, '
+                    'data=%s, created_at=%s WHERE image_key=%s',
+                    (mime or '', filename or '', len(data), data, now, key))
+            else:
+                self.execute(
+                    'INSERT INTO framework_images '
+                    '(image_key, mime, filename, size, data, created_at) '
+                    'VALUES (%s, %s, %s, %s, %s, %s)',
+                    (key, mime or '', filename or '', len(data), data, now))
+        return key
+
+    def load_image(self, image_key: str):
+        """按 key 读取图片，返回 dict（data 为 bytes），不存在返回 None。"""
+        self._ensure_image_store()
+        row = self.query_one(
+            'SELECT image_key, mime, filename, size, data, created_at '
+            'FROM framework_images WHERE image_key = %s', (image_key,))
+        if not row:
+            return None
+        return dict(row)
+
+    def delete_image(self, image_key: str) -> bool:
+        self._ensure_image_store()
+        return self.execute(
+            'DELETE FROM framework_images WHERE image_key = %s',
+            (image_key,)) > 0
 
     def get_connection(self):
         """获取原始连接（高级用法）"""
@@ -417,16 +500,16 @@ class Database(DatabaseConnMixin):
             return
         if conn is None:
             conn = self._get_conn()
-            borrowed = self.db_type == 'mysql'  # 池借出的连接需归还
+            borrowed = self.db_type in ('mysql', 'postgres')  # 池借出的连接需归还
         else:
             borrowed = False
-        if self.db_type == 'mysql':
+        if self.db_type in ('mysql', 'postgres'):
             # 事务连接会被 pin 到事务结束；死连接一旦 pin 住，整段事务全失败，
             # 所以这里**强制**做一次存活检测（不像普通借出那样按空闲时长跳过）。
             # 旧实现用 conn.ping(reconnect=True)，该参数在 pymysql / DBUtils 都已弃用。
             if not self._ping_if_idle(conn, force=True):
                 try:
-                    conn.close()        # 归还即丢弃失效连接
+                    self._return_conn(conn)  # 归还即丢弃失效连接
                 except Exception as _exc:
                     logger.debug('[transaction] 捕获异常后按降级路径继续: %s', _exc)
                 conn = self._get_conn()
@@ -438,6 +521,8 @@ class Database(DatabaseConnMixin):
         try:
             if self.db_type == 'mysql':
                 _set_autocommit(conn, False)
+            elif self.db_type == 'postgres':
+                conn.autocommit = False
             else:
                 conn.execute('BEGIN')
             yield conn
@@ -456,14 +541,17 @@ class Database(DatabaseConnMixin):
             self._local.in_txn = False
             self._local.txn_conn = None
             self._local.txn_depth = 0
-            if self.db_type == 'mysql':
+            if self.db_type in ('mysql', 'postgres'):
                 try:
-                    _set_autocommit(conn, True)
+                    if self.db_type == 'mysql':
+                        _set_autocommit(conn, True)
+                    else:
+                        conn.autocommit = True
                 except Exception as _exc:
                     logger.debug('[transaction] 捕获异常后按降级路径继续: %s', _exc)
                 if borrowed:
                     try:
-                        conn.close()  # 归还连接池
+                        self._return_conn(conn)  # 归还连接池
                     except Exception as _exc:
                         logger.debug('[transaction] 捕获异常后按降级路径继续: %s', _exc)
             # SQLite 线程本地连接不关闭，交给后续复用
@@ -514,11 +602,12 @@ class Database(DatabaseConnMixin):
         #          佛祖保佑             永无BUG
 
         tables, columns = set(), {}
-        if self.db_type == 'mysql':
+        if self.db_type in ('mysql', 'postgres'):
             try:
+                schema_expr = 'DATABASE()' if self.db_type == 'mysql' else 'current_schema()'
                 rows = self.query(
-                    "SELECT table_name AS tbl, column_name AS col "
-                    "FROM information_schema.columns WHERE table_schema = DATABASE()")
+                    f"SELECT table_name AS tbl, column_name AS col "
+                    f"FROM information_schema.columns WHERE table_schema = {schema_expr}")
                 for r in rows:
                     t = r.get('tbl') or r.get('table_name')
                     if t is None:
@@ -637,6 +726,11 @@ class Database(DatabaseConnMixin):
     def _table_info_uncached(self, table_name: str) -> list:
         if self.db_type == 'sqlite':
             return self.query(f"PRAGMA table_info({table_name})")
+        if self.db_type == 'postgres':
+            return self.query(
+                "SELECT column_name AS name FROM information_schema.columns "
+                "WHERE table_schema = current_schema() AND table_name = %s",
+                (table_name,))
         return self.query(f"SHOW COLUMNS FROM {table_name}")
 
     def table_exists(self, table_name: str) -> bool:

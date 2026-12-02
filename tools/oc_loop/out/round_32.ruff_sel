@@ -1,0 +1,60 @@
+I001 [*] Import block is un-sorted or un-formatted
+ --> run_tests.py:1:1
+  |
+1 | / import subprocess
+2 | | import sys
+  | |__________^
+3 |   result = subprocess.run(
+4 |       [sys.executable, '-m', 'pytest', 'tests/test_p1_password_hashing.py', 'tests/test_p1_login_rate_limiting.py', '-q'],
+  |
+help: Organize imports
+  |
+2 | import sys
+3 +
+4 | result = subprocess.run(
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_p1_login_rate_limiting.py:9:1
+   |
+ 7 |   本测试通过检查源码存在性与配置常数来验证率限机制已就位。
+ 8 |   """
+ 9 | / import sys
+10 | | import os
+11 | | import re
+   | |_________^
+12 |
+13 |   ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+   |
+help: Organize imports
+   |
+8  | """
+   - import sys
+9  | import os
+10 | import re
+11 + import sys
+12 |
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> tests\test_p1_password_hashing.py:7:1
+   |
+ 5 |   若改动修改了哈希方式，本测试会因预期行为不符而报错。
+ 6 |   """
+ 7 | / import sys
+ 8 | | import os
+   | |_________^
+ 9 |
+10 |   ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+   |
+help: Organize imports
+  |
+6 | """
+7 + import os
+8 | import sys
+  - import os
+9 |
+  |
+
+Found 3 errors.
+[*] 3 fixable with `--fix`.

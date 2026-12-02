@@ -18,6 +18,10 @@
   </header>
 
   <section class="composer">
+    <label>机器人（可选，留空用主机器人）</label>
+    <input id="bot" type="text" placeholder="例如 onebot">
+    <label>QQ 群（选择后直接发群；也可在下方手动输入目标）</label>
+    <select id="groups"><option value="">加载群列表中…</option></select>
     <label>发送目标</label>
     <input id="target" type="text" placeholder="群号或 QQ 号，群聊请加 g: 前缀，例如 g:123456">
     <textarea id="message" rows="2" placeholder="输入要发送到 IM 的消息"></textarea>

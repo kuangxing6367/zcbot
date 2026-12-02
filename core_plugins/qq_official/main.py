@@ -473,17 +473,53 @@ def build_keyboard(buttons) -> dict | None:
     return {'content': {'rows': built_rows}}
 
 
+_AUDIO_EXTS = ('mp3', 'wav', 'ogg', 'flac', 'm4a', 'amr')
+
+
+def _sniff_audio_mime(raw: bytes) -> str:
+    """按文件头嗅探常见音频格式；识别不了返回空串由调用方回落。"""
+    if not raw:
+        return ''
+    head = raw[:16]
+    # MP3：ID3 容器头，或 MPEG 音频帧同步（11 位全 1 + 版本/层位合法）
+    if head.startswith(b'ID3'):
+        return 'audio/mpeg'
+    if len(head) >= 2 and head[0] == 0xFF and (head[1] & 0xE0) == 0xE0:
+        return 'audio/mpeg'
+    if head.startswith(b'RIFF') and raw[8:12] == b'WAVE':
+        return 'audio/wav'
+    if head.startswith(b'OggS'):
+        return 'audio/ogg'
+    if head.startswith(b'fLaC'):
+        return 'audio/flac'
+    # AMR 窄带/宽带
+    if head.startswith(b'#!AMR'):
+        return 'audio/amr'
+    return ''
+
+
 def _mime_for(seg_type: str, raw: bytes, filename: str = '') -> str:
-    """按段类型定上传 mime；图片继续按字节嗅探，其它按类型给默认值。"""
+    """按段类型与真实内容定上传 mime。
+
+    语音段不再无条件写死 audio/silk：QQ 官方侧同样接受 mp3 / wav / ogg 等，
+    内容真是这些格式时必须如实标注，否则服务端按 silk 解码会失败。
+    文件名后缀优先（最可靠），其次嗅探文件头，都认不出才回落 silk
+    （保持旧行为：OneBot 的 record 默认就是 silk）。
+    """
     if seg_type == 'image':
         return _sniff_image_mime(raw)
     if seg_type == 'video':
         return 'video/mp4'
+    ext = (filename.rsplit('.', 1)[-1] if '.' in filename else '').lower()
+    if ext in _AUDIO_EXTS:
+        # mp3 的规范 mime 是 audio/mpeg；其余沿用 audio/<ext>
+        return 'audio/mpeg' if ext == 'mp3' else f'audio/{ext}'
+    sniffed = _sniff_audio_mime(raw)
+    if sniffed:
+        # mp3 的 mime 官方用 audio/mpeg，不是 audio/mp3
+        return sniffed
     if seg_type in ('record', 'voice'):
         return 'audio/silk'
-    ext = (filename.rsplit('.', 1)[-1] if '.' in filename else '').lower()
-    if ext in ('mp3', 'wav', 'ogg', 'flac', 'm4a', 'amr'):
-        return f'audio/{ext}'
     return 'application/octet-stream'
 
 
@@ -493,6 +529,13 @@ def _media_name(seg_type: str, mime: str, filename: str = '') -> str:
         return filename
     if seg_type == 'image':
         return _image_filename(mime)
+    # 语音后缀必须与 mime 一致：服务端按后缀判定类型，
+    # audio/mpeg 配 file.silk 会让 mp3 被当 silk 解码。
+    if seg_type in ('record', 'voice') and mime.startswith('audio/'):
+        subtype = mime.split('/', 1)[1]
+        # audio/mpeg → mp3，其余子类型直接作后缀
+        ext = 'mp3' if subtype == 'mpeg' else subtype
+        return f'file.{ext}'
     return f'file.{_MEDIA_EXT.get(seg_type, "bin")}'
 
 

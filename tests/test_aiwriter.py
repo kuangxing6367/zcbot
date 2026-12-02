@@ -352,6 +352,20 @@ def test_session_append_and_build_messages():
     assert len(msgs) == 6
 
 
+def test_context_usage_estimation():
+    d = tempfile.mkdtemp(prefix="aiwriter_ctx_")
+    store = aw_session.SessionStore(
+        os.path.join(d, "s.json"), context_window=1000)
+    store.append_turn("k", "中文一次", "ok")
+    usage = store.context_usage("k")
+    assert usage['turns'] == 2
+    assert usage['chars'] > 0
+    assert usage['tokens'] > 0
+    assert usage['limit'] == 1000
+    assert 0 < usage['ratio'] < 1
+    assert usage['threshold_chars'] == store.max_chars
+
+
 def test_session_compaction_with_injected_summarizer():
     d = tempfile.mkdtemp(prefix="aiwriter_sess2_")
     store = aw_session.SessionStore(os.path.join(d, "s.json"), keep_turns=1, max_chars=200)

@@ -4,6 +4,7 @@
 import asyncio
 import os
 import subprocess
+import sys
 
 from .command import terminal_commands
 
@@ -35,8 +36,8 @@ def register(fw):
                     ws_server = fw.services.get('ws_server')
                     if ws_server and hasattr(ws_server, 'get_connected_bots'):
                         bots = ws_server.get_connected_bots()
-            except Exception:
-                pass
+            except Exception as e:
+                print(f"获取状态时出现错误: {e}", file=sys.stderr)
 
             # 统计信息
             try:

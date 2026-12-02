@@ -1,6 +1,7 @@
 """PluginContext 同步/异步数据库操作与连接池（自 ctx.py 剥离的 mixin）"""
 import asyncio
 import logging
+from contextlib import contextmanager
 
 logger = logging.getLogger('zcbot')
 
@@ -56,7 +57,7 @@ class PluginDatabaseMixin:
 
     def db_connection(self):
         """
-        获取一个数据库连接（高级用法）
+        获取一个数据库连接（高级用法，单进程专用）
         池模式下调用方 close() 会自动归还连接到池中
         适用于事务或多条连续操作：
 
@@ -71,8 +72,29 @@ class PluginDatabaseMixin:
             finally:
                 cursor.close()
                 conn.close()  # 归还到池
+
+        注意：双进程（dual_process）模式下 RemoteDatabase 不支持真实连接，
+        本方法会抛 NotImplementedError；跨进程一致的写法请用 ``ctx.db_transaction()``。
         """
         return self._db.get_connection()
+
+    @contextmanager
+    def db_transaction(self, conn=None):
+        """插件事务入口，单进程与双进程都可用。
+
+            with ctx.db_transaction():
+                ctx.db_execute(...)
+                ctx.db_insert(...)
+
+        正常退出提交，块内抛异常自动回滚；底层委托 ``db.transaction()``，
+        双进程模式会把块内调用固定到核心进程同一事务连接上。
+        """
+        self._journal('db_transaction', 'enter')
+        try:
+            with self._db.transaction(conn=conn) as tx_conn:
+                yield tx_conn
+        finally:
+            self._journal('db_transaction', 'exit')
 
     # ---- 异步数据库操作（不阻塞事件循环，async handler 推荐使用）----
 
@@ -106,3 +128,79 @@ class PluginDatabaseMixin:
     def db_pool_status(self) -> dict:
         """获取连接池状态信息"""
         return self._db.pool_status
+
+
+class _PluginDbProxy:
+    """插件侧只读能力代理。
+
+    只暴露查询 / 写入 / 事务 / 建表 / 状态能力，不暴露 ``close`` / ``shutdown`` /
+    ``get_connection`` / ``_db`` 等生命周期与原始连接接口，避免插件误关共享连接池。
+    """
+
+    __slots__ = ('_PluginDbProxy__owner',)
+
+    def __init__(self, owner):
+        self.__owner = owner
+
+    def query(self, sql: str, params: tuple = None) -> list:
+        return self.__owner.db_query(sql, params)
+
+    def query_one(self, sql: str, params: tuple = None) -> dict:
+        return self.__owner.db_query_one(sql, params)
+
+    def execute(self, sql: str, params: tuple = None) -> int:
+        return self.__owner.db_execute(sql, params)
+
+    def execute_many(self, sql: str, params_list: list) -> int:
+        return self.__owner.db_execute_many(sql, params_list)
+
+    def insert(self, sql: str, params: tuple = None) -> int:
+        return self.__owner.db_insert(sql, params)
+
+    def scalar(self, sql: str, params: tuple = None):
+        return self.__owner._db.scalar(sql, params)
+
+    def exists(self, sql: str, params: tuple = None) -> bool:
+        return self.__owner._db.exists(sql, params)
+
+    def count(self, sql: str, params: tuple = None) -> int:
+        return self.__owner._db.count(sql, params)
+
+    def table_has_column(self, table_name: str, column_name: str) -> bool:
+        return self.__owner._db.table_has_column(table_name, column_name)
+
+    def create_table(self, ddl: str):
+        return self.__owner.create_table(ddl)
+
+    def save_image(self, data: bytes, *, image_key: str = None,
+                   mime: str = '', filename: str = '') -> str:
+        return self.__owner._db.save_image(
+            data, image_key=image_key, mime=mime, filename=filename)
+
+    def load_image(self, image_key: str):
+        return self.__owner._db.load_image(image_key)
+
+    def delete_image(self, image_key: str) -> bool:
+        return self.__owner._db.delete_image(image_key)
+
+    def transaction(self, conn=None):
+        return self.__owner.db_transaction(conn=conn)
+
+    @property
+    def pool_status(self) -> dict:
+        return self.__owner.db_pool_status
+
+    async def query_async(self, sql: str, params: tuple = None) -> list:
+        return await self.__owner.db_query_async(sql, params)
+
+    async def query_one_async(self, sql: str, params: tuple = None) -> dict:
+        return await self.__owner.db_query_one_async(sql, params)
+
+    async def execute_async(self, sql: str, params: tuple = None) -> int:
+        return await self.__owner.db_execute_async(sql, params)
+
+    async def execute_many_async(self, sql: str, params_list: list) -> int:
+        return await self.__owner.db_execute_many_async(sql, params_list)
+
+    async def insert_async(self, sql: str, params: tuple = None) -> int:
+        return await self.__owner.db_insert_async(sql, params)

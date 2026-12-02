@@ -1,0 +1,62 @@
+.xx..................................................................... [ 31%]
+........................................................................ [ 62%]
+.............................F
+================================== FAILURES ===================================
+___ test_non_short_sync_handler_timeout_becomes_none_without_blocking_next ____
+
+hook_registry = <framework.hooks.HookRegistry object at 0x000002276D571F50>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x000002276C435D10>
+
+    def test_non_short_sync_handler_timeout_becomes_none_without_blocking_next(hook_registry, caplog):
+        """超时只记 WARNING 并按 None 处理，不能挡住后面的 handler。"""
+        hooks = hook_registry
+        hooks._SYNC_HOOK_TIMEOUT = 0.05
+        seen = []
+    
+        def slow(event):
+            time.sleep(0.4)
+    
+        def later(event):
+            seen.append('later')
+    
+        hooks.register(HookPoints.ACTION_AFTER, 'evil:slow', slow, priority=10)
+        hooks.register(HookPoints.ACTION_AFTER, 'core:later', later, priority=20)
+    
+        results = hooks.trigger_sync(HookPoints.ACTION_AFTER, 'a')
+    
+        assert seen == ['later'], seen
+        assert results == [None, None], results
+>       assert any(r.levelname == 'WARNING' and '超时' in r.message for r in caplog.records)
+E       assert False
+E        +  where False = any(<generator object test_non_short_sync_handler_timeout_becomes_none_without_blocking_next.<locals>.<genexpr> at 0x000002276D4F32A0>)
+
+tests\test_hook_sync_executor.py:144: AssertionError
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_y3cvnpb4\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_hook_sync_executor.py::test_non_short_sync_handler_timeout_becomes_none_without_blocking_next
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 171 passed, 1548 deselected, 2 xfailed, 13 warnings in 35.77s

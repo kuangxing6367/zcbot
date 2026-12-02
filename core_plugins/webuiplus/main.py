@@ -249,25 +249,94 @@ def view_config_put():
     return _json(result if ok else result, code=0 if ok else 1)
 
 
+def _collect_groups(bot=None, include_remote=True):
+    """汇总可见群：本地捕获/群资料库 + OneBot get_group_list。"""
+    ctx = _state['ctx']
+    groups = {}
+    with _state['lock']:
+        aliases = dict(_state['config'].get('aliases') or {})
+        for m in _state['messages']:
+            gid = str(m.get('group_id') or '')
+            if not gid:
+                continue
+            groups.setdefault(gid, {
+                'group_id': gid,
+                'group_name': aliases.get(gid, ''),
+                'bot': m.get('bot') or '',
+                'source': 'captured',
+            })
+    if ctx is not None:
+        try:
+            db = getattr(ctx, '_db', None)
+            if db is not None:
+                for row in db.query(
+                        'SELECT group_id, group_name FROM groups_info'):
+                    gid = str(row.get('group_id') or '')
+                    if not gid:
+                        continue
+                    item = groups.setdefault(gid, {
+                        'group_id': gid, 'group_name': '', 'bot': '',
+                        'source': 'groups_info'})
+                    item['group_name'] = item['group_name'] or str(
+                        row.get('group_name') or '')
+        except Exception as e:
+            logger.debug(f'[WebUIplus] 读取群资料失败: {e}')
+        if include_remote:
+            try:
+                res = ctx.api('get_group_list', bot=bot or None)
+                rows = res.get('data') if isinstance(res, dict) else res
+                if isinstance(res, dict) and not isinstance(rows, list):
+                    rows = res.get('groups') or res.get('list') or []
+                if isinstance(rows, list):
+                    for row in rows:
+                        if not isinstance(row, dict):
+                            continue
+                        gid = str(row.get('group_id') or row.get('group_openid') or '')
+                        if not gid:
+                            continue
+                        item = groups.setdefault(gid, {
+                            'group_id': gid, 'group_name': '', 'bot': bot or '',
+                            'source': 'onebot'})
+                        item['group_name'] = item['group_name'] or str(
+                            row.get('group_name') or row.get('name') or '')
+            except Exception as e:
+                logger.debug(f'[WebUIplus] OneBot 群列表不可用: {e}')
+    return groups
+
+
+def view_groups():
+    from flask import request
+    bot = request.args.get('bot') or None
+    groups = _collect_groups(bot=bot, include_remote=True)
+    return _json(sorted(groups.values(), key=lambda x: x['group_id']))
+
+
 def view_send():
     from flask import request
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         return _json('请求体必须是 JSON 对象', code=1), 400
+    admin = getattr(request, 'admin', None) or {}
+    if admin.get('role') != 'super':
+        return _json('从面板发送 IM 消息需要超级管理员权限', code=403), 403
     user_id = body.get('user_id')
-    group_id = body.get('group_id')
+    group_id = str(body.get('group_id')) if body.get('group_id') is not None else None
     message = body.get('message')
     if not isinstance(message, str) or not message.strip() or len(message) > MAX_TEXT_CHARS:
         return _json(f'message 必须是 1~{MAX_TEXT_CHARS} 字符的文本', code=1), 400
     if user_id is None and group_id is None:
         return _json('必须提供 user_id 或 group_id', code=1), 400
+    bot = body.get('bot') or None
+    if group_id is not None:
+        visible = _collect_groups(bot=bot, include_remote=True)
+        if group_id not in visible:
+            return _json('群不在可见群列表中，拒绝发送', code=403), 403
     ctx = _state['ctx']
     if ctx is None:
         return _json('插件尚未就绪', code=1), 503
     try:
         result = ctx.send_msg(user_id=user_id, group_id=group_id,
-                              message=message.strip(),
-                              bot=body.get('bot') or None)
+                              message=message.strip(), bot=bot)
         return _json({'sent': True, 'result': result}), 200
     except Exception as e:
         logger.warning(f'[WebUIplus] 发消息失败: {e}')
@@ -309,11 +378,14 @@ def register(ctx):
                      description='读取 WebUIplus 布局与主题配置')
     ctx.register_api('/api/webuiplus/config', view_config_put, methods=['PUT'],
                      description='保存 WebUIplus 配置')
+    ctx.register_api('/api/webuiplus/groups', view_groups, methods=['GET'],
+                     description='WebUIplus 可见 IM 群列表')
     ctx.register_api('/api/webuiplus/send', view_send, methods=['POST'],
-                     description='从 WebUI 发送消息到 IM')
+                     description='从 WebUI 发送消息到 IM（超管）')
     ctx.register_api('/api/webuiplus/media/<path:filename>', view_media,
                      methods=['GET'], description='读取已落盘的图片')
     ctx.webui(title='WebUIplus', entry='index.html', icon='◇', order=60, sidebar=True)
+    ctx.webui(title='黑匣子', entry='blackbox.html', icon='◫', order=61, sidebar=True)
     ctx.log(f'[WebUIplus] 已注册，数据目录: {data_dir}')
 
 

@@ -34,6 +34,12 @@ import threading
 
 logger = logging.getLogger('zcbot')
 
+
+class PluginRegistrationError(RuntimeError):
+    """strict 模式下装饰器注册失败。"""
+    pass
+
+
 # module_name -> [(kind, kwargs, handler_or_None), ...]
 _PENDING = {}
 _PENDING_LOCK = threading.Lock()
@@ -58,7 +64,21 @@ def _record(kind, handler, **kwargs):
         _PENDING.setdefault(mod, []).append((kind, kwargs, handler))
 
 
-def _apply(kind, kwargs, handler, ctx):
+def _handler_name(handler):
+    if handler is None:
+        return '<call>'
+    return getattr(handler, '__qualname__',
+                   getattr(handler, '__name__', repr(handler)))
+
+
+def _apply(kind, kwargs, handler, ctx, entries):
+    entry = {
+        'kind': kind,
+        'handler': _handler_name(handler),
+        'module': getattr(handler, '__module__', '') or '',
+        'ok': False,
+        'error': None,
+    }
     try:
         if kind == 'command':
             ctx.command(handler=handler, **kwargs)
@@ -83,25 +103,67 @@ def _apply(kind, kwargs, handler, ctx):
         elif kind == 'user_extension':
             ctx.register_user_extension(handler=handler, **kwargs)
         else:
-            logger.warning(f"未知插件注册类型: {kind}")
+            entry['error'] = f'未知注册类型: {kind}'
+            logger.warning(entry['error'])
     except Exception as e:
+        entry['error'] = f'{type(e).__name__}: {e}'
         logger.warning(f"插件装饰器注册失败（{kind}）: {e}")
+    else:
+        if entry['error'] is None:
+            entry['ok'] = True
+    entries.append(entry)
+    return entry
 
 
-def flush(module_name, ctx):
+def flush(module_name, ctx, strict=False):
     """把某插件模块的待应用注册项落到 ctx（框架在 ``register(ctx)`` 时调用，内部 API）。
 
     匹配 module_name 本身及其子模块（如 ``plugin_foo.sub``），避免多文件插件漏注册；
     已应用的项会从待注册表移除，重载时重新导入会再次登记、再次应用，不会重复累积。
+
+    返回结构化报告：``{'module', 'total', 'applied', 'failed', 'failed_count'}``，
+    其中 ``failed`` 为失败条目列表。报告同时写入 ``ctx._registration_report`` /
+    ``ctx._registration_errors``。默认只记 WARNING；``strict=True`` 时收集完全部
+    条目后抛 :class:`PluginRegistrationError`。
     """
     with _PENDING_LOCK:
         matched = {k: v for k, v in _PENDING.items()
                    if k == module_name or k.startswith(module_name + '.')}
         for k in matched:
             del _PENDING[k]
+    entries = []
     for items in matched.values():
         for kind, kwargs, handler in items:
-            _apply(kind, kwargs, handler, ctx)
+            _apply(kind, kwargs, handler, ctx, entries)
+    report = {
+        'module': module_name,
+        'total': len(entries),
+        'applied': sum(1 for e in entries if e['ok']),
+        'failed': [e for e in entries if not e['ok']],
+    }
+    report['failed_count'] = len(report['failed'])
+    try:
+        from framework.blackbox import record as _bb_record
+        _bb_record('load_ctx', plugin=module_name, fn='flush',
+                   msg=f"total={report['total']} applied={report['applied']} "
+                       f"failed={report['failed_count']}")
+        for e in report['failed']:
+            _bb_record('load_ctx', plugin=module_name, fn='registration_failed',
+                       msg=f"{e['kind']}/{e['handler']}: {e['error']}")
+    except Exception:
+        logger.debug('写黑匣子注册报告失败', exc_info=True)
+    for attr, value in (('_registration_report', report),
+                        ('_registration_errors', tuple(report['failed']))):
+        try:
+            setattr(ctx, attr, value)
+        except Exception:
+            logger.debug('写入插件注册报告失败: %s', attr, exc_info=True)
+    if strict and report['failed']:
+        raise PluginRegistrationError(
+            f"插件 {module_name} 装饰器注册失败 {report['failed_count']} 项: "
+            + '; '.join(f"{e['kind']}/{e['handler']}: {e['error']}"
+                        for e in report['failed']))
+    return report
 
 
 def has_pending(module_name) -> bool:

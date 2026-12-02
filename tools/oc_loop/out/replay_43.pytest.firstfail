@@ -1,0 +1,43 @@
+.....xx...ssssssssssssssssssssssssssssssssssssssssssssss................ [  3%]
+........................................................................ [  7%]
+............................................F
+================================== FAILURES ===================================
+_______________ test_outbound_guard_retry_contract_is_untouched _______________
+
+    def test_outbound_guard_retry_contract_is_untouched():
+        src = (ROOT / 'framework' / 'messaging' / 'outbound_guard.py').read_text(
+            encoding='utf-8')
+        assert 'RETRYABLE_RETCODES = frozenset({-3})' in src
+>       assert 'except (TimeoutError, asyncio.TimeoutError)' in src
+E       assert 'except (TimeoutError, asyncio.TimeoutError)' in '"""\n出站闸门（Outbound Guard）\n==========================\n入站守卫（inbound_guard.py）管"进来的消息会不会被重复处理"，本模块管对称的另一半：\n\n  1. **发...次重试（{action}）: {reason}")\n\n\n# 模块级单例：Framework 启动时 configure(self.config.get(\'outbound\'))\ngate = OutboundGate()\n'
+
+tests\test_adapter_retcodes.py:148: AssertionError
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_v2hvu_y4\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_adapter_retcodes.py::test_outbound_guard_retry_contract_is_untouched
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 140 passed, 46 skipped, 2 xfailed, 13 warnings in 16.86s

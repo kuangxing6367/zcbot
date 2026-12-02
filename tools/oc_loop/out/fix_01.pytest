@@ -1,0 +1,253 @@
+.....xx................................................................. [  4%]
+........................................................................ [  8%]
+........................................................................ [ 13%]
+........................................................................ [ 17%]
+........................................................................ [ 21%]
+......................................................--- Logging error ---
+Call stack:
+.  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+................. [ 26%]
+.....s.Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：========================================================================\n[配置文件语法错误] 框架未启动，请修复后重启\n  配置文件: C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-352\\test_config_error_crash_count_0\\config.yaml\n  错误位置: 第 8 行，第 1 列\n  YAML 报错: while parsing a flow node\nexpected the node content, but found \'<stream end>\'\n  in "<unicode string>", line 8, column 1:\n    \n    ^\n  原文副本: C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-352\\test_config_error_crash_count_0\\config.yaml.broken.20261128-222351\n  出错位置前后 2 行原文（> 标出问题行）:\n         1 | framework:\n         2 |   crash:\n         3 |     enabled: true\n         4 |     safe_mode: false\n         5 |     max_restarts: 2\n  原配置文件未被修改；修复后可用 python -m framework.config --check <path> 复核。\n========================================================================'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+................................................................. [ 30%]
+........................................................................ [ 34%]
+.--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该告警在 10s 内重复 2 次：数据库自动备份未完成（auto）：快照 324.0 KB 超过上限 0.1 KB，已暂停备份。确认库体积正常后可调大 database.backup.refuse_above_mb，或临时置 allow_large=true。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该告警在 10s 内重复 2 次：数据库自动备份未完成（auto）：快照 324.0 KB 超过上限 0.1 KB，已暂停备份。确认库体积正常后可调大 database.backup.refuse_above_mb，或临时置 allow_large=true。'
+Arguments: ()
+--- Logging error ---
+.Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+...................................................................... [ 39%]
+.......................................--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+.  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\ipc\ipc_server.py", line 83, in _accept_loop
+    logger.info(f"IPC 宿主已连接: {self.address}")
+Message: "IPC 宿主已连接: ('127.0.0.1', 61395)"
+Arguments: ()
+....s.................--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+.Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。'
+Arguments: ()
+......... [ 43%]
+........................................................................ [ 47%]
+............................................s........................... [ 52%]
+.....................--- Logging error ---
+Message: 'IPC 连接关闭（对端断开）: '
+Arguments: ()
+.--- Logging error ---
+.................................................. [ 56%]
+........................................................................ [ 61%]
+.............................................................--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+.  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该告警在 10s 内重复 2 次：事件循环恢复：本次阻塞约 400ms。若频繁出现，检查插件里的同步网络请求 / 大循环 / 阻塞 IO。'
+Arguments: ()
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+.......... [ 65%]
+........................................................................ [ 69%]
+........................................................................ [ 74%]
+........................................................................ [ 78%]
+........................................................................ [ 82%]
+........................................................................ [ 87%]
+.......--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\loader\runtime.py", line 145, in monitor
+    logger.warning(
+Message: '[内存监控] 进程内存 957.0MB 持续超过警戒线 (512MB)，请排查插件泄漏（该阈值是整进程，与单插件上限 64MB 无关，可用 plugin.process_warn_mb 调整）'
+Arguments: ()
+................................................................. [ 91%]
+........................................................................ [ 95%]
+...................................................................      [100%]
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_bvklv505\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1646 passed, 3 skipped, 2 xfailed, 13 warnings in 1134.89s (0:18:54)

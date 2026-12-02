@@ -78,6 +78,62 @@ def _safe_priority(value, default: int = 50) -> int:
     return p
 
 
+def _merge_commands_by_handler(plugin_name: str, commands: list) -> list:
+    """把同 handler 的多条命令收敛成可安全落库的列表。
+
+    commands 表以 (plugin_name, handler) 为唯一键，插件给同一处理函数注册
+    多个触发词是常见写法，逐条 UPSERT 会让后一条覆盖前一条的 pattern。
+
+    - 简单触发词：并入首条的 alias（alias 参与路由匹配），保持旧行为。
+    - 正则触发词：alias 只做简单前缀匹配，不能承载正则。沿用 hook 同点位
+      多 handler 的处理约定（`#2/#3` 后缀），给它分配独立 handler 名并保留
+      为单独一行，避免触发词被静默丢弃。
+    """
+    merged = []
+    by_handler = {}
+    used_handlers = {str(c.get('handler_name')) for c in commands
+                     if c.get('handler_name') is not None}
+    for c in commands:
+        h = c.get('handler_name')
+        if h is None:
+            merged.append(c)
+            continue
+        if h not in by_handler:
+            new_c = dict(c)
+            by_handler[h] = new_c
+            merged.append(new_c)
+            continue
+        primary = by_handler[h]
+        extra = (c.get('pattern') or '').strip()
+        if not extra:
+            continue
+        if extra.startswith('^') or any(ch in extra for ch in '[](){}*+?|\\$'):
+            suffix = 2
+            candidate = f'{h}#{suffix}'
+            while candidate in used_handlers:
+                suffix += 1
+                candidate = f'{h}#{suffix}'
+            used_handlers.add(candidate)
+            split_c = dict(c)
+            split_c['handler_name'] = candidate
+            by_handler[candidate] = split_c
+            merged.append(split_c)
+            logger.info(
+                f"[{plugin_name}] 正则触发词 {extra!r} 与 {primary.get('pattern')!r} "
+                f"共用 handler {h!r}，已拆为独立命令 {candidate!r}")
+            continue
+        primary_alias = primary.get('alias')
+        if isinstance(primary_alias, (list, tuple)):
+            aliases = [str(a).strip() for a in primary_alias if str(a).strip()]
+        else:
+            aliases = [a.strip() for a in str(primary_alias or '').split(',')
+                       if a.strip()]
+        if extra not in aliases:
+            aliases.append(extra)
+        primary['alias'] = ','.join(aliases)
+    return merged
+
+
 class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, PluginGroupSettingsMixin, PluginConfigMixin, PluginRuntimeMixin, PluginLifecycleMixin, PluginGraphMixin):
     """插件加载器，管理插件生命周期"""
     # 【踩坑保佑】v1.3.2 插件支持原生相对导入
@@ -322,7 +378,14 @@ class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, P
         # 未使用装饰器 API 的旧插件：该模块待注册表为空，flush 为空操作，无副作用。
         try:
             from framework.plugin import flush as _flush_plugin
-            _flush_plugin(module.__name__, ctx)
+            _report = _flush_plugin(module.__name__, ctx)
+            _failed = _report.get('failed', []) if isinstance(_report, dict) else []
+            if _failed:
+                _detail = '; '.join(
+                    f"{e.get('kind')}/{e.get('handler')}: {e.get('error')}"
+                    for e in _failed[:3])
+                logger.warning(
+                    f"[{plugin_name}] 装饰器注册失败 {len(_failed)} 项: {_detail}")
         except Exception as e:
             logger.warning(f"[{plugin_name}] 插件装饰器 flush 失败: {e}")
 
@@ -451,6 +514,13 @@ class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, P
                 logger.error(
                     f"[{plugin_name}] 读取命令用户覆盖失败，跳过本次同步: {e}")
                 return
+
+            # 同一 handler 注册多条 pattern 时，commands 表的唯一键是
+            # (plugin_name, handler)，逐条 UPSERT 会让后一条覆盖前一条、触发词静默失效。
+            # 按 handler 合并：主 pattern 取第一条，其余作为 alias 参与路由匹配。
+            # 正则 pattern 不能塞进 alias（alias 只走简单前缀匹配），跳过并告警。
+            if commands:
+                commands = _merge_commands_by_handler(plugin_name, commands)
 
             # INSERT ... ON DUPLICATE KEY UPDATE 保持 ID 不变
             if commands:

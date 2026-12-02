@@ -180,6 +180,27 @@ def test_register_exposes_service_even_when_backend_init_fails(main, monkeypatch
     assert ctx.commands == ['/render_card', '/render_text']
 
 
+def test_status_view_hides_asset_prompt_outside_image_section(main, monkeypatch):
+    def fake_status():
+        return {
+            'backend': 'pil', 'asset_consent': 'ask', 'native_loaded': False,
+            'error': 'boom',
+            'assets': {'pending_consent': True, 'error': 'missing',
+                       'manual_hint': 'hint', 'download_size_mb': 9},
+        }
+
+    monkeypatch.setattr(main, 'backend_status', fake_status)
+    plain = main._status_view({})
+    assert plain['data']['error'] is None
+    assert plain['data']['assets']['pending_consent'] is False
+    assert plain['data']['assets']['manual_hint'] is None
+
+    image = main._status_view({'section': 'image'})
+    assert image['data']['error'] == 'boom'
+    assert image['data']['assets']['pending_consent'] is True
+    assert image['data']['assets']['download_size_mb'] == 9
+
+
 def test_on_unload_removes_registered_service(main, monkeypatch):
     monkeypatch.setattr(main, '_resolve_backend', lambda *args, **kwargs: None)
     ctx = _FakeCtx()

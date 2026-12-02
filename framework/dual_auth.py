@@ -14,7 +14,7 @@
 避免误伤本机/局域网内的真实管理员与扫描器自查。
 
 状态说明：
-  - nonce 缓存：IP -> {nonce, expires_at}，内存存储，到期自动清理
+  - nonce 缓存：IP -> [{nonce, expires_at}, ...]，同一 IP 的多次探针各自保留，到期自动清理
   - 风险 IP：发送过探针请求的 IP（仅观察，不阻断）
   - 黑名单：触发恶意条件的 IP（持久化，可设置过期时间，可由超管手动解封）
   - 白名单：跳过所有检查的受信 IP
@@ -31,6 +31,12 @@ logger = logging.getLogger('zcbot')
 
 # nonce 缓存上限：超过后清理过期条目并剔除最老一半（防内存无限增长）
 _MAX_NONCE_CACHE = 10000
+
+# 风险 IP 观察表上限：仅观察不阻断，超过后按最后探针时间淘汰（与登录失败表同口径）
+_MAX_RISK_IPS = 4096
+
+# 内存黑名单缓存上限：持久化记录在数据库，超过后淘汰最老条目并回查数据库兜底
+_MAX_BLACKLIST = 4096
 
 # 软封禁来源：弱证据（旧缓存 / 未知路径 / 认证累计失败）触发。
 # 与强证据（读 .env / git / 备份 / 陷阱 / 手动拉黑）区分开：
@@ -101,12 +107,18 @@ class DualRequestAuthSystem:
         sfd = sec.get("success_fake_data")
         self.success_fake_data = sfd if isinstance(sfd, dict) else dict(_DEFAULT_FAKE_DATA)
 
-        # IP -> {"nonce": str, "expires_at": float}
+        # IP -> [{"nonce": str, "expires_at": float}, ...]
+        # 同一 IP 的多次探针各自保留，任一未过期 nonce 均可一次性通过认证
         self._nonce_cache = {}
         # 发送过探针请求的 IP（风险观察）
         self._risk_ips = set()
-        # 内存黑名单缓存：ip -> {"reason": str, "source": str, "expires_at": float|None}
+        # ip -> 最后探针时间，供风险 IP 观察表按时间淘汰
+        self._risk_ip_times = {}
+        # 内存黑名单缓存：ip -> {"reason": str, "source": str, "expires_at": float|None,
+        #                        "banned_at": float}
         self._blacklist = {}
+        # 内存黑名单发生过容量淘汰：库里可能仍有有效记录，检查未命中时需回查
+        self._blacklist_trimmed = False
         self._lock = threading.Lock()
 
         # 启动时从数据库加载已有黑名单
@@ -132,7 +144,10 @@ class DualRequestAuthSystem:
                         'reason': r.get('reason') or '',
                         'source': r.get('source') or 'manual',
                         'expires_at': ts,
+                        'banned_at': now,
                     }
+            with self._lock:
+                self._evict_blacklist(now)
             if self._blacklist:
                 logger.info(f"已加载 {len(self._blacklist)} 条 IP 黑名单")
         except Exception as e:
@@ -199,13 +214,46 @@ class DualRequestAuthSystem:
     def _cleanup_expired(self):
         """清理过期 nonce（调用前需持有锁）；超上限时再剔除最老的一半，防内存无限增长"""
         now = time.time()
-        for ip in [ip for ip, d in self._nonce_cache.items() if d["expires_at"] <= now]:
-            self._nonce_cache.pop(ip, None)
+        for ip in list(self._nonce_cache):
+            entries = [e for e in self._nonce_cache[ip] if e["expires_at"] > now]
+            if entries:
+                self._nonce_cache[ip] = entries
+            else:
+                self._nonce_cache.pop(ip, None)
         if len(self._nonce_cache) > _MAX_NONCE_CACHE:
             sorted_items = sorted(
-                self._nonce_cache.items(), key=lambda kv: kv[1]["expires_at"])
+                self._nonce_cache.items(),
+                key=lambda kv: min(e["expires_at"] for e in kv[1]))
             for ip, _ in sorted_items[:len(sorted_items) // 2]:
                 self._nonce_cache.pop(ip, None)
+
+    def _evict_risk_ips(self, now: float):
+        """须在 self._lock 内调用：风险 IP 观察表按最后探针时间硬截断。"""
+        if len(self._risk_ips) <= _MAX_RISK_IPS:
+            return
+        stale = [ip for ip, ts in self._risk_ip_times.items()
+                 if now - ts >= self.nonce_expiry]
+        for ip in stale:
+            self._risk_ips.discard(ip)
+            self._risk_ip_times.pop(ip, None)
+        while len(self._risk_ips) > _MAX_RISK_IPS and self._risk_ip_times:
+            oldest = min(self._risk_ip_times, key=self._risk_ip_times.get)
+            self._risk_ips.discard(oldest)
+            self._risk_ip_times.pop(oldest, None)
+
+    def _evict_blacklist(self, now: float):
+        """须在 self._lock 内调用：先清过期条目，再按拉黑时间硬截断。"""
+        if len(self._blacklist) <= _MAX_BLACKLIST:
+            return
+        expired = [ip for ip, d in self._blacklist.items()
+                   if d.get('expires_at') is not None and d['expires_at'] <= now]
+        for ip in expired:
+            self._blacklist.pop(ip, None)
+        while len(self._blacklist) > _MAX_BLACKLIST:
+            oldest = min(self._blacklist,
+                         key=lambda ip: self._blacklist[ip].get('banned_at', 0))
+            self._blacklist.pop(oldest, None)
+            self._blacklist_trimmed = True
 
     # ------------------------------------------------------------------
     # 状态查询
@@ -218,20 +266,47 @@ class DualRequestAuthSystem:
         """是否为内网/回环 IP（自动豁免拉黑）"""
         return is_internal_ip(ip)
 
-    def is_blacklisted(self, ip: str) -> bool:
+    def _is_blacklisted_unlocked(self, ip: str) -> bool:
+        """已持有 self._lock 时判断 IP 是否被封禁（含过期自动解封）。
+
+        handle_request 入口的快照检查与实际处理之间有一段无锁窗口；处理链
+        在自己的锁内复查本方法，消除「先检查后执行」的 TOCTOU 缺口。
+        """
         if not self.blacklist_enabled or not ip:
             return False
         if self.is_whitelisted(ip):
             return False
+        entry = self._blacklist.get(ip)
+        if entry is None:
+            return False
+        # 过期自动解封
+        if entry.get('expires_at') is not None and entry['expires_at'] <= time.time():
+            self._blacklist.pop(ip, None)
+            return False
+        return True
+
+    def is_blacklisted(self, ip: str) -> bool:
         with self._lock:
-            entry = self._blacklist.get(ip)
-            if entry is None:
-                return False
-            # 过期自动解封
-            if entry.get('expires_at') is not None and entry['expires_at'] <= time.time():
-                self._blacklist.pop(ip, None)
-                return False
+            hit = self._is_blacklisted_unlocked(ip)
+            trimmed = self._blacklist_trimmed
+        if hit:
             return True
+        # 缓存淘汰过的 IP 仍可能在库中（数据库是持久化源）：只在确实淘汰过时回查，
+        # 正常流量不多一次数据库往返；回查在锁外进行，避免数据库 IO 阻塞认证链。
+        if trimmed and self.db is not None and ip and self.blacklist_enabled \
+                and not self.is_whitelisted(ip):
+            try:
+                row = self.db.query_one(
+                    "SELECT expires_at FROM ip_blacklist WHERE ip = %s", (ip,)
+                )
+            except Exception as e:
+                logger.warning(f"IP 黑名单回查失败 [{ip}]: {e}")
+                return False
+            if row:
+                ts = self._parse_db_time(row.get('expires_at'))
+                if ts is None or ts > time.time():
+                    return True
+        return False
 
     def get_status(self) -> dict:
         """返回当前系统状态（供管理端点展示）"""
@@ -250,7 +325,7 @@ class DualRequestAuthSystem:
                 "risk_ips": sorted(self._risk_ips),
                 "blacklist": [e['ip'] for e in blacklist_entries],
                 "blacklist_details": sorted(blacklist_entries, key=lambda x: x['ip']),
-                "pending_nonces": len(self._nonce_cache),
+                "pending_nonces": sum(len(v) for v in self._nonce_cache.values()),
                 "whitelist_ips": sorted(self.whitelist_ips),
                 "blacklist_enabled": self.blacklist_enabled,
                 "config": {
@@ -309,12 +384,15 @@ class DualRequestAuthSystem:
             return
         if soft and not source.endswith('_soft'):
             source = source + '_soft'
+        now = time.time()
         with self._lock:
             self._blacklist[ip] = {
                 'reason': reason or '',
                 'source': source,
                 'expires_at': expires_at,
+                'banned_at': now,
             }
+            self._evict_blacklist(now)
         self._db_blacklist(ip, reason or '', source, self._fmt_expires(expires_at))
         tag = '软封禁' if source in SOFT_BAN_SOURCES else '黑名单'
         if expires_at:
@@ -359,6 +437,7 @@ class DualRequestAuthSystem:
             existed = ip in self._blacklist
             self._blacklist.pop(ip, None)
             self._risk_ips.discard(ip)
+            self._risk_ip_times.pop(ip, None)
             self._nonce_cache.pop(ip, None)
         if existed or True:
             self._db_unblacklist(ip)
@@ -422,12 +501,18 @@ class DualRequestAuthSystem:
         """处理探针请求：下发 nonce 并标记风险 IP"""
         nonce = self._gen_nonce()
         with self._lock:
+            # 锁内复查黑名单，堵住 handle_request 快照检查后的 TOCTOU 窗口
+            if self._is_blacklisted_unlocked(ip):
+                return 403, {"code": 403, "msg": "访问被拒绝"}
             self._cleanup_expired()
-            self._nonce_cache[ip] = {
+            now = time.time()
+            self._nonce_cache.setdefault(ip, []).append({
                 "nonce": nonce,
-                "expires_at": time.time() + self.nonce_expiry,
-            }
+                "expires_at": now + self.nonce_expiry,
+            })
             self._risk_ips.add(ip)
+            self._risk_ip_times[ip] = now
+            self._evict_risk_ips(now)
         logger.info(f"[双请求认证] 探针请求，已向风险 IP 下发 nonce: {ip}")
         return 200, {
             "code": 200,
@@ -440,11 +525,17 @@ class DualRequestAuthSystem:
         """处理真实认证请求：校验 nonce（一次性）与 IP 绑定"""
         valid = False
         with self._lock:
+            # 锁内复查黑名单，堵住 handle_request 快照检查后的 TOCTOU 窗口
+            if self._is_blacklisted_unlocked(ip):
+                return 403, {"code": 403, "msg": "访问被拒绝"}
             self._cleanup_expired()
-            entry = self._nonce_cache.get(ip)
-            if nonce and entry and entry["nonce"] == nonce:
-                # 一次性：校验通过后立即删除，防止重放
-                self._nonce_cache.pop(ip, None)
+            entries = self._nonce_cache.get(ip, [])
+            matched = next((e for e in entries if nonce and e["nonce"] == nonce), None)
+            if matched is not None:
+                # 一次性：只删除命中的 nonce，同 IP 其他探针的 nonce 仍有效
+                entries.remove(matched)
+                if not entries:
+                    self._nonce_cache.pop(ip, None)
                 valid = True
 
         if not valid:

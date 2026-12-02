@@ -1,0 +1,27 @@
+...........s...s.......................                                  [100%]
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_c8g_iake\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+37 passed, 2 skipped, 1875 deselected, 13 warnings in 29.14s

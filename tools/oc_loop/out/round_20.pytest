@@ -1,0 +1,43 @@
+........................................................................ [ 23%]
+..........Message: '[日志合并] 该告警在 10s 内重复 6 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。'
+Arguments: ()
+.--- Logging error ---
+.Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+............................................................ [ 47%]
+.............s.......................................................... [ 71%]
+........................................................................ [ 95%]
+...............                                                          [100%]
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_ccmehlim\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+302 passed, 1 skipped, 1470 deselected, 13 warnings in 97.93s (0:01:37)

@@ -24,6 +24,16 @@ _MYSQL_RECONNECT_KEYWORDS = (
 )
 
 
+def _is_local_db_host(host: str) -> bool:
+    """本机地址不需要 TLS 也能避免跨网段明文传输。"""
+    h = (host or '').strip().lower()
+    return h in ('localhost', '127.0.0.1', '::1', '0.0.0.0') or h.startswith('127.')
+
+
+# 旧名字保留，兼容已有测试/调用方
+_is_local_mysql_host = _is_local_db_host
+
+
 def _is_disconnect_error(exc) -> bool:
     """只有连接断开类错误才值得让 DBUtils 重连重试。
 
@@ -38,11 +48,28 @@ def _is_disconnect_error(exc) -> bool:
         code = exc.args[0]
     if isinstance(code, int) and code in _MYSQL_RECONNECT_ERRORS:
         return True
+    module = type(exc).__module__ or ''
+    if module.startswith('psycopg') and type(exc).__name__ in (
+            'OperationalError', 'InterfaceError'):
+        return True
     msg = str(exc).lower()
     return any(kw in msg for kw in _MYSQL_RECONNECT_KEYWORDS)
 
 
 logger = logging.getLogger('zcbot')
+
+
+def _record_db_tls(kind: str, host: str, user: str, cipher: str):
+    """把数据库传输加密状态写入内存黑匣子，供 debug 查看器回溯。"""
+    try:
+        from framework.blackbox import record as _bb_record
+        state = 'tls' if cipher else 'plaintext'
+        msg = f'{state} host={host} user={user}'
+        if cipher:
+            msg += f' cipher={cipher}'
+        _bb_record('db_tls', plugin='framework', fn=kind, msg=msg)
+    except Exception:
+        pass
 
 
 def _safe_close_conn(conn) -> None:
@@ -130,6 +157,11 @@ class DatabaseConnMixin:
                     f"database.{key} 应为字符串/数字，实际是 {type(val).__name__}"
                     f"（{val!r}）"
                 )
+        ssl_cfg = cfg.get('ssl')
+        if ssl_cfg is not None and not isinstance(ssl_cfg, (dict, bool)):
+            bad.append(
+                f"database.ssl 应为 dict/bool/None，实际是 {type(ssl_cfg).__name__}"
+            )
         if bad:
             msg = (
                 "MySQL 连接参数类型错误，请检查 config.yaml 的 database 段："
@@ -160,7 +192,119 @@ class DatabaseConnMixin:
             'password': _s('password'),
             'database': _s('database') or 'zcbot',
             'charset': _s('charset') or 'utf8mb4',
+            'ssl': ssl_cfg or None,
         }
+
+    def _normalize_postgres_params(self) -> dict:
+        """校验并规范化 PostgreSQL 连接参数（psycopg3 conninfo）。"""
+        cfg = self.config
+        def _s(key, default=''):
+            val = cfg.get(key, default)
+            return default if val is None else str(val)
+        try:
+            port = int(cfg.get('port', 5432) or 5432)
+        except (TypeError, ValueError):
+            msg = f"database.port 必须是整数，实际是 {cfg.get('port')!r}"
+            logger.error(msg)
+            raise ValueError(msg) from None
+        sslmode = _s('sslmode', 'prefer') or 'prefer'
+        valid_modes = {'disable', 'allow', 'prefer', 'require',
+                       'verify-ca', 'verify-full'}
+        if sslmode not in valid_modes:
+            raise ValueError(
+                f"database.sslmode 非法: {sslmode!r}，可选: {sorted(valid_modes)}")
+        return {
+            'host': _s('host', '127.0.0.1') or '127.0.0.1',
+            'port': port,
+            'user': _s('user', 'postgres') or 'postgres',
+            'password': _s('password'),
+            'database': _s('database', 'zcbot') or 'zcbot',
+            'sslmode': sslmode,
+        }
+
+    def _init_postgres(self):
+        """初始化 PostgreSQL 连接池（psycopg3 + psycopg_pool）。"""
+        try:
+            import psycopg
+            from psycopg.conninfo import make_conninfo
+            from psycopg.rows import dict_row
+            from psycopg_pool import ConnectionPool
+        except ImportError as e:
+            logger.error("缺少 PostgreSQL 驱动，请执行: pip install 'psycopg[binary,pool]'")
+            raise ImportError(
+                "PostgreSQL 驱动缺失，请执行: pip install 'psycopg[binary,pool]'"
+            ) from e
+        p = self._normalize_postgres_params()
+        self._pg_conn_params = p
+        conninfo = make_conninfo(
+            host=p['host'], port=p['port'], user=p['user'],
+            password=p['password'], dbname=p['database'],
+            connect_timeout=self._connect_timeout, sslmode=p['sslmode'])
+        self._pool = ConnectionPool(
+            conninfo, min_size=self._pool_min_cached,
+            max_size=self._pool_max,
+            kwargs={'row_factory': dict_row, 'autocommit': True}, open=True)
+        logger.info(
+            "PostgreSQL 连接池已初始化: host=%s port=%s max=%s sslmode=%s",
+            p['host'], p['port'], self._pool_max, p['sslmode'])
+        if p['sslmode'] == 'disable':
+            logger.warning(
+                "PostgreSQL 已显式禁用 TLS（sslmode=disable），跨 IP 时密码与数据明文传输")
+        elif not _is_local_db_host(p['host']) and p['sslmode'] in ('allow', 'prefer'):
+            logger.info(
+                "PostgreSQL 跨 IP 连接 sslmode=%s，首次连接后将实测并记录协商结果",
+                p['sslmode'])
+
+    def _log_postgres_tls_status_once(self, conn):
+        """首次拿到 PostgreSQL 连接后记录实际是否启用 TLS。"""
+        if getattr(self, '_pg_tls_logged', False):
+            return
+        p = getattr(self, '_pg_conn_params', {}) or {}
+        ssl = False
+        cipher = ''
+        try:
+            cur = conn.cursor()
+            try:
+                cur.execute(
+                    "SELECT ssl, cipher FROM pg_stat_ssl WHERE pid = pg_backend_pid()")
+                row = cur.fetchone()
+                if isinstance(row, dict):
+                    ssl = bool(row.get('ssl'))
+                    cipher = row.get('cipher') or ''
+                elif row:
+                    ssl = bool(row[0])
+                    cipher = row[1] or ''
+            finally:
+                cur.close()
+        except Exception as e:
+            logger.debug('读取 PostgreSQL TLS 状态失败: %s', e)
+        if ssl and cipher:
+            logger.info("PostgreSQL 传输已加密: host=%s user=%s cipher=%s",
+                        p.get('host'), p.get('user'), cipher)
+        else:
+            logger.warning("PostgreSQL 传输未加密（明文）: host=%s user=%s",
+                           p.get('host'), p.get('user'))
+        _record_db_tls('pgsql', p.get('host', ''), p.get('user', ''), cipher)
+        self._pg_tls_logged = True
+
+    def _get_conn_postgres(self):
+        if self._pool is None:
+            logger.warning('PostgreSQL 连接池未初始化，正在惰性重建')
+            self._init_postgres()
+        conn = self._pool.getconn(timeout=self._pool_wait_timeout)
+        self._log_postgres_tls_status_once(conn)
+        return conn
+
+    def _return_conn(self, conn):
+        """把连接归还池；SQLite 线程连接仍走 close()。"""
+        if conn is None:
+            return
+        if self.db_type == 'postgres':
+            with suppress(Exception):
+                self._pool.putconn(conn)
+        else:
+            with suppress(Exception):
+                conn.close()
 
     def _init_mysql(self):
         """初始化 MySQL 连接池（驱动由启动前自检补装，这里不再跑 pip）。
@@ -193,6 +337,16 @@ class DatabaseConnMixin:
         # 只会在内部拼接时抛 "unsupported operand type(s) for +: 'dict' and 'bytes'"
         # 这种完全指不到配置项的错误。这里提前拦下并指出具体是哪个键写错了。
         p = self._normalize_mysql_params()
+        self._mysql_conn_params = p
+        if not p['ssl'] and not _is_local_mysql_host(p['host']):
+            logger.info(
+                "MySQL 跨 IP 连接未显式配置 TLS：host=%s user=%s；"
+                "首次连接后将实测并记录协商结果",
+                p['host'], p['user'])
+        else:
+            logger.info(
+                "MySQL TLS 配置：%s（host=%s）",
+                '已配置 database.ssl' if p['ssl'] else '本机连接', p['host'])
         self._pool = PooledDB(
             creator=self._pymysql,
             maxconnections=self._pool_max,          # 最大连接数（pool_size）
@@ -217,6 +371,7 @@ class DatabaseConnMixin:
             password=p['password'],
             database=p['database'],
             charset=p['charset'],
+            ssl=p['ssl'],
             cursorclass=self._DictCursor,
             autocommit=True,
             connect_timeout=self._connect_timeout,
@@ -352,6 +507,35 @@ class DatabaseConnMixin:
             # 挂不上时间戳就退化为每次都检测，只影响性能不影响正确性
         return True
 
+    def _log_mysql_tls_status_once(self, conn):
+        """首次拿到 MySQL 连接后，记录实际协商出的加密套件（而不是只看配置）。"""
+        if getattr(self, '_mysql_tls_logged', False):
+            return
+        p = getattr(self, '_mysql_conn_params', {}) or {}
+        cipher = ''
+        try:
+            cur = conn.cursor()
+            try:
+                cur.execute("SHOW STATUS LIKE 'Ssl_cipher'")
+                row = cur.fetchone()
+                if isinstance(row, dict):
+                    cipher = row.get('Value') or ''
+                elif row:
+                    cipher = row[-1] or ''
+            finally:
+                cur.close()
+        except Exception as e:
+            logger.debug('读取 MySQL TLS 状态失败: %s', e)
+        cipher = str(cipher or '').strip()
+        if cipher and cipher.upper() != 'NONE':
+            logger.info("MySQL 传输已加密: host=%s user=%s cipher=%s",
+                        p.get('host'), p.get('user'), cipher)
+        else:
+            logger.warning("MySQL 传输未加密（明文）: host=%s user=%s",
+                           p.get('host'), p.get('user'))
+        _record_db_tls('mysql', p.get('host', ''), p.get('user', ''), cipher)
+        self._mysql_tls_logged = True
+
     def _get_conn_mysql(self):
         """
         从连接池借出连接（PooledDB 自动处理：坏连接丢弃重建、
@@ -397,6 +581,7 @@ class DatabaseConnMixin:
 
             # 借到连接后按空闲时长决定是否检测存活；ping 失败则丢弃重借
             if self._ping_if_idle(conn):
+                self._log_mysql_tls_status_once(conn)
                 return conn
             try:
                 conn.close()        # 归还即丢弃（DBUtils 会剔除失效连接）
@@ -411,7 +596,7 @@ class DatabaseConnMixin:
     def _close_thread_conn(self):
         """关闭当前线程的 SQLite 连接并释放线程本地状态。
         MySQL 连接池接管后无需手动关闭连接（坏连接由 PooledDB 借出时 ping 检测并重建）。"""
-        if self.db_type != 'mysql':
+        if self.db_type not in ('mysql', 'postgres'):
             if getattr(self._local, 'in_txn', False):
                 # 事务连接已 pinned：close() 关掉它会让块内后续操作全部失败，
                 # SQLite 还会回滚未提交写入。此时保留连接，由 transaction() 收尾。
@@ -468,6 +653,8 @@ class DatabaseConnMixin:
             return txn_conn
         if self.db_type == 'mysql':
             return self._get_conn_mysql()
+        if self.db_type == 'postgres':
+            return self._get_conn_postgres()
         return self._get_conn_sqlite()
 
     def _should_commit(self) -> bool:
@@ -483,7 +670,7 @@ class DatabaseConnMixin:
         执行数据库操作，MySQL 连接断开时自动重连并重试（最多 _max_reconnect 次）。
         重连前丢弃坏连接，避免每次操作都复用已失效的连接导致持续失败。
         """
-        if self.db_type != 'mysql':
+        if self.db_type not in ('mysql', 'postgres'):
             return func(*args, **kwargs)
         for attempt in range(self._max_reconnect + 1):
             try:
@@ -523,6 +710,22 @@ class DatabaseConnMixin:
                 }
             except Exception as _exc:
                 logger.debug('[pool_status] 捕获异常后按降级路径继续: %s', _exc)
+        if self.db_type == 'postgres' and self._pool is not None:
+            try:
+                stats = self._pool.get_stats()
+                checked_out = int(getattr(stats, 'checked_out', 0) or 0)
+                idle = int(getattr(stats, 'idle', 0) or 0)
+                return {
+                    'type': self.db_type,
+                    'max': self._pool_max,
+                    'min_cached': self._pool_min_cached,
+                    'max_cached': self._pool_max_cached,
+                    'checked_out': checked_out,
+                    'idle': idle,
+                    'total': checked_out + idle,
+                }
+            except Exception as _exc:
+                logger.debug('[pool_status] PostgreSQL 状态读取失败: %s', _exc)
         return {
             'type': self.db_type,
             'path': getattr(self, '_db_path', None),
@@ -543,7 +746,7 @@ class DatabaseConnMixin:
         真正需要关整池的场合（框架退出、独立 CLI 收尾、测试拆解）调
         :meth:`shutdown`。
         """
-        if self.db_type == 'mysql':
+        if self.db_type in ('mysql', 'postgres'):
             logger.debug('忽略 Database.close()：共享连接池不在运行期关闭，停机请用 shutdown()')
             return
         self._close_thread_conn()
@@ -556,14 +759,14 @@ class DatabaseConnMixin:
 
         只应由框架退出路径、独立 CLI 脚本收尾、测试拆解调用。
         """
-        if self.db_type == 'mysql':
+        if self.db_type in ('mysql', 'postgres'):
             if self._pool is not None:
                 try:
                     self._pool.close()
                 except Exception as e:
-                    logger.warning(f"关闭 MySQL 连接池失败: {e}")
+                    logger.warning(f"关闭 {self.db_type} 连接池失败: {e}")
                 finally:
-                    # 置空后 _get_conn_mysql 能察觉误关并惰性重建；停机路径
+                    # 置空后连接获取能察觉误关并惰性重建；停机路径
                     # 进程即将退出，不会再有查询走到那里。
                     self._pool = None
         else:

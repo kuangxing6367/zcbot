@@ -26,6 +26,9 @@ class IpcClient:
         self._closed = False
         self._hb_thread = None
         self._lock = threading.Lock()
+        # 心跳异常的可观测记录，供上层判定连接实际已不可用
+        self.heartbeat_error = None
+        self._hb_event = threading.Event()
 
     def connect(self, timeout=30.0):
         """连接核心（阻塞直到 accept；用带超时的 Worker 连接）"""
@@ -93,22 +96,32 @@ class IpcClient:
 
     def _heartbeat_loop(self):
         while not self._closed:
-            time.sleep(self._heartbeat_interval)
+            self._hb_event.wait(self._heartbeat_interval)
             if self._closed:
                 break
             try:
                 if self.conn is not None:
                     self.conn.notify('ping', None)
-            except Exception as _exc:
-                logger.debug('[_heartbeat_loop] 捕获异常后按降级路径继续: %s', _exc)
+            except Exception as exc:
+                self.heartbeat_error = exc
+                logger.warning('IPC 心跳失败，判定连接断开: %s', exc)
+                self._closed = True
+                if self.conn is not None:
+                    try:
+                        self.conn.close()
+                    except Exception as _exc:
+                        logger.debug('[_heartbeat_loop] 关闭连接异常: %s', _exc)
                 break
 
     @property
     def connected(self) -> bool:
+        if self._closed:
+            return False
         return self.conn is not None and not self.conn._closed
 
     def close(self):
         self._closed = True
+        self._hb_event.set()
         if self.conn is not None:
             try:
                 self.conn.close()

@@ -11,8 +11,8 @@ RemoteDatabase —— 宿主侧数据库代理（进程2 插件经此 RPC 到进
   由核心进程在「同一事务连接」上执行，正常提交、异常回滚（RemoteTxManager）。
 - get_connection()：真实连接对象无法跨进程序列化，不支持，抛清晰异常。
 """
+import contextvars
 import logging
-import threading
 from contextlib import contextmanager
 
 logger = logging.getLogger('zcbot')
@@ -24,11 +24,14 @@ class RemoteDatabase:
     def __init__(self, client):
         self._client = client
         self.db_type = 'remote'
-        self._local = threading.local()   # 事务内记录当前 tx_id
+        # 用 ContextVar 而非 threading.local：宿主同一线程的多个协程各有自己的
+        # 上下文，事务状态不能跨协程串扰。
+        self._tx_id = contextvars.ContextVar('zcbot_remote_tx_id', default=None)
+        self._tx_depth = contextvars.ContextVar('zcbot_remote_tx_depth', default=0)
 
     def _call(self, name, **params):
         """RPC 到核心；若处于事务中，自动改走 tx.run 保持同一事务连接"""
-        tx_id = getattr(self._local, 'tx_id', None)
+        tx_id = self._tx_id.get()
         if tx_id is not None:
             return self._client.call('tx.run', {
                 'tx_id': tx_id, 'op': name, **params})
@@ -100,8 +103,15 @@ class RemoteDatabase:
         if conn is not None:
             raise NotImplementedError(
                 "双进程事务不支持传入外部连接（跨进程无法序列化连接对象）")
+        if self._tx_depth.get():
+            # 嵌套事务只复用外层连接：内层不 begin/commit/rollback，也不清 tx_id。
+            # 否则外层后续的写入会改走 db.* 自动提交，原子性失效
+            # （与单进程 Database.transaction 的 txn_depth 保护对齐）。
+            yield
+            return
         tx_id = self._client.call('tx.begin')
-        self._local.tx_id = tx_id
+        token_id = self._tx_id.set(tx_id)
+        token_depth = self._tx_depth.set(1)
         try:
             yield
             self._client.call('tx.commit', {'tx_id': tx_id})
@@ -112,7 +122,8 @@ class RemoteDatabase:
                 logger.debug('[transaction] 捕获异常后按降级路径继续: %s', _exc)
             raise
         finally:
-            self._local.tx_id = None
+            self._tx_id.reset(token_id)
+            self._tx_depth.reset(token_depth)
 
     def close(self):
         # 连接由核心进程持有，宿主侧无需关闭

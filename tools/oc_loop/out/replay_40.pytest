@@ -1,0 +1,54 @@
+.....xx...ssssssssssssssssssssssssssssssssssssssssssssss................ [  3%]
+........................................................................ [  7%]
+........................................................................ [ 11%]
+........................................................................ [ 14%]
+........................................................................ [ 18%]
+........................................................................ [ 22%]
+................................................................s....... [ 25%]
+........................................................................ [ 29%]
+........................................................................ [ 33%]
+........................................................................ [ 36%]
+............................................s........................... [ 40%]
+........................................................................ [ 44%]
+......................................................s................. [ 48%]
+........................................................................ [ 51%]
+........................................................................ [ 55%]
+........................................................................ [ 59%]
+........................................................................ [ 62%]
+........................................................................ [ 66%]
+........................................................................ [ 70%]
+........................................................................ [ 73%]
+.......s................................................................ [ 77%]
+........................................................................ [ 81%]
+........................................................................ [ 85%]
+........................................................................ [ 88%]
+........................................................................ [ 92%]
+........................................................................ [ 96%]
+........................................................................ [ 99%]
+....                                                                     [100%]
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_xscsgklg\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1896 passed, 50 skipped, 2 xfailed, 13 warnings in 717.19s (0:11:57)

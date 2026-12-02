@@ -86,6 +86,7 @@ DEFAULTS = {
     "workspace": "",              # 工作区根目录；留空 = 框架根目录（直接在项目里干活）
     "keep_turns": 20,             # 会话保留轮数
     "max_history_chars": 24000,   # 超过则触发上下文压缩
+    "context_window": 128000,     # 上下文窗口上限（用于用量展示，估算值）
     "session_hard_cap": 400,      # 会话历史硬上限（条，超出丢最旧；0 = 按 keep_turns×20 推导）
     "persist_session": True,      # 跨重启保留会话（关掉则每次启动都是新会话）
     "thinking": False,            # 是否请求深度思考（模型/网关需支持）
@@ -642,7 +643,8 @@ def _rebuild_store(cfg=None):
         os.path.join(_data_dir(), "sessions.json"),
         keep_turns=cfg.get("keep_turns", 20),
         max_chars=cfg.get("max_history_chars", 24000),
-        hard_cap=cfg.get("session_hard_cap"))
+        hard_cap=cfg.get("session_hard_cap"),
+        context_window=cfg.get("context_window", 128000))
     return _STORE
 
 
@@ -1002,7 +1004,7 @@ class _AgentService:
     CONFIG_KEYS = ('base_url', 'model', 'temperature', 'max_rounds', 'mode',
                    'allow_exec', 'workspace', 'thinking', 'show_thinking',
                    'show_tools', 'tool_detail', 'timeout', 'max_output',
-                   'shell_timeout', 'agent')
+                   'shell_timeout', 'agent', 'context_window')
 
     def config(self):
         cfg = _effective_cfg()
@@ -1106,6 +1108,19 @@ class _AgentService:
 
     def history(self, key):
         return _STORE.history(key) if _STORE is not None else []
+
+    def context_usage(self, key=None):
+        key = key or _session_key()
+        return _STORE.context_usage(key) if _STORE is not None else {}
+
+    def compact(self, key=None):
+        key = key or _session_key()
+        if _STORE is None:
+            return False
+        before = len(_STORE.history(key))
+        _STORE.compact(key, _summarize)
+        _STORE.save()
+        return len(_STORE.history(key)) != before
 
     def new_session(self, name=None):
         return _new_session(name)

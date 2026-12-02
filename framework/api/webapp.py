@@ -42,7 +42,7 @@ from datetime import datetime, timedelta
 from functools import wraps
 from types import SimpleNamespace
 
-from flask import Flask, Response, jsonify, request
+from flask import Flask, Response, has_request_context, jsonify, request
 
 from framework.api.emergency_admin import verify_token as _verify_emergency_token
 from framework.api.honeypot import tarpit as _tarpit_sleep
@@ -673,6 +673,10 @@ def create_web_app(framework) -> Flask:
     _trusted_proxies = set(framework.config.get('security', {}).get('trusted_proxies', []))
 
     def get_client_ip():
+        # 后台任务 / CLI 也会调 audit_log，此时没有 Flask 请求上下文；
+        # 直接读 request.remote_addr 会抛 "Working outside of request context"。
+        if not has_request_context():
+            return 'system'
         # 【踩坑保佑】部署上线 反向代理XFF
         # 坑：让风控把攻击者识别成本机  →  get_client_ip
         #                    _ooOoo_

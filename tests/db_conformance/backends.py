@@ -18,6 +18,13 @@ _MYSQL_ENV = {
     'password': 'ZCBOT_MYSQL_PASSWORD',
     'database': 'ZCBOT_MYSQL_DATABASE',
 }
+_PGSQL_ENV = {
+    'host': 'ZCBOT_PG_HOST',
+    'port': 'ZCBOT_PG_PORT',
+    'user': 'ZCBOT_PG_USER',
+    'password': 'ZCBOT_PG_PASSWORD',
+    'database': 'ZCBOT_PG_DATABASE',
+}
 
 
 class Backend:
@@ -40,6 +47,28 @@ class Backend:
                 if os.path.exists(p):
                     os.remove(p)
             return
+        if self.name == 'postgres':
+            import psycopg
+            from types import SimpleNamespace
+            from framework.database.integrity import clear_marker
+            name = self.config['database']
+            user = self.config['user']
+            conn = psycopg.connect(
+                host=self.config['host'], port=self.config['port'],
+                user=self.config['user'], password=self.config['password'],
+                dbname='postgres', autocommit=True)
+            try:
+                cur = conn.cursor()
+                cur.execute(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                    "WHERE datname = %s", (name,))
+                cur.execute(f'DROP DATABASE IF EXISTS "{name}"')
+                cur.execute(f'CREATE DATABASE "{name}" OWNER "{user}"')
+                cur.close()
+            finally:
+                conn.close()
+            clear_marker(SimpleNamespace(db_type='postgres', config=self.config))
+            return
         # MySQL：删库重建，保证 schema 由框架自己从 init.sql 建出来
         import pymysql
         conn = pymysql.connect(
@@ -54,6 +83,11 @@ class Backend:
                         "COLLATE utf8mb4_unicode_ci")
         finally:
             conn.close()
+        # 删库重建后，初始化标记文件还留在状态目录；不清掉会让 init_db 误判
+        # 为「存量库缺表，按策略不补建」，导致 conformance 拿不到任何表。
+        from types import SimpleNamespace
+        from framework.database.integrity import clear_marker
+        clear_marker(SimpleNamespace(db_type='mysql', config=self.config))
 
     def teardown(self):
         if self.name == 'sqlite':
@@ -90,9 +124,22 @@ def _mysql_backend():
     return Backend('mysql', cfg)
 
 
+def _postgres_backend():
+    missing = [env for env in _PGSQL_ENV.values() if not os.environ.get(env)]
+    if missing:
+        pytest.skip("未配置 PostgreSQL 后端，跳过（缺少 {}）".format(', '.join(missing)))
+    cfg = {'type': 'postgres'}
+    for key, env in _PGSQL_ENV.items():
+        cfg[key] = os.environ[env]
+    cfg['port'] = int(cfg['port'])
+    return Backend('postgres', cfg)
+
+
 _FACTORY = {
     'sqlite': _sqlite_backend,
     'mysql': _mysql_backend,
+    'postgres': _postgres_backend,
+    'pgsql': _postgres_backend,
 }
 
 

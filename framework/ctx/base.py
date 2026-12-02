@@ -54,7 +54,7 @@ def shutdown_async_executor():
     _async_executor.shutdown(wait=False, cancel_futures=True)
 
 
-from framework.ctx.db import PluginDatabaseMixin
+from framework.ctx.db import PluginDatabaseMixin, _PluginDbProxy
 from framework.ctx.events import PluginEventsMixin
 from framework.ctx.messaging import PluginMessagingMixin
 from framework.ctx.webui import PluginWebuiMixin
@@ -94,6 +94,7 @@ class PluginContext(PluginMessagingMixin, PluginEventsMixin, PluginWebuiMixin, P
         self._plugin_name = plugin_name
         self._framework = framework  # 框架引擎引用
         self._db = framework.db
+        self.db = _PluginDbProxy(self)  # 插件公开 DB 面（不含生命周期方法）
         self._commands = []  # 本次注册周期收集的命令
         self._tasks = []     # 本次注册周期收集的任务
         self._dashboard_cards = []  # 仪表盘卡片

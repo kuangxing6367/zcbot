@@ -6,6 +6,8 @@
 """
 import logging
 
+from framework.plugin import webui
+
 logger = logging.getLogger('zcbot')
 
 __plugin_meta__ = {
@@ -19,9 +21,11 @@ __plugin_meta__ = {
 }
 
 
+webui(title='工作流编辑器', entry='index.html', icon='◇',
+      order=70, sidebar=True)
+
+
 def register(ctx):
-    ctx.webui(title='工作流编辑器', entry='index.html', icon='◇',
-              order=70, sidebar=True)
     ctx.log('[工作流编辑器] 已注册侧边栏入口')
 
 

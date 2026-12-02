@@ -1,0 +1,53 @@
+...F
+================================== FAILURES ===================================
+_____________________________ test_ipc_roundtrip ______________________________
+
+    def test_ipc_roundtrip():
+        token = b'\x01' * 32
+        server = IpcServer(token)
+>       server.start_accept_thread()
+
+tests\test_dual_core.py:72: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <framework.ipc.ipc_server.IpcServer object at 0x000001F921CD3B60>
+
+    def start_accept_thread(self):
+        """启动 accept 线程（阻塞等待宿主连接）"""
+        if self._accept_thread is None or not self._accept_thread.is_alive():
+            self._accept_thread = threading.Thread(
+                target=self._accept_loop, daemon=True, name='ipc-accept')
+>           self._listener.socket.settimeout(1.0)  # 让 accept 可被中断，避免无限阻塞
+            ^^^^^^^^^^^^^^^^^^^^^
+E           AttributeError: 'Listener' object has no attribute 'socket'
+
+framework\ipc\ipc_server.py:63: AttributeError
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_18ejv64n\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_dual_core.py::test_ipc_roundtrip - AttributeError: 'Listene...
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 3 passed, 1939 deselected, 13 warnings in 12.77s

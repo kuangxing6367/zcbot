@@ -767,9 +767,13 @@ def test_core_services_module_level_imports_are_stdlib_only():
             top_imports.update(a.name for a in node.names)
         elif isinstance(node, ast.ImportFrom) and node.level == 0:
             top_imports.add(node.module or '')
-    allowed = {'asyncio', 'logging'}
+    # 白名单的意图是「只允许标准库」，不是只允许这两个模块。
+    # 用 sys.stdlib_module_names 判定，避免新加一个标准库导入（如 collections.deque）
+    # 就被误判成引入第三方依赖；非标准库仍会被拦下，判定比硬编码更准。
+    import sys
+    allowed = set(sys.stdlib_module_names)
     assert top_imports <= allowed, \
-        f"core_services 模块级导入超出白名单: {sorted(top_imports - allowed)}"
+        f"core_services 模块级导入超出白名单（非标准库）: {sorted(top_imports - allowed)}"
 
 
 if __name__ == '__main__':

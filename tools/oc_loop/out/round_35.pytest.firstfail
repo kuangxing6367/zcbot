@@ -1,0 +1,134 @@
+.....xx...ssssssssssssssssssssssssssssssssssssssssssssss................ [  3%]
+........................................................................ [  7%]
+........................................................................ [ 11%]
+........................................................................ [ 15%]
+........................................................................ [ 18%]
+........................................................................ [ 22%]
+................................................................s....... [ 26%]
+........................................................................ [ 30%]
+........................................................................ [ 33%]
+........................................................................ [ 37%]
+................................................s....................... [ 41%]
+........................................................................ [ 45%]
+..........................................................s............. [ 48%]
+........................................................................ [ 52%]
+........................................................................ [ 56%]
+........................................................................ [ 60%]
+........................................................................ [ 63%]
+........................................................................ [ 67%]
+........................................................................ [ 71%]
+........................................................................ [ 75%]
+.........s.............................................................. [ 78%]
+........................................................................ [ 82%]
+.............................................F
+================================== FAILURES ===================================
+_____ test_get_user_role_failed_blacklist_check_not_overshadowed_by_owner _____
+
+caplog = <_pytest.logging.LogCaptureFixture object at 0x000001CFC9C9E9F0>
+
+    def test_get_user_role_failed_blacklist_check_not_overshadowed_by_owner(caplog):
+        """前置 blacklist 查询失败 + 后置 owner 命中时必须 fail-closed 返回 blacklist。"""
+        class PartialFailureDB:
+            def query_one(self, sql, params=None):
+                if 'SELECT is_blacklist FROM users' in sql:
+                    raise OSError('db connection lost')
+                if 'SELECT role FROM group_members' in sql:
+                    return {'role': 'owner'}
+                return None
+    
+        ctx = PluginContext('plugin-r28', _FW(db=PartialFailureDB()))
+    
+        with caplog.at_level(logging.WARNING, logger='zcbot'):
+            assert ctx.get_user_role(2002, 1001) == 'blacklist'
+        text = '\n'.join(r.getMessage() for r in caplog.records
+                         if r.levelno >= logging.WARNING)
+>       assert 'get_user_role' in text and '2002' in text, text
+E       AssertionError: [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+E       assert ('get_user_role' in '[plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost')
+
+tests\test_round28_p0p1_fixes.py:41: AssertionError
+---------------------------- Captured stdout call -----------------------------
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+[03:26:07] WARNING [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+------------------------------ Captured log call ------------------------------
+WARNING  zcbot:messaging.py:432 [plugin-r28] [is_blacklisted] 身份查询失败（按非黑名单处理） user_id=1001: db connection lost
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_suec_b20\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_round28_p0p1_fixes.py::test_get_user_role_failed_blacklist_check_not_overshadowed_by_owner
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 1577 passed, 50 skipped, 2 xfailed, 13 warnings in 418.63s (0:06:58)

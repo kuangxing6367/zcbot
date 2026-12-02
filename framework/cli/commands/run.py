@@ -7,6 +7,10 @@ import time
 
 logger = logging.getLogger('zcbot')
 
+# 热重载连续重启上限：文件一直在变 / 子进程一直拉不起来时，
+# 防止 reload 循环无限 spawn 导致 CPU 飙升且机器人永远不可用。
+MAX_RELOAD_RESTARTS = 10
+
 
 def _spawn(python_path, file_path, working_dir):
     return subprocess.Popen(
@@ -75,8 +79,10 @@ def do_run(args, working_dir):
         return code
 
     print("热重载模式（--reload）：Ctrl-C 退出")
+    max_restarts = getattr(args, "max_restarts", None) or MAX_RELOAD_RESTARTS
     snap = _watch_files(working_dir, getattr(args, "reload_dirs", None))
     proc = _spawn(python_path, file_path, working_dir)
+    restarts = 0
     try:
         while True:
             time.sleep(args.reload_delay or 0.5)
@@ -88,7 +94,19 @@ def do_run(args, working_dir):
                        and p not in snap] + \
                       [p for p in snap if p not in new_snap]
             if changed:
-                print("\n[reload] 检测到变更，重启…")
+                if restarts >= max_restarts:
+                    print("\n[reload] 连续重启 %d 次仍未稳定，已停止热重载（避免无限重启）。"
+                          % restarts)
+                    try:
+                        proc.terminate()
+                        proc.wait(timeout=5)
+                    except Exception as _exc:
+                        logger.debug('[do_run] 捕获异常后按降级路径继续: %s', _exc)
+                        proc.kill()
+                    return 1
+                restarts += 1
+                print("\n[reload] 检测到变更，重启…（第 %d/%d 次）"
+                      % (restarts, max_restarts))
                 try:
                     proc.terminate()
                     proc.wait(timeout=5)
@@ -97,6 +115,9 @@ def do_run(args, working_dir):
                     proc.kill()
                 snap = _watch_files(working_dir, getattr(args, "reload_dirs", None))
                 proc = _spawn(python_path, file_path, working_dir)
+            else:
+                # 进程稳定运行了一个监听周期，之前的连续重启记录清零
+                restarts = 0
     except KeyboardInterrupt:
         try:
             proc.terminate()

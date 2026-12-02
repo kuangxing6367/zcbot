@@ -1,0 +1,125 @@
+.....xx...ssssssssssssssssssssssssssssssssssssssssssssss................ [  3%]
+........................................................................ [  7%]
+........................................................................ [ 11%]
+........................................................................ [ 15%]
+........................................................................ [ 19%]
+........................................................................ [ 22%]
+................................................................s....... [ 26%]
+........................................................................ [ 30%]
+........................................................................ [ 34%]
+........................................................................ [ 38%]
+......................................s................................. [ 41%]
+........................................................................ [ 45%]
+.............................................s.......................... [ 49%]
+........................................................................ [ 53%]
+........................................................................ [ 57%]
+........................................................................ [ 61%]
+........................................................................ [ 64%]
+........................................................................ [ 68%]
+........................................................................ [ 72%]
+....................................................................s... [ 76%]
+........................................................................ [ 80%]
+........................................................................ [ 83%]
+........................................................................ [ 87%]
+........................................................................ [ 91%]
+........................................................................ [ 95%]
+........................................................................ [ 99%]
+................                                                         [100%][00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+[00:42:22] WARNING [日志合并] 该告警在 10s 内重复 2 次：[可观测性] 指标端点已注册：GET /metrics，但未配置 observability.metrics_token —— 按保守默认仅允许本机回环访问，非本机请求返回 404（不泄露指标）。如需跨机抓取，请在 config.yaml 设置 observability.metrics_token 并携带 Authorization: Bearer <token>；如完全不需要指标，可设 observability.metrics: false。
+
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_vvtu65ru\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1836 passed, 50 skipped, 2 xfailed, 13 warnings in 509.45s (0:08:29)

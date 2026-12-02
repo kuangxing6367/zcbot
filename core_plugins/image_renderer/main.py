@@ -600,10 +600,36 @@ def _status_view(params=None):
     """GET /api/plugins/image_renderer/status
 
     供 WebUI 打开时取一次状态，决定是否显示「资源缺失」横幅。
+    默认**不带提示字段**：设置页每次打开都会拉所有插件状态，若把资源缺失
+    横幅一直挂上，用户还没进 image 分区就被提示。只有明确带 section/plugin
+    参数（或 Referer 指向 image）时才返回完整提示信息。
+
     params 有默认值：Flask 以无参视图调用，双进程宿主的远程派发则传 dict，
     两种调用方式都要能跑。
     """
-    payload = {'code': 0, 'data': backend_status()}
+    data = backend_status()
+    wants_prompt = False
+    try:
+        values = [str(v).lower() for v in (params or {}).values()]
+        wants_prompt = any('image' in v or 'render' in v for v in values)
+    except Exception as _exc:
+        logger.debug('[_status_view] 捕获异常后按降级路径继续: %s', _exc)
+    if not wants_prompt:
+        try:
+            from flask import request
+            values = [str(v).lower() for v in request.args.values()]
+            values.append(str(request.headers.get('Referer') or '').lower())
+            wants_prompt = any('image' in v or 'render' in v for v in values)
+        except Exception as _exc:
+            logger.debug('[_status_view] 捕获异常后按降级路径继续: %s', _exc)
+    if not wants_prompt:
+        data = dict(data)
+        data['error'] = None
+        assets = dict(data.get('assets') or {})
+        assets.update({'pending_consent': False, 'error': None,
+                       'manual_hint': None, 'download_size_mb': None})
+        data['assets'] = assets
+    payload = {'code': 0, 'data': data}
     try:
         from flask import jsonify
         return jsonify(payload)

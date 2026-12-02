@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>黑匣子</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="glass-shell" id="shell">
+  <header class="topbar">
+    <div class="brand"><span class="glyph">◫</span> 内存黑匣子</div>
+    <div class="toolbar">
+      <button id="bb-refresh" type="button">刷新帧</button>
+      <button id="bb-recent" type="button">最近事件</button>
+      <button id="bb-clear" type="button">清空（超管）</button>
+    </div>
+  </header>
+
+  <section class="composer">
+    <label>事件 ID（输入后查看完整链路）</label>
+    <input id="bb-event" type="text" placeholder="例如 e42">
+    <button id="bb-trace" type="button">查看链路</button>
+    <label><input id="bb-auto" type="checkbox"> 每 5 秒自动刷新</label>
+    <span id="bb-status" class="status"></span>
+  </section>
+
+  <section class="settings">
+    <pre id="bb-stats" class="bb-block">加载中…</pre>
+  </section>
+
+  <main id="bb-output" class="messages bb-block"></main>
+</div>
+<script src="js/blackbox.js"></script>
+</body>
+</html>

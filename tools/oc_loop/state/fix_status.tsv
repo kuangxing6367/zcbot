@@ -1,0 +1,11 @@
+task	result	r1	r2	pytest
+fix_01	green	0	0	ok
+fix_02	green	0	0	ok
+fix_03	red	-	-	fail
+fix_04	red	-	-	fail
+fix_05	red	-	-	fail
+fix_03	green	0	0	ok
+fix_04	green	0	0	ok
+fix_05	green	0	0	ok
+fix_06	green	0	0	ok
+fix_07	green	0	0	ok

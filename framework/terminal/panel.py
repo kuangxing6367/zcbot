@@ -44,6 +44,16 @@ _BLACK = '\x1b[30m'
 
 __version__ = '1.1.0'
 
+
+def _tui_warn(msg: str) -> None:
+    """失败路径诊断：此时尚未切入备用屏，写 stderr 不会打花正常画面。"""
+    try:
+        sys.stderr.write(f"[TUI] {msg}\n")
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
 # 页面注册表：(数字键, mode, 标题) —— 标题同时用于主菜单条目与 _draw 顶栏
 _VIEWS = [('2', 'overview', '总览'), ('3', 'plugins', '插件'),
           ('4', 'messages', '消息'), ('5', 'system', '系统')]
@@ -146,18 +156,26 @@ class TerminalPanel:
         self._leave_registered = False
         self._last_size = None
         self._last_lines = None
+        self._enter_error = None
+        self._last_draw_error = None
         self.version = __version__
 
     # ── 终端进入 / 退出 ──────────────────────────────────
 
     def _enter(self) -> bool:
+        self._enter_error = None
         try:
             if not sys.stdin or not sys.stdin.isatty() or not sys.stdout:
+                self._enter_error = "检测到 stdin/stdout 非 TTY 或为 None"
+                _tui_warn(self._enter_error)
                 return False
-        except Exception:
+        except Exception as e:
+            self._enter_error = f"检测 stdin/stdout 失败: {type(e).__name__}: {e}"
+            _tui_warn(self._enter_error)
             return False
         if os.name == 'nt':
             if not self._enable_windows_vt():
+                self._enter_error = "启用 Windows VT 失败（详见 stderr）"
                 return False
             self._set_windows_input_mode()
         else:
@@ -166,8 +184,10 @@ class TerminalPanel:
                 import tty
                 self._saved_termios = termios.tcgetattr(0)
                 tty.setraw(0)
-            except Exception:
+            except Exception as e:
                 self._saved_termios = None
+                self._enter_error = f"设置 POSIX raw 模式失败: {type(e).__name__}: {e}"
+                _tui_warn(self._enter_error)
                 return False
         # 备用屏 + 隐藏光标 + 鼠标上报（SGR 模式）
         sys.stdout.write('\x1b[?1049h\x1b[?25l\x1b[?1000h\x1b[?1006h\x1b[2J')
@@ -235,9 +255,14 @@ class TerminalPanel:
             h = k.GetStdHandle(-11)
             mode = ctypes.c_uint32()
             if not k.GetConsoleMode(h, ctypes.byref(mode)):
+                _tui_warn("启用 Windows VT 失败: GetConsoleMode 返回 False")
                 return False
-            return bool(k.SetConsoleMode(h, mode.value | 0x0004))
-        except Exception:
+            ok = bool(k.SetConsoleMode(h, mode.value | 0x0004))
+            if not ok:
+                _tui_warn("启用 Windows VT 失败: SetConsoleMode 返回 False")
+            return ok
+        except Exception as e:
+            _tui_warn(f"启用 Windows VT 异常: {type(e).__name__}: {e}")
             return False
 
     # ── 按键读取（归一化）────────────────────────────────
@@ -326,15 +351,18 @@ class TerminalPanel:
 
     def run(self):
         if not self._enter():
-            raise RuntimeError("TUI 需要交互式终端（stdin/stdout 为 TTY 且支持 ANSI）")
+            reason = self._enter_error or "stdin/stdout 非 TTY 或不支持 ANSI"
+            raise RuntimeError(
+                f"TUI 需要交互式终端（stdin/stdout 为 TTY 且支持 ANSI）: {reason}")
         try:
             while not self._stop:
                 if not getattr(self.fw, '_running', True):
                     break  # 框架停机：面板自动退出，不阻塞解释器关停
                 try:
                     self._draw()
-                except Exception:
-                    pass  # 渲染失败不退出，下轮重试
+                except Exception as e:
+                    print(f"面板渲染失败: {type(e).__name__}: {e}", file=sys.stderr)
+                    # 渲染失败不退出，下轮重试
                 try:
                     key = self._poll_key(self.refresh)
                 except KeyboardInterrupt:

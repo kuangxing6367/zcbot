@@ -22,6 +22,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from framework.plugin import clear_module, flush
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
@@ -48,6 +50,7 @@ def _parse(rel):
 def _load_module(rel):
     path = ROOT / rel
     name = '_reg_' + re.sub(r'\W', '_', rel)
+    clear_module(name)
     spec = importlib.util.spec_from_file_location(name, str(path))
     mod = importlib.util.module_from_spec(spec)
     sys.modules[name] = mod
@@ -99,12 +102,14 @@ def test_echo_handler_works_with_injected_ctx():
     sent, registered = [], []
 
     fake_ctx = SimpleNamespace(
-        command=lambda *a, **kw: registered.append(a[0]),
+        command=lambda *a, **kw: registered.append(
+            kw['pattern'] if 'pattern' in kw else a[0]),
         log=lambda *a, **kw: None,
         send_msg=lambda **kw: sent.append(kw),
     )
     mod.register(fake_ctx)
     mod.ctx = fake_ctx          # 等价于框架加载期的 module.ctx = ctx
+    flush(mod.__name__, fake_ctx)  # 模块级装饰器在 flush 时落地
 
     class Match:
         def group(self, i):

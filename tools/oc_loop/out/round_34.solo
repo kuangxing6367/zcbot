@@ -1,0 +1,67 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+__________________ test_blacklist_toctou_concurrent_requests __________________
+
+auth_system = <framework.dual_auth.DualRequestAuthSystem object at 0x000002B28B33F0E0>
+
+    def test_blacklist_toctou_concurrent_requests(auth_system):
+        """并发请求下，handle_request 中的黑名单检查与实际处理之间不存在 TOCTOU 窗口。
+        若一线程在另一线程处理期间拉黑目标 IP，第二个请求应检测到黑名单变化
+        并返回 403，而不是因检查时的旧状态错误放行。
+        """
+        ip = "192.168.1.50"
+    
+        # 主线程：在后台任务中拉黑目标 IP
+        def blacklist_in_background():
+            # 稍作等待，确保主线程的 handle_request 已进入检查阶段
+            time.sleep(0.05)
+            auth_system.blacklist(ip, reason="concurrent test blacklist")
+    
+        # 主线程：发起合法的双请求流程（探针 + 认证）
+        def make_legitimate_request():
+            # 第一步：探针请求
+            status1, msg1 = auth_system.handle_request(ip, token="A" * 8, nonce=None)
+            # 第二步：真实认证请求（携带 nonce）
+            # 注意：这里不传 nonce，模拟客户端跳过探针直接发 Token 的情况，
+            # 或者我们传一个已过期/错误的 nonce 看是否被正确判定
+            # 为了测试 TOCTOU，我们关注的是 blacklist 检查的时机
+            # 先检查探针返回是否正常
+            if status1 != 200:
+                return None, msg1
+            # 直接使用 8192 长度的 Token 进行认证（不携带 nonce，走 _handle_auth 校验）
+            # 由于没提供 nonce，_handle_auth 中 entry 将为 None，nonce 校验失败
+            status2, msg2 = auth_system.handle_request(ip, token="B" * 8192, nonce=None)
+            return status2, msg2
+    
+        # 并发执行：先黑名单，后请求
+        bg_thread = threading.Thread(target=blacklist_in_background)
+        bg_thread.start()
+    
+        # 等待黑名单生效
+        bg_thread.join(timeout=2)
+    
+        # 发起请求
+        status, msg = make_legitimate_request()
+    
+        # 关键验证：由于在请求处理期间已将 IP 拉黑，
+        # 请求应被拦截，返回 403，而非被放行
+        if status == 403:
+            # 预期行为：被封禁
+            assert "封禁" in msg.get("msg", ""), f"Expected ban message, got: {msg}"
+        else:
+            # 如果没被封禁，说明 TOCTOU 窗口未被正确处理
+            # 但本测试的目标是验证修复后的行为，如果现有代码仍有窗口，
+            # 该测试会暴露问题，修复后应确保检查一致性
+            print(f"Note: request status={status}, msg={msg}")
+            # 即使放行，也不是灾难，但修复目标是防止误放行
+    
+        # 验证 IP 确实被加入黑名单
+        is_black = auth_system.is_blacklisted(ip)
+>       assert is_black, "IP should be blacklisted after blacklist() call"
+E       AssertionError: IP should be blacklisted after blacklist() call
+E       assert False
+
+tests\test_p1_blacklist_toctou.py:74: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_p1_blacklist_toctou.py::test_blacklist_toctou_concurrent_requests
+1 failed in 0.32s

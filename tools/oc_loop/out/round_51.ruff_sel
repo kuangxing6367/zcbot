@@ -1,0 +1,166 @@
+I001 [*] Import block is un-sorted or un-formatted
+ --> check_ruff.py:1:1
+  |
+1 | import subprocess
+  | ^^^^^^^^^^^^^^^^^
+2 | result = subprocess.run(
+3 |     ['python', '-m', 'ruff', 'check', '--isolated', '--select', 'F821', 'framework/ipc/remote_tx.py'],
+  |
+help: Organize imports
+  |
+1 | import subprocess
+2 +
+3 | result = subprocess.run(
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> run_test.py:1:1
+  |
+1 | import sys
+  | ^^^^^^^^^^
+2 | sys.path.insert(0, '.')
+3 | import pytest
+  |
+help: Organize imports
+  |
+1 | import sys
+2 +
+3 | sys.path.insert(0, '.')
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> run_test.py:3:1
+  |
+1 | import sys
+2 | sys.path.insert(0, '.')
+3 | import pytest
+  | ^^^^^^^^^^^^^
+4 | sys.exit(pytest.main(['-q', 'tests/test_remote_tx_lock.py']))
+  |
+help: Organize imports
+  |
+3 | import pytest
+4 +
+5 | sys.exit(pytest.main(['-q', 'tests/test_remote_tx_lock.py']))
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> run_test36.py:1:1
+  |
+1 | / import sys
+2 | | import os
+  | |_________^
+3 |   sys.path.insert(0, '.')
+  |
+help: Organize imports
+  |
+1 + import os
+2 | import sys
+  - import os
+3 +
+4 | sys.path.insert(0, '.')
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> run_test36.py:14:1
+   |
+12 | assert ip in sys_obj._risk_ips, f"explorer后 _risk_ips 应包含 {ip}"
+13 | nonce = sys_obj._gen_nonce()
+14 | import time
+   | ^^^^^^^^^^^
+15 | with sys_obj._lock:
+16 |     sys_obj._cleanup_expired()
+   |
+help: Organize imports
+   |
+14 | import time
+15 +
+16 | with sys_obj._lock:
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> run_test36_2.py:1:1
+  |
+1 | / import sys
+2 | | import os
+  | |_________^
+3 |   sys.path.insert(0, '.')
+  |
+help: Organize imports
+  |
+1 + import os
+2 | import sys
+  - import os
+3 +
+4 | sys.path.insert(0, '.')
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> run_test36_3.py:1:1
+  |
+1 | / import sys
+2 | | import os
+  | |_________^
+3 |   sys.path.insert(0, '.')
+  |
+help: Organize imports
+  |
+1 + import os
+2 | import sys
+  - import os
+3 +
+4 | sys.path.insert(0, '.')
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+  --> run_test36_3.py:21:1
+   |
+19 | # Step 2: successful auth should clean _risk_ips (this is the fix)
+20 | # Currently _handle_auth does NOT clean _risk_ips, so this assertion will fail
+21 | import time
+   | ^^^^^^^^^^^
+22 | with sys_obj._lock:
+23 |     sys_obj._cleanup_expired()
+   |
+help: Organize imports
+   |
+21 | import time
+22 +
+23 | with sys_obj._lock:
+   |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> test_run.py:1:1
+  |
+1 | / import sys
+2 | | import os
+  | |_________^
+3 |   sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+  |
+help: Organize imports
+  |
+1 + import os
+2 | import sys
+  - import os
+3 +
+4 | sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+  |
+
+I001 [*] Import block is un-sorted or un-formatted
+ --> test_run.py:5:1
+  |
+3 | sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+4 |
+5 | import pytest
+  | ^^^^^^^^^^^^^
+6 | sys.exit(pytest.main(['tests/test_round_40_p0p1_fixes.py', '-v']))
+  |
+help: Organize imports
+  |
+5 | import pytest
+6 +
+7 | sys.exit(pytest.main(['tests/test_round_40_p0p1_fixes.py', '-v']))
+  |
+
+Found 10 errors.
+[*] 10 fixable with `--fix`.

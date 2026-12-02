@@ -30,10 +30,12 @@ class SessionStore:
 
     FORMAT_VERSION = 2
 
-    def __init__(self, path, keep_turns=20, max_chars=24000, hard_cap=None):
+    def __init__(self, path, keep_turns=20, max_chars=24000, hard_cap=None,
+                 context_window=128000):
         self.path = path
         self.keep_turns = max(1, int(keep_turns))
         self.max_chars = max(200, int(max_chars))
+        self.context_window = max(1000, int(context_window))
         # 硬上限：即便未触发压缩，也不让历史无限膨胀（压缩按需在此之前生效）。
         # 默认 = keep_turns × 20（且不低于 200）；可用 session_hard_cap 显式指定。
         self.hard_cap = int(hard_cap) if hard_cap else max(self.keep_turns * 20, 200)
@@ -196,6 +198,28 @@ class SessionStore:
         hist = (self._rec(key) or {}).get('messages') or []
         size = sum(len(m.get('content') or '') for m in hist)
         return size > self.max_chars
+
+    @staticmethod
+    def estimate_tokens(text):
+        """粗估 token：中文/全角≈1 token，西文 4 字符≈1 token。"""
+        s = str(text or '')
+        cjk = sum(1 for ch in s if ord(ch) > 127)
+        return int(cjk + (len(s) - cjk) / 4)
+
+    def context_usage(self, key):
+        """当前会话上下文占用：估算 token / 上限 / 占比 / 字符数 / 轮数。"""
+        hist = (self._rec(key) or {}).get('messages') or []
+        chars = sum(len(m.get('content') or '') for m in hist)
+        tokens = sum(self.estimate_tokens(m.get('content') or '') for m in hist)
+        limit = self.context_window
+        return {
+            'tokens': tokens,
+            'limit': limit,
+            'ratio': round(tokens / limit, 4) if limit else 0.0,
+            'chars': chars,
+            'turns': len(hist),
+            'threshold_chars': self.max_chars,
+        }
 
     def compact(self, key, summarize):
         """把较早的对话压成一段摘要（保留最近若干轮原文）。

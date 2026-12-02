@@ -26,6 +26,30 @@
 
 ---
 
+## [1.28.20] - 2026-12-02
+
+> 主题：新增 PostgreSQL 原生后端与二进制图片存储，补齐插件 API、Web 面板可观测性与 AI 上下文治理。
+
+### 新增
+
+- 框架支持 `database.type: postgres/pgsql`（psycopg3 + psycopg_pool），包含方言翻译、自动建表、索引补建、事务、重连、元数据内省与跨 IP TLS 实测日志
+- 新增原生图片存储函数 `Database.save_image/load_image/delete_image` 与 `ctx.db` 代理入口，SQLite/MySQL/PostgreSQL 分别使用 BLOB/LONGBLOB/BYTEA，不再手搓 base64
+- `import zcbot` 等价于 `import framework`，`zcbot.*` 子模块共享同一模块实例
+- 插件注册失败返回结构化报告，失败项与数据库 TLS 实测状态写入内存黑匣子
+- WebUIplus 新增「黑匣子」侧边栏页面：统计、帧列表、最近事件/卡步、事件链路追踪、超管清空
+- WebUIplus 支持查看 QQ/IM 群列表并从面板以机器人身份发送群消息，发送限超管且校验群白名单
+- aiwriter 新增上下文用量查看（估算 tokens/上限/占比）与手动压缩：`/context`、`/compact`、`GET /api/aiwriter/context`、`POST /api/aiwriter/sessions/<key>/compact`，并透传 SSE 真实 usage
+- 官方插件 `echo` / `help` / `workflow_editor` 改为模块级装饰器注册
+
+### 修复
+
+- 同 handler 多 pattern 时，正则触发词不再被静默丢弃，改为分配 `handler#2/#3` 独立命令
+- `ctx.db` 代理不暴露 `close/shutdown/get_connection/_db`，避免插件误关共享连接池；新增 `ctx.db_transaction()` 统一事务入口
+- 审计日志在无 Flask 请求上下文时不再抛 `Working outside of request context`，后台 IP 记为 `system`
+- image_renderer 资源缺失提示只在 image 分区显示，不再每次打开设置页都出现
+- MySQL conformance 删库重建后清理初始化标记；PostgreSQL conformance 补齐 schema/索引/浮点/upsert 适配
+- 重复 handler、插件注册报告、数据库 TLS、WebUIplus、AI 上下文等新增回归测试
+
 ## [1.28.19] - 2026-11-30
 
 > 主题：修复一批授权绕过、身份判定与数据完整性问题；新增插件自检与脚手架、image_renderer 对外服务接口，并完成多版本数据库适配。

@@ -1,0 +1,224 @@
+........................................................................ [ 26%]
+........................................................................ [ 52%]
+....................F
+================================== FAILURES ===================================
+_______________ test_recovery_success_uses_real_standard_backup _______________
+
+home = 'C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-386\\test_recovery_success_uses_rea0\\home'
+db = 'C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-386\\test_recovery_success_uses_rea0\\zcbot.db'
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000243C22F5080>
+
+    def test_recovery_success_uses_real_standard_backup(home, db, monkeypatch):
+        seen = []
+    
+        def fake_attempt(method, path, workdir):
+            seen.append(method)
+            return {'ok': True, 'path': path, 'note': method}
+    
+        monkeypatch.setattr(rc, 'attempt', fake_attempt)
+        report = rc.run_recovery(db, home=home)
+    
+>       assert report['status'] == 'ok'
+E       AssertionError: assert 'failed' == 'ok'
+E         
+E         - ok
+E         + failed
+
+tests\test_db_recovery.py:252: AssertionError
+---------------------------- Captured stdout call -----------------------------
+[01:59:14] ERROR 数据库损坏，已开始应急恢复；备份结果: {'ok': False, 'status': 'failed', 'reason': 'recovery', 'path': '', 'size': 8192, 'compressed': False, 'elapsed': 0.005, 'note': 'VACUUM INTO 失败后退化为裸文件复制，可能不含 WAL 中未落盘的事务，此快照不可信，未生成备份', 'probe': None, 'started_at': '2026-11-28T17:59:14+00:00'}
+[01:59:14] ERROR 数据库损坏，已开始应急恢复；备份结果: {'ok': False, 'status': 'failed', 'reason': 'recovery', 'path': '', 'size': 8192, 'compressed': False, 'elapsed': 0.005, 'note': 'VACUUM INTO 失败后退化为裸文件复制，可能不含 WAL 中未落盘的事务，此快照不可信，未生成备份', 'probe': None, 'started_at': '2026-11-28T17:59:14+00:00'}
+---------------------------- Captured stderr call -----------------------------
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\Program Files\Python313\Lib\site-packages\pytest\__main__.py", line 9, in <module>
+    raise SystemExit(_console_main())
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\config\__init__.py", line 286, in _console_main
+    code = _main(prog=_get_prog_name(sys.argv))
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\config\__init__.py", line 262, in _main
+    ret: ExitCode | int = config.hook.pytest_cmdline_main(config=config)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+    return self._hookexec(
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+    res = hook_impl.function(*args)
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\main.py", line 380, in pytest_cmdline_main
+    return wrap_session(config, _main)
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\main.py", line 333, in wrap_session
+    session.exitstatus = doit(config, session) or 0
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\main.py", line 387, in _main
+    config.hook.pytest_runtestloop(session=session)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+    return self._hookexec(
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+    res = hook_impl.function(*args)
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\main.py", line 411, in pytest_runtestloop
+    item.config.hook.pytest_runtest_protocol(item=item, nextitem=nextitem)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+    return self._hookexec(
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+    res = hook_impl.function(*args)
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\runner.py", line 118, in pytest_runtest_protocol
+    runtestprotocol(item, nextitem=nextitem)
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\runner.py", line 139, in runtestprotocol
+    reports.append(call_and_report(item, "call", log))
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\runner.py", line 249, in call_and_report
+    call = CallInfo.from_call(
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\runner.py", line 361, in from_call
+    result: TResult | None = func()
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\runner.py", line 250, in <lambda>
+    lambda: runtest_hook(item=item, **kwds),
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+    return self._hookexec(
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+    res = hook_impl.function(*args)
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\runner.py", line 184, in pytest_runtest_call
+    item.runtest()
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\python.py", line 1798, in runtest
+    self.ihook.pytest_pyfunc_call(pyfuncitem=self)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+    return self._hookexec(
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+    res = hook_impl.function(*args)
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\python.py", line 187, in pytest_pyfunc_call
+    result = testfunction(**testargs)
+  File "C:\zc-repos\zcbot\tests\test_db_recovery.py", line 250, in test_recovery_success_uses_real_standard_backup
+    report = rc.run_recovery(db, home=home)
+  File "C:\zc-repos\zcbot\framework\database\recovery.py", line 485, in run_recovery
+    logger.error('数据库损坏，已开始应急恢复；备份结果: %s', backup)
+Message: '数据库损坏，已开始应急恢复；备份结果: %s'
+Arguments: {'ok': False, 'status': 'failed', 'reason': 'recovery', 'path': '', 'size': 8192, 'compressed': False, 'elapsed': 0.005, 'note': 'VACUUM INTO 失败后退化为裸文件复制，可能不含 WAL 中未落盘的事务，此快照不可信，未生成备份', 'probe': None, 'started_at': '2026-11-28T17:59:14+00:00'}
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\Program Files\Python313\Lib\site-packages\pytest\__main__.py", line 9, in <module>
+    raise SystemExit(_console_main())
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\config\__init__.py", line 286, in _console_main
+    code = _main(prog=_get_prog_name(sys.argv))
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\config\__init__.py", line 262, in _main
+    ret: ExitCode | int = config.hook.pytest_cmdline_main(config=config)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+    return self._hookexec(
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+    res = hook_impl.function(*args)
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\main.py", line 380, in pytest_cmdline_main
+    return wrap_session(config, _main)
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\main.py", line 333, in wrap_session
+    session.exitstatus = doit(config, session) or 0
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\main.py", line 387, in _main
+    config.hook.pytest_runtestloop(session=session)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+    return self._hookexec(
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+    res = hook_impl.function(*args)
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\main.py", line 411, in pytest_runtestloop
+    item.config.hook.pytest_runtest_protocol(item=item, nextitem=nextitem)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+    return self._hookexec(
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+    res = hook_impl.function(*args)
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\runner.py", line 118, in pytest_runtest_protocol
+    runtestprotocol(item, nextitem=nextitem)
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\runner.py", line 139, in runtestprotocol
+    reports.append(call_and_report(item, "call", log))
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\runner.py", line 249, in call_and_report
+    call = CallInfo.from_call(
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\runner.py", line 361, in from_call
+    result: TResult | None = func()
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\runner.py", line 250, in <lambda>
+    lambda: runtest_hook(item=item, **kwds),
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+    return self._hookexec(
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+    res = hook_impl.function(*args)
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\runner.py", line 184, in pytest_runtest_call
+    item.runtest()
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\python.py", line 1798, in runtest
+    self.ihook.pytest_pyfunc_call(pyfuncitem=self)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_caller.py", line 197, in __call__
+    return self._hookexec(
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_manager.py", line 183, in _hookexec
+    return self._inner_hookexec(hook_name, methods, kwargs, firstresult)
+  File "C:\Program Files\Python313\Lib\site-packages\pluggy\_execution.py", line 147, in _multicall
+    res = hook_impl.function(*args)
+  File "C:\Program Files\Python313\Lib\site-packages\_pytest\python.py", line 187, in pytest_pyfunc_call
+    result = testfunction(**testargs)
+  File "C:\zc-repos\zcbot\tests\test_db_recovery.py", line 250, in test_recovery_success_uses_real_standard_backup
+    report = rc.run_recovery(db, home=home)
+  File "C:\zc-repos\zcbot\framework\database\recovery.py", line 485, in run_recovery
+    logger.error('数据库损坏，已开始应急恢复；备份结果: %s', backup)
+Message: '数据库损坏，已开始应急恢复；备份结果: %s'
+Arguments: {'ok': False, 'status': 'failed', 'reason': 'recovery', 'path': '', 'size': 8192, 'compressed': False, 'elapsed': 0.005, 'note': 'VACUUM INTO 失败后退化为裸文件复制，可能不含 WAL 中未落盘的事务，此快照不可信，未生成备份', 'probe': None, 'started_at': '2026-11-28T17:59:14+00:00'}
+------------------------------ Captured log call ------------------------------
+ERROR    zcbot:recovery.py:485 数据库损坏，已开始应急恢复；备份结果: {'ok': False, 'status': 'failed', 'reason': 'recovery', 'path': '', 'size': 8192, 'compressed': False, 'elapsed': 0.005, 'note': 'VACUUM INTO 失败后退化为裸文件复制，可能不含 WAL 中未落盘的事务，此快照不可信，未生成备份', 'probe': None, 'started_at': '2026-11-28T17:59:14+00:00'}
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import__3gzi661\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_db_recovery.py::test_recovery_success_uses_real_standard_backup
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 164 passed, 1406 deselected, 13 warnings in 24.36s

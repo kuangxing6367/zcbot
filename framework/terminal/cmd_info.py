@@ -11,7 +11,9 @@ def register(fw):
         """查看用户列表: users [数量]"""
         try:
             limit = int(args.strip()) if args.strip() else 20
-            rows = fw.db.query(f"SELECT user_id, nickname, last_active_at FROM users ORDER BY last_active_at DESC LIMIT {limit}")
+            rows = fw.db.query(
+                "SELECT user_id, nickname, last_active_at FROM users ORDER BY last_active_at DESC LIMIT %s",
+                (limit,))
             print(f"最近活跃用户 (前{limit}):")
             print("-" * 50)
             for row in rows:

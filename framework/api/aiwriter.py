@@ -384,6 +384,31 @@ def register(ctx):
             return jsonify({'code': 400, 'msg': str(res)}), 400
         return jsonify({'code': 0, 'data': {'msg': str(res), 'active': svc.active_session()}})
 
+    @app.route('/api/aiwriter/context', methods=['GET'])
+    @require_super
+    def aiwriter_context():
+        svc, bad = _guard()
+        if bad:
+            return bad
+        key = request.args.get('session') or svc.active_session()
+        return jsonify({'code': 0, 'data': svc.context_usage(key)})
+
+    @app.route('/api/aiwriter/sessions/<path:key>/compact', methods=['POST'])
+    @require_super
+    def aiwriter_session_compact(key):
+        svc, bad = _guard()
+        if bad:
+            return bad
+        admin = request.admin
+        changed = svc.compact(key)
+        try:
+            audit_log(admin['id'], admin['username'], 'aiwriter_session_compact',
+                      'aiwriter', key[:128], {'changed': bool(changed)})
+        except Exception as _exc:
+            logger.debug('[aiwriter] 审计写入失败: %s', _exc)
+        return jsonify({'code': 0, 'data': {'key': key, 'changed': bool(changed),
+                                            'usage': svc.context_usage(key)}})
+
     # ── 改动 ───────────────────────────────────────────────────────────
     @app.route('/api/aiwriter/changes', methods=['GET'])
     @require_super

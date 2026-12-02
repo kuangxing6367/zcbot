@@ -17,6 +17,11 @@ from framework.control.client import (
     NoRunningInstance,
 )
 
+# 跟随模式的无界兜底：长时间收不到任何新帧，或连续读失败，都要自己退出，
+# 不能让 --follow 在连接断开 / 实例崩溃后永久占用终端或 CI 进程。
+FOLLOW_IDLE_TIMEOUT = 60
+FOLLOW_MAX_ERRORS = 5
+
 
 def _print_recent(events, limit, only_stuck):
     print(f"=== 最近事件（最多 {limit}，{'仅卡住' if only_stuck else '全部'}）===")
@@ -36,24 +41,42 @@ def _print_frames(frames):
 
 
 def _follow(client, args):
+    timeout = getattr(args, 'follow_timeout', None) or FOLLOW_IDLE_TIMEOUT
+    max_errors = getattr(args, 'follow_max_errors', None) or FOLLOW_MAX_ERRORS
     since = time.time()
     last_seq = 0
     initial = client.frames(limit=200)['frames']
     if initial:
         last_seq = max(f.get('seq', 0) for f in initial)
         since = max(f.get('t', since) for f in initial)
+    last_progress = time.monotonic()
+    errors = 0
     try:
         while True:
-            frames = client.frames(since=since, limit=200)['frames']
+            try:
+                frames = client.frames(since=since, limit=200)['frames']
+            except ControlError as exc:
+                errors += 1
+                if errors >= max_errors:
+                    print("\n连接已断开，已退出（%s）。" % exc)
+                    return 1
+                time.sleep(1)
+                continue
+            errors = 0
             fresh = [f for f in frames if f.get('seq', 0) > last_seq]
-            for f in fresh:
-                if args.json:
-                    print(json.dumps({'stats': client.stats(), 'frame': f},
-                                     ensure_ascii=False))
-                else:
-                    print(format_frame(f))
-                last_seq = max(last_seq, f.get('seq', 0))
-                since = max(since, f.get('t', since))
+            if fresh:
+                last_progress = time.monotonic()
+                for f in fresh:
+                    if args.json:
+                        print(json.dumps({'stats': client.stats(), 'frame': f},
+                                         ensure_ascii=False))
+                    else:
+                        print(format_frame(f))
+                    last_seq = max(last_seq, f.get('seq', 0))
+                    since = max(since, f.get('t', since))
+            elif time.monotonic() - last_progress >= timeout:
+                print("\n连接已超时，已退出。")
+                return 1
             sys.stdout.flush()
             time.sleep(1)
     except KeyboardInterrupt:

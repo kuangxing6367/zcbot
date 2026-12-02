@@ -79,6 +79,9 @@ def _sse_stream(cfg, messages, tools):
         except Exception as _exc:
             logger.debug('[_sse_stream] 捕获异常后按降级路径继续: %s', _exc)
             continue
+        usage = obj.get("usage")
+        if usage:
+            yield ("usage", usage)
         if not obj.get("choices"):
             continue
         delta = obj["choices"][0].get("delta", {})

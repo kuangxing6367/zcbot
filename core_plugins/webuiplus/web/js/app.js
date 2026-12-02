@@ -101,6 +101,36 @@
     }).catch(function () { render([]); });
   }
 
+  function loadGroups() {
+    var sel = $('groups');
+    var bot = $('bot').value.trim();
+    sel.textContent = '';
+    var loading = document.createElement('option');
+    loading.value = '';
+    loading.textContent = '加载群列表中…';
+    sel.appendChild(loading);
+    return api('/api/webuiplus/groups?bot=' + encodeURIComponent(bot)).then(function (out) {
+      sel.textContent = '';
+      var empty = document.createElement('option');
+      empty.value = '';
+      empty.textContent = '手动输入目标 / 不选择群';
+      sel.appendChild(empty);
+      if (out.j.code !== 0 || !Array.isArray(out.j.data)) { return; }
+      out.j.data.forEach(function (g) {
+        var opt = document.createElement('option');
+        opt.value = g.group_id;
+        opt.textContent = (g.group_name || g.group_id) + ' (' + g.group_id + ')';
+        sel.appendChild(opt);
+      });
+    }).catch(function () {
+      sel.textContent = '';
+      var opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '群列表加载失败，请手动输入';
+      sel.appendChild(opt);
+    });
+  }
+
   function parseAliases(text) {
     var map = {};
     String(text || '').split(/\r?\n/).forEach(function (line) {
@@ -113,8 +143,9 @@
   document.addEventListener('DOMContentLoaded', function () {
     api('/api/webuiplus/config').then(function (out) {
       if (out.j.code === 0) { cfg = out.j.data; }
-      apply(); return load();
-    }).catch(apply);
+      apply(); loadGroups(); return load();
+    }).catch(function () { apply(); loadGroups(); });
+    $('bot').addEventListener('change', loadGroups);
 
     $('toggle-display').onclick = function () {
       save({ display: cfg.display === 'card' ? 'queue' : 'card' }, true);
@@ -132,10 +163,14 @@
     };
     $('send').onclick = function () {
       var target = $('target').value.trim();
+      var groupId = $('groups').value;
       var message = $('message').value.trim();
-      if (!target || !message) { status($('send-status'), '请填写目标与消息'); return; }
-      var payload = { message: message };
-      if (target.indexOf('g:') === 0) { payload.group_id = target.slice(2); }
+      if ((!target && !groupId) || !message) {
+        status($('send-status'), '请选择群或填写目标，并输入消息'); return;
+      }
+      var payload = { message: message, bot: $('bot').value.trim() || null };
+      if (groupId) { payload.group_id = groupId; }
+      else if (target.indexOf('g:') === 0) { payload.group_id = target.slice(2); }
       else { payload.user_id = target; }
       status($('send-status'), '发送中...');
       api('/api/webuiplus/send', {

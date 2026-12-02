@@ -1,0 +1,1446 @@
+........................................................................ [ 25%]
+........................................................................ [ 51%]
+........................................................................ [ 77%]
+..............................................................Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+           [100%]  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-396\\test_recovery_crashes_accumula0\\crash\\error.log'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-396\\test_recovery_crashes_accumula0\\crash\\error.log'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-396\\test_recovery_crashes_accumula0\\crash\\error.log'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-396\\test_recovery_crashes_accumula0\\crash\\error.log'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-396\\test_recovery_crashes_accumula0\\crash\\error.log'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-396\\test_recovery_crashes_accumula0\\crash\\error.log'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-396\\test_recovery_crashes_accumula0\\crash\\error.log'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-396\\test_recovery_crashes_accumula0\\crash\\error.log'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 79, in emit
+    if self.shouldRollover(record):
+       ~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 197, in shouldRollover
+    self.stream = self._open()
+                  ~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\__init__.py", line 1248, in _open
+    return open_func(self.baseFilename, self.mode,
+                     encoding=self.encoding, errors=self.errors)
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\wb\\AppData\\Local\\Temp\\1\\zcbot_files__0h0dmw7\\data\\logs\\zcbot.log'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-396\\test_recovery_crashes_accumula0\\crash\\error.log'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-396\\test_recovery_crashes_accumula0\\crash\\error.log'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\\Users\\wb\\AppData\\Local\\Temp\\1\\pytest-of-wb\\pytest-396\\test_recovery_crashes_accumula0\\crash\\error.log'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 79, in emit
+    if self.shouldRollover(record):
+       ~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 197, in shouldRollover
+    self.stream = self._open()
+                  ~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\__init__.py", line 1248, in _open
+    return open_func(self.baseFilename, self.mode,
+                     encoding=self.encoding, errors=self.errors)
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\wb\\AppData\\Local\\Temp\\1\\zcbot_files__0h0dmw7\\data\\logs\\zcbot.log'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 79, in emit
+    if self.shouldRollover(record):
+       ~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 197, in shouldRollover
+    self.stream = self._open()
+                  ~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\__init__.py", line 1248, in _open
+    return open_func(self.baseFilename, self.mode,
+                     encoding=self.encoding, errors=self.errors)
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\wb\\AppData\\Local\\Temp\\1\\zcbot_files__0h0dmw7\\data\\logs\\zcbot.log'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 79, in emit
+    if self.shouldRollover(record):
+       ~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 197, in shouldRollover
+    self.stream = self._open()
+                  ~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\__init__.py", line 1248, in _open
+    return open_func(self.baseFilename, self.mode,
+                     encoding=self.encoding, errors=self.errors)
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\wb\\AppData\\Local\\Temp\\1\\zcbot_files__0h0dmw7\\data\\logs\\zcbot.log'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 79, in emit
+    if self.shouldRollover(record):
+       ~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 197, in shouldRollover
+    self.stream = self._open()
+                  ~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\__init__.py", line 1248, in _open
+    return open_func(self.baseFilename, self.mode,
+                     encoding=self.encoding, errors=self.errors)
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\wb\\AppData\\Local\\Temp\\1\\zcbot_files__0h0dmw7\\data\\logs\\zcbot.log'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed'
+Arguments: ()
+--- Logging error ---
+Traceback (most recent call last):
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 80, in emit
+    self.doRollover()
+    ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 185, in doRollover
+    self.rotate(self.baseFilename, dfn)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python313\Lib\logging\handlers.py", line 121, in rotate
+    os.rename(source, dest)
+    ~~~~~~~~~^^^^^^^^^^^^^^
+PermissionError: [WinError 32] 另一个程序正在使用此文件，进程无法访问。: 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log' -> 'C:\\zc-repos\\zcbot\\data\\logs\\zcbot.log.1'
+Call stack:
+  File "C:\Program Files\Python313\Lib\threading.py", line 1014, in _bootstrap
+    self._bootstrap_inner()
+  File "C:\Program Files\Python313\Lib\threading.py", line 1043, in _bootstrap_inner
+    self.run()
+  File "C:\Program Files\Python313\Lib\threading.py", line 994, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 170, in _flush_loop
+    self._emit_summary(k, b)
+  File "C:\zc-repos\zcbot\framework\coalesce_log.py", line 153, in _emit_summary
+    self._root.handle(summary)
+Message: '[日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed'
+Arguments: ()
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\Users\wb\AppData\Local\Temp\1\pytest-of-wb\pytest-396\test_recovery_crashes_accumula0\crash\error.log
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\Users\wb\AppData\Local\Temp\1\pytest-of-wb\pytest-396\test_recovery_crashes_accumula0\crash\error.log
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\Users\wb\AppData\Local\Temp\1\pytest-of-wb\pytest-396\test_recovery_crashes_accumula0\crash\error.log
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\Users\wb\AppData\Local\Temp\1\pytest-of-wb\pytest-396\test_recovery_crashes_accumula0\crash\error.log
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\Users\wb\AppData\Local\Temp\1\pytest-of-wb\pytest-396\test_recovery_crashes_accumula0\crash\error.log
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\Users\wb\AppData\Local\Temp\1\pytest-of-wb\pytest-396\test_recovery_crashes_accumula0\crash\error.log
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\Users\wb\AppData\Local\Temp\1\pytest-of-wb\pytest-396\test_recovery_crashes_accumula0\crash\error.log
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\Users\wb\AppData\Local\Temp\1\pytest-of-wb\pytest-396\test_recovery_crashes_accumula0\crash\error.log
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库应急恢复流程结束，框架退出（ok）。崩溃记录: C:\Users\wb\AppData\Local\Temp\1\pytest-of-wb\pytest-396\test_recovery_crashes_accumula0\crash\error.log
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 users, groups_info, group_members, plugins, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 2 次：扩展表结构不完整：仍缺失 10 张表 groups_info, group_members, plugins, commands, dynamic_commands, tasks, admin_users, audit_logs, plugin_configs, system_config。相关功能写库会失败，请检查数据库建表权限与 DDL 方言兼容性。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：数据库进入只读状态（attempt to write a readonly database）：本次运行的所有写入都不会落盘，读操作仍可用。请检查磁盘是否只读挂载、文件权限或剩余空间；恢复可写后会自动继续写入。
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed
+[02:25:25] ERROR [日志合并] 该错误在 10s 内重复 3 次：登录查询失败: database disk image is malformed
+
+============================== warnings summary ===============================
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\chatroom\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\chatroom\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\chatroom\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\chatroom\main.py:2
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\chatroom\main.py:2
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\chatroom\main.py:2: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\chatroom\main.py:3
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\chatroom\main.py:3
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\chatroom\main.py:3: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\chatroom2\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\chatroom2\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\rapid\main.py:1
+..\..\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\rapid\main.py:1
+  C:\Users\wb\AppData\Local\Temp\1\zcb_import_cfre5ntp\rapid\main.py:1: DeprecationWarning: __package__ != __spec__.parent
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+278 passed, 1412 deselected, 13 warnings in 43.74s
