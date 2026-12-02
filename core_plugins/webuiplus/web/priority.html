@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>插件优先级</title>
+<link rel="stylesheet" href="/api/plugin_webui/webuiplus/static/css/app.css">
+</head>
+<body>
+<div class="glass-shell" id="shell">
+  <header class="topbar">
+    <div class="brand"><span class="glyph">⇅</span> 插件优先级</div>
+    <div class="toolbar">
+      <button id="reload" type="button">刷新</button>
+    </div>
+  </header>
+
+  <section class="composer">
+    <p class="priority-tip">
+      画布按优先级从上到下排列，数字越小越优先。拖动节点即可调整顺序；
+      消息路由、事件订阅和 hook 默认都继承这里的优先级。
+    </p>
+    <span id="status" class="status"></span>
+  </section>
+
+  <main class="prio-canvas" id="canvas"></main>
+</div>
+<script src="/api/plugin_webui/webuiplus/static/js/priority.js"></script>
+</body>
+</html>

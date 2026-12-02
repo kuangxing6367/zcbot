@@ -124,7 +124,7 @@ def test_register_checks_webui_enabled_and_registers_all_endpoints():
     assert any(c[0] == 'raw' for c in calls)
     pages = [c[1] for c in calls if c[0] == 'webui']
     assert pages[0]['sidebar'] is True
-    assert any(p.get('entry') == 'blackbox.html' for p in pages)
+    assert any(p.get('entry') == 'priority.html' for p in pages)
     wp.unregister()
 
 
@@ -214,7 +214,8 @@ def test_view_media_rejects_traversal():
 
 def test_frontend_assets_exist_and_no_emoji():
     for rel in ('web/index.html', 'web/js/app.js', 'web/css/app.css',
-                'web/blackbox.html', 'web/js/blackbox.js', 'main.py'):
+                'web/blackbox.html', 'web/js/blackbox.js',
+                'web/priority.html', 'web/js/priority.js', 'main.py'):
         path = os.path.join(_PLUGIN_DIR, rel.replace('/', os.sep))
         assert os.path.isfile(path), rel
         with open(path, encoding='utf-8') as f:

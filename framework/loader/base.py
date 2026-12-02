@@ -337,6 +337,20 @@ class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, P
 
         from framework.ctx import PluginContext
         ctx = PluginContext(plugin_name, self.framework)
+        prio = info.get('priority',
+                        (info.get('meta') or {}).get('priority', 50))
+        try:
+            row = self.framework.db.query_one(
+                "SELECT COALESCE(priority_override, priority) AS priority "
+                "FROM plugins WHERE plugin_name=%s", (plugin_name,))
+            if row and row.get('priority') is not None:
+                prio = row['priority']
+        except Exception:
+            pass
+        try:
+            ctx._plugin_priority = int(prio)
+        except (TypeError, ValueError):
+            ctx._plugin_priority = 50
 
         # 将 ctx 注入到插件模块的全局变量中
         # 这样插件的处理函数可以直接使用 ctx.api() 等

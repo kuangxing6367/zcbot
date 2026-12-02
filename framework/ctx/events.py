@@ -206,9 +206,16 @@ class PluginEventsMixin:
 
     # ---- 事件订阅/发布 ----
 
-    def on(self, event_name: str, handler: Callable):
-        """订阅系统事件（handler 支持 async def 和普通 def）"""
-        self._framework.event_bus.subscribe(event_name, self._plugin_name, handler)
+    def on(self, event_name: str, handler: Callable, priority: int = None):
+        """订阅系统事件（handler 支持 async def 和普通 def）。
+
+        :param priority: 越小越先执行；缺省用插件自身 priority。
+            同优先级按插件名稳定排序，不依赖加载顺序。
+        """
+        if priority is None:
+            priority = getattr(self, '_plugin_priority', 50)
+        self._framework.event_bus.subscribe(
+            event_name, self._plugin_name, handler, priority=priority)
         self._journal('on', event_name)
 
     def off(self, event_name: str, handler: Callable):

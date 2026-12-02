@@ -92,6 +92,7 @@ class PluginContext(PluginMessagingMixin, PluginEventsMixin, PluginWebuiMixin, P
 
     def __init__(self, plugin_name: str, framework):
         self._plugin_name = plugin_name
+        self._plugin_priority = 50   # 由加载器按插件声明/覆盖值注入
         self._framework = framework  # 框架引擎引用
         self._db = framework.db
         self.db = _PluginDbProxy(self)  # 插件公开 DB 面（不含生命周期方法）

@@ -358,7 +358,7 @@ class MessageRouter(RouterMatchMixin, KeywordReplyMixin):
         order = []
         for name in sorted(plugin_order_meta,
                            key=lambda n: (plugin_order_meta[n][0],
-                                          plugin_order_meta[n][1])):
+                                          plugin_order_meta[n][1], n)):
             # 过滤掉内存中未加载的插件（防止 DB 残留导致路由到已卸载/加载失败的插件）
             if name not in loaded:
                 continue

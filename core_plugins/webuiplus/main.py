@@ -385,7 +385,7 @@ def register(ctx):
     ctx.register_api('/api/webuiplus/media/<path:filename>', view_media,
                      methods=['GET'], description='读取已落盘的图片')
     ctx.webui(title='WebUIplus', entry='index.html', icon='◇', order=60, sidebar=True)
-    ctx.webui(title='黑匣子', entry='blackbox.html', icon='◫', order=61, sidebar=True)
+    ctx.webui(title='插件优先级', entry='priority.html', icon='⇅', order=62, sidebar=True)
     ctx.log(f'[WebUIplus] 已注册，数据目录: {data_dir}')
 
 

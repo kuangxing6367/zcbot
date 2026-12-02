@@ -102,6 +102,41 @@ def test_router_order_respects_override():
     assert router._plugin_order[0] == 'override_wins'
 
 
+def test_router_same_priority_and_time_uses_plugin_name():
+    """同优先级、同 created_at 时按插件名稳定排序，不依赖 DB/加载顺序。"""
+    db = _db()
+    _make_plugin_table(db)
+    db.execute("CREATE TABLE commands (id INTEGER PRIMARY KEY, plugin_name TEXT, "
+               "pattern TEXT, alias TEXT, handler TEXT, require_level INTEGER DEFAULT 0, "
+               "require_perm TEXT DEFAULT '', is_dynamic INTEGER DEFAULT 0, "
+               "is_active INTEGER DEFAULT 1, created_at TEXT DEFAULT '2026-01-01')")
+    db.execute("CREATE TABLE dynamic_commands (id INTEGER PRIMARY KEY, keyword TEXT)")
+    db.execute("INSERT INTO plugins (plugin_name, priority, created_at) "
+               "VALUES ('z_plugin', 50, '2026-01-01')")
+    db.execute("INSERT INTO plugins (plugin_name, priority, created_at) "
+               "VALUES ('a_plugin', 50, '2026-01-01')")
+
+    class Loader:
+        plugins_dir = ''
+        def get_loaded_plugins(self):
+            return {'z_plugin': {'priority': 50}, 'a_plugin': {'priority': 50}}
+        def get_plugin_module(self, name):
+            return object()
+        def _refresh_group_plugin_cache(self): pass
+
+    class FW:
+        pass
+
+    fw = FW()
+    fw.db = db
+    fw.plugin_loader = Loader()
+    router = MessageRouter(fw)
+    router._compute_signature = lambda: None
+    router._load_keyword_rules = lambda: []
+    router._rebuild_routes()
+    assert router._plugin_order[:2] == ['a_plugin', 'z_plugin']
+
+
 # ── WebUI API ────────────────────────────────────────────────
 def _passthrough(fn):
     def view(*a, **kw):

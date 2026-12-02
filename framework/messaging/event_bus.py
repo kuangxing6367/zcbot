@@ -70,8 +70,11 @@ class EventBus:
         # 单个订阅者的执行上限（秒）。None / <=0 表示不限制，默认 30s 与
         # framework.command_handler_timeout 口径一致，防止阻塞 handler 冻结管线。
         self.handler_timeout = handler_timeout
-        self._subscribers: dict[str, list[dict]] = {}  # event_name -> [{plugin_name, handler}]
+        # event_name -> [{plugin_name, handler, priority, seq}]
+        # 顺序契约：priority 升序；同优先级按插件名，最后按注册序号。
+        self._subscribers: dict[str, list[dict]] = {}
         self._snapshots: dict[str, tuple] = {}         # event_name -> ((plugin_name, handler), ...)，写时复制
+        self._sub_seq = 0
         self._lock = threading.Lock()
         self._dead_letters = deque(maxlen=_DLQ_MAX)
         self._pending_tasks = set()   # 保存 emit() fire-and-forget 任务引用，防被 GC
@@ -97,21 +100,39 @@ class EventBus:
             self._snapshots[event_name] = snap
             return snap
 
-    def subscribe(self, event_name: str, plugin_name: str, handler: Callable):
-        """订阅事件（同一插件同一 handler 重复订阅自动去重，防止心跳重注册后重复触发）"""
+    def subscribe(self, event_name: str, plugin_name: str, handler: Callable,
+                  priority: int = 50):
+        """订阅事件。
+
+        顺序契约与插件路由一致：priority 越小越先执行；同优先级按插件名
+        字典序稳定排序，最后按注册顺序。重复订阅不叠加，只更新优先级。
+        """
+        try:
+            prio = int(priority)
+        except (TypeError, ValueError):
+            prio = 50
         with self._lock:
             subs = self._subscribers.setdefault(event_name, [])
             for s in subs:
                 if s['plugin_name'] == plugin_name and s['handler'] == handler:
+                    if s.get('priority') != prio:
+                        s['priority'] = prio
+                        subs.sort(key=lambda e: (e['priority'], e['plugin_name'], e['seq']))
+                        self._invalidate(event_name)
                     return  # 已订阅，去重
+            self._sub_seq += 1
             subs.append({
                 'plugin_name': plugin_name,
-                'handler': handler
+                'handler': handler,
+                'priority': prio,
+                'seq': self._sub_seq,
             })
+            subs.sort(key=lambda e: (e['priority'], e['plugin_name'], e['seq']))
             self._invalidate(event_name)
-        logger.debug(f"事件订阅: [{plugin_name}] → {event_name}")
+        logger.debug(f"事件订阅: [{plugin_name}] → {event_name} (priority={prio})")
 
-    def once(self, event_name: str, plugin_name: str, handler: Callable):
+    def once(self, event_name: str, plugin_name: str, handler: Callable,
+             priority: int = 50):
         """
         一次性订阅：事件首次触发后自动退订（无论 handler 返回什么）。
         适用于"只等一次"的场景（如等待某个异步结果/状态变更）。
@@ -126,7 +147,7 @@ class EventBus:
                 return await asyncio.to_thread(handler, payload)
             finally:
                 self.unsubscribe(event_name, plugin_name, _wrapper)
-        self.subscribe(event_name, plugin_name, _wrapper)
+        self.subscribe(event_name, plugin_name, _wrapper, priority=priority)
 
     def unsubscribe(self, event_name: str, plugin_name: str, handler: Callable):
         """按 handler 精确退订某事件的订阅。"""

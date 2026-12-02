@@ -127,6 +127,10 @@ class FrameworkRuntimeMixin:
                 module.ctx = ctx
                 meta = getattr(module, '__plugin_meta__', {})
                 _prio = meta.get('priority', 50)
+                try:
+                    ctx._plugin_priority = int(_prio)
+                except (TypeError, ValueError):
+                    ctx._plugin_priority = 50
                 # 必须先入库再 register：ctx.webui() / register_api() 会查
                 # plugin_loader._loaded_plugins[plugin_name]，晚放会导致官方插件
                 # 的 WebUI / API 注册被静默丢弃。

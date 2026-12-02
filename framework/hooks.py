@@ -157,6 +157,12 @@ _SHORT_CIRCUIT = {
     HookPoints.ROUTER_BEFORE_ROUTE: True,     # 返回 False 跳过本次路由
 }
 
+def _is_after_point(point: str) -> bool:
+    """after 类扩展点采用逆序执行（洋葱模型）：before 正序进入，after 逆序收尾。"""
+    tail = str(point or '').rsplit('.', 1)[-1]
+    return tail == 'after' or 'after' in tail.split('_')
+
+
 # 这些扩展点在无可用事件循环时，async handler 允许被跳过（避免阻塞）
 _ALLOW_SKIP_ASYNC = {
     HookPoints.HTTP_BEFORE_REQUEST,
@@ -220,6 +226,7 @@ class HookRegistry:
         self._hooks = {}                 # point -> list[[priority, name, handler]]
         self._snapshots = {}             # point -> tuple((priority, name, handler))，写时复制
         self._arity = {}                 # (point, name) -> _arity_of 的结果
+        self._seq = 0
         self._lock = threading.Lock()
 
     def _fit_args(self, point: str, name: str, args: tuple, kwargs: dict, arity=None):
@@ -268,7 +275,8 @@ class HookRegistry:
                 return ()
             # 把 arity 一起冻结进快照：_arity 是跨线程可变的，卸载热重载会清它，
             # 已经拿着快照的触发必须自带参数表，不能回去查缓存。
-            snap = tuple(tuple(e) + (self._arity.get((point, e[1])),) for e in entries)
+            ordered = list(reversed(entries)) if _is_after_point(point) else entries
+            snap = tuple(tuple(e) + (self._arity.get((point, e[1])),) for e in ordered)
             self._snapshots[point] = snap
             return snap
 
@@ -284,16 +292,23 @@ class HookRegistry:
         if not callable(handler):
             raise TypeError(f"扩展点 [{point}] 的 handler 必须可调用: {name}")
         arity = _arity_of(handler)
+        try:
+            prio = int(priority)
+        except (TypeError, ValueError):
+            prio = HookPriority.NORMAL
         with self._lock:
             self._arity[(point, name)] = arity
             entries = self._hooks.setdefault(point, [])
             for entry in entries:
                 if entry[1] == name:
-                    entry[0], entry[2], entry[3] = priority, handler, serial
+                    entry[0], entry[2], entry[3] = prio, handler, serial
                     break
             else:
-                entries.append([priority, name, handler, serial])
-            entries.sort(key=lambda e: e[0])
+                self._seq += 1
+                entries.append([prio, name, handler, serial, self._seq])
+            # 同优先级：先按插件标识稳定排序；同一插件内保留注册顺序（短路
+            # 守卫和其后 handler 的先后不能被插件名字典序打乱）。
+            entries.sort(key=lambda e: (e[0], str(e[1]).split(':', 1)[0], e[4]))
         self._invalidate(point)
 
     def unregister(self, point: str, name: str):
@@ -395,8 +410,8 @@ class HookRegistry:
             return results
 
         # 按声明拆分为串行组（按优先级顺序）与并行组
-        serial_entries = [(p, n, h, a) for (p, n, h, s, a) in snap if s]
-        parallel_entries = [(p, n, h, a) for (p, n, h, s, a) in snap if not s]
+        serial_entries = [(p, n, h, a) for (p, n, h, s, _seq, a) in snap if s]
+        parallel_entries = [(p, n, h, a) for (p, n, h, s, _seq, a) in snap if not s]
 
         # 1) 串行组：顺序 await，保持短路语义（首个 False 即终止，并行组也不再触发）
         for _, name, handler, arity in serial_entries:
@@ -476,7 +491,7 @@ class HookRegistry:
             running = asyncio.get_running_loop()
         except RuntimeError:
             running = None
-        for _, name, handler, serial, arity in self._snapshot(point):
+        for _, name, handler, serial, _seq, arity in self._snapshot(point):
             # 与 trigger_async 的分组语义一致：并行 handler 只做通知，
             # 不参与串行短路，也不能把 False/Response 塞进结果让调用方误杀。
             participates = short_circuit and serial
