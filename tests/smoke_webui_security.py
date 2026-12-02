@@ -217,6 +217,9 @@ def main():
     r = c.get('/api/version')
     h = r.headers
     check('CSP 头存在', 'Content-Security-Policy' in h)
+    check('CSP 放行官方 bundle 的 eval', "'unsafe-eval'" in h.get('Content-Security-Policy', ''))
+    check('CSP 放行 blob Worker',
+          "worker-src 'self' blob:" in h.get('Content-Security-Policy', ''))
     check('X-Content-Type-Options', h.get('X-Content-Type-Options') == 'nosniff')
     check('X-Frame-Options', h.get('X-Frame-Options') == 'SAMEORIGIN')
     check('Referrer-Policy', h.get('Referrer-Policy') == 'same-origin')

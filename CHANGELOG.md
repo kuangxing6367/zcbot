@@ -26,6 +26,19 @@
 
 ---
 
+## [1.28.21] - 2026-12-02
+
+> 主题：修复官方插件 WebUI 注册与静态资源交付，恢复 WebUI 黑匣子入口并放行官方 bundle 所需 CSP。
+
+### 修复
+
+- 官方插件先进入 `plugin_loader._loaded_plugins` 再调用 `register(ctx)`，避免 `ctx.webui()` / `register_api()` 因查不到插件而静默丢失
+- `ctx.webui()` 使用去掉 `core:` 前缀的插件键注册，修复官方插件侧边栏页面不出现
+- `get_plugin_webui_path()` 优先使用已加载插件的实际目录，修复官方插件报“未提供 WebUI”
+- 新增 `/api/plugin_webui/<plugin>/static/<path>` 静态路由；WebUIplus、黑匣子、工作流编辑器改用绝对资源路径，修复 `js/app.js` 被解析成 `/api/plugin_webui/js/app.js` 导致 JSON 404 / MIME 拦截
+- CSP 放行官方 bundle 所需的 `'unsafe-eval'` 与 `worker-src 'self' blob:`，修复侧栏/设置页脚本与 Worker 被拦截
+- 补充官方插件 WebUI 注册顺序、黑匣子页面、静态资源路由与 CSP 回归测试
+
 ## [1.28.20] - 2026-12-02
 
 > 主题：新增 PostgreSQL 原生后端与二进制图片存储，补齐插件 API、Web 面板可观测性与 AI 上下文治理。

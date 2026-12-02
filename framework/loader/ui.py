@@ -302,6 +302,14 @@ class PluginWebuiMixin:
         """获取插件 web/ 目录的绝对路径"""
         if not isinstance(plugin_name, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', plugin_name):
             return None
+        # 官方插件（core_plugins/）的注册信息里带自身目录；优先用它，
+        # 否则只查用户插件目录会报「插件 webuiplus 未提供 WebUI」。
+        with self._lock:
+            info = self._loaded_plugins.get(plugin_name)
+        if info and info.get('path'):
+            core_web = os.path.join(info['path'], 'web')
+            if os.path.isdir(core_web):
+                return core_web
         plugin_path = os.path.join(self.plugins_dir, plugin_name, 'web')
         try:
             if os.path.commonpath([

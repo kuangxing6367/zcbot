@@ -126,6 +126,18 @@ class FrameworkRuntimeMixin:
                 ctx = PluginContext(f"core:{name}", self)
                 module.ctx = ctx
                 meta = getattr(module, '__plugin_meta__', {})
+                _prio = meta.get('priority', 50)
+                # 必须先入库再 register：ctx.webui() / register_api() 会查
+                # plugin_loader._loaded_plugins[plugin_name]，晚放会导致官方插件
+                # 的 WebUI / API 注册被静默丢弃。
+                with self.plugin_loader._lock:
+                    self.plugin_loader._loaded_plugins[name] = {
+                        'module': module,
+                        'path': plugin_dir,
+                        'meta': meta,
+                        'priority': _prio,
+                        'yaml': {},
+                    }
 
                 if hasattr(module, 'register'):
                     module.register(ctx)
@@ -174,7 +186,6 @@ class FrameworkRuntimeMixin:
                     # 导致核心插件命令不进 commands 表、不进入路由排序——形如虚设
                     #（/render_card、/llmload、/echo 等命令永远路由不到）。
                     # 此处对齐用户插件的 register_commands 行为，使核心插件命令可路由。
-                    _prio = meta.get('priority', 50)
                     _cmds = ctx._get_commands()
                     _tasks = ctx._get_tasks()
                     _raw = ctx._get_raw_message_handlers()
@@ -200,15 +211,6 @@ class FrameworkRuntimeMixin:
                                 logger.warning(
                                     f"官方插件 [{name}] 原始消息处理器注册失败: {e}")
 
-                    # 存入 plugin_loader，使调度器能通过 get_plugin_module 获取模块
-                    with self.plugin_loader._lock:
-                        self.plugin_loader._loaded_plugins[name] = {
-                            'module': module,
-                            'path': plugin_dir,
-                            'meta': meta,
-                            'priority': _prio,
-                            'yaml': {},
-                        }
                 else:
                     logger.warning(f"官方插件 [{name}] 无 register 函数")
             except Exception as e:
@@ -217,6 +219,8 @@ class FrameworkRuntimeMixin:
                 # （审计 D-9-1）。自愈重试前也必须先清掉。
                 try:
                     sys.modules.pop(f"core_plugin_{name}", None)
+                    with self.plugin_loader._lock:
+                        self.plugin_loader._loaded_plugins.pop(name, None)
                 except Exception:
                     pass
                 info = classify_load_error(e)

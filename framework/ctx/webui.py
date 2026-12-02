@@ -37,13 +37,15 @@ class PluginWebuiMixin:
         :param sidebar: 是否在侧边栏注册独立入口（True=独立菜单项跳转到 /plugin/<name>；
                         False=仍归入「插件页面」聚合页）。默认 False 以兼容旧插件。
         """
-        self._framework.plugin_loader.register_webui(self._plugin_name, {
-            'title': title,
-            'entry': entry,
-            'icon': icon,
-            'order': order,
-            'sidebar': sidebar,
-        })
+        # 官方插件的 ctx 名字形如 core:webuiplus，loader 里的键是 webuiplus
+        self._framework.plugin_loader.register_webui(
+            self._plugin_name.split(':', 1)[-1], {
+                'title': title,
+                'entry': entry,
+                'icon': icon,
+                'order': order,
+                'sidebar': sidebar,
+            })
 
     def override_webui(self):
         """

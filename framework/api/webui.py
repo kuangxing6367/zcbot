@@ -94,3 +94,19 @@ def register(ctx):
         if not os.path.isfile(file_path):
             return jsonify({'code': 404, 'msg': '文件不存在'}), 404
         return send_from_directory(assets_dir, filename)
+
+    @app.route('/api/plugin_webui/<plugin_name>/static/<path:filename>', methods=['GET'])
+    @require_auth
+    def serve_plugin_webui_static(plugin_name, filename):
+        """提供插件 WebUI 目录下任意静态文件（js/css 等）。
+
+        插件页面通过 `/api/plugin_webui/<plugin>?entry=...` 加载，页面里的
+        相对路径 `js/app.js` 会被浏览器解析到 `/api/plugin_webui/js/app.js`，
+        从而落到 JSON 404 并被 nosniff 拦截。页面统一改用本路由的绝对路径。
+        """
+        web_dir = framework.plugin_loader.get_plugin_webui_path(plugin_name)
+        if not web_dir:
+            return jsonify({'code': 404, 'msg': '插件未提供 WebUI'}), 404
+        if not os.path.isfile(os.path.join(web_dir, filename)):
+            return jsonify({'code': 404, 'msg': '文件不存在'}), 404
+        return send_from_directory(web_dir, filename)

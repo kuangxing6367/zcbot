@@ -257,10 +257,14 @@ def create_web_app(framework) -> Flask:
         custom = _hdr_cfg.get('csp')
         if isinstance(custom, str) and custom.strip():
             return custom.strip()
-        script_src = "'self' 'unsafe-inline'" if relaxed else "'self'"
+        # 官方 WebUI bundle（Vue/Element Plus 构建产物）使用 eval/Function，
+        # 且会创建 blob: Worker；不放行会导致侧栏/设置页脚本与 Worker 全被 CSP 拦掉。
+        script_src = ("'self' 'unsafe-inline' 'unsafe-eval'" if relaxed
+                      else "'self' 'unsafe-eval'")
         return (
             "default-src 'self'; "
             f"script-src {script_src}; "
+            "worker-src 'self' blob:; "
             "style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data: blob:; "
             "font-src 'self' data:; "

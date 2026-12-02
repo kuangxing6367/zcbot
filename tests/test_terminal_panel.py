@@ -290,7 +290,8 @@ def test_reload_official_core_plugin(tmp_path, monkeypatch):
 
     cps_yaml = tmp_path / 'core_plugins.yaml'
     cps_yaml.write_text(
-        "core_plugins:\n  session:\n    enabled: true\n", encoding='utf-8')
+        "core_plugins:\n  session:\n    enabled: true\n  webuiplus:\n    enabled: true\n",
+        encoding='utf-8')
     monkeypatch.setattr(_fw_config, 'CORE_PLUGINS_YAML', str(cps_yaml))
 
     cfg_path = tmp_path / 'config.yaml'
@@ -305,6 +306,12 @@ def test_reload_official_core_plugin(tmp_path, monkeypatch):
     fw = Framework(config_path=str(cfg_path), role='standard')
     try:
         fw._load_core_plugins()
+        # 官方插件必须在 register(ctx) 前进入 loader，否则 ctx.webui() 静默丢失
+        assert any(w['title'] == '黑匣子'
+                   for w in fw.plugin_loader.get_plugin_webuis())
+        web_dir = fw.plugin_loader.get_plugin_webui_path('webuiplus')
+        assert web_dir and str(web_dir).replace('\\', '/').endswith(
+            '/core_plugins/webuiplus/web')
         register_builtins(fw)  # reload 为内置命令（官方+普通插件双线路重载）
         # 选一个已加载的官方插件（排除 ops 自身：重载会换掉命令注册者）
         core_plugins = [n for n, info in fw.plugin_loader._loaded_plugins.items()
