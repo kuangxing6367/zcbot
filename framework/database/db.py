@@ -61,9 +61,14 @@ from .schema import _auto_create_tables
 logger = logging.getLogger('zcbot')
 
 # MySQL 连接断开类错误码（触发自动重连）——定义在 db_conn，此处 re-export 兼容旧导入
+from .db_conn import (
+    _MYSQL_RECONNECT_ERRORS,
+    _MYSQL_RECONNECT_KEYWORDS,
+    DatabaseConnMixin,
+    _close_conns_at_collect,
+)
 
 # ── 数据库引擎 ──────────────────────────────────────────────────────
-from .db_conn import DatabaseConnMixin, _close_conns_at_collect
 from .storage import create_storage
 
 

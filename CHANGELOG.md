@@ -26,6 +26,16 @@
 
 ---
 
+## [1.28.23] - 2026-12-06
+
+> 主题：修复 1.28.22 重构时丢失的兼容 re-export，恢复启动自检门禁。
+
+### 修复
+
+- `framework/database/db.py` 恢复 re-export `_MYSQL_RECONNECT_ERRORS` / `_MYSQL_RECONNECT_KEYWORDS`（1.28.22 拆分 db_conn 时只保留了注释，导入语句被漏掉）
+- `framework/loader/base.py` 恢复 `_PluginSourceLoader` 导出（该类迁到 `framework.loader.lifecycle` 后，从 `base` 取它的旧导入路径失效）
+- 启动自检 `tests/test_smoke.py` 恢复 87/87 通过
+
 ## [1.28.22] - 2026-12-06
 
 > 主题：接入端实现迁入 `adapt/`（旧路径保留兼容壳），新增适配器实例管理 API、面板背景图代理与 WebSocket 交互终端，并修掉一批停机与启动期问题。默认 Web 面板仍为原有 Vue 3 前端。

@@ -19,7 +19,12 @@ from framework.deps import (
 )
 from framework.loader.config import _CONFIG_FILE_EXTS, PluginConfigMixin
 from framework.loader.graph import PluginGraphMixin
-from framework.loader.lifecycle import PluginLifecycleMixin
+
+# _PluginSourceLoader 单独 re-export：运维脚本与测试从 framework.loader.base 取它
+from framework.loader.lifecycle import (
+    PluginLifecycleMixin,
+    _PluginSourceLoader,
+)
 from framework.loader.runtime import PluginRuntimeMixin
 from framework.loader.ui import (
     PluginGroupSettingsMixin,
