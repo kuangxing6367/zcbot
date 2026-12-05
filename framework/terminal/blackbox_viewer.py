@@ -118,7 +118,7 @@ def run_blackbox_viewer(framework=None):
             arg = parts[1] if len(parts) > 1 else ""
             if cmd in ('exit', 'back', 'q'):
                 break
-            elif cmd in ('help', '?'):
+            if cmd in ('help', '?'):
                 print(_HELP)
             elif cmd == 'stats':
                 _cmd_stats()

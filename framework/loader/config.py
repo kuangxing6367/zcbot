@@ -33,7 +33,7 @@ class PluginConfigMixin:
         schema_path = os.path.join(self.plugins_dat_dir, plugin_name, '_conf_schema.json')
         if os.path.isfile(schema_path):
             try:
-                with open(schema_path, 'r', encoding='utf-8') as f:
+                with open(schema_path, encoding='utf-8') as f:
                     schema = json.loads(f.read())
                 if isinstance(schema, dict) and schema:
                     return schema
@@ -54,7 +54,7 @@ class PluginConfigMixin:
                         continue
                     src_path = os.path.join(root, fn)
                     try:
-                        with open(src_path, 'r', encoding='utf-8', errors='ignore') as f:
+                        with open(src_path, encoding='utf-8', errors='ignore') as f:
                             src = f.read()
                     except Exception as _exc:
                         logger.debug('[read_config_schema] 捕获异常后按降级路径继续: %s', _exc)
@@ -82,9 +82,7 @@ class PluginConfigMixin:
                             elif d.replace('.', '', 1).lstrip('-').isdigit():
                                 spec['type'] = 'float'
                                 spec['default'] = float(d)
-                            elif d.startswith('"') and d.endswith('"'):
-                                spec['default'] = d[1:-1]
-                            elif d.startswith("'") and d.endswith("'"):
+                            elif (d.startswith('"') and d.endswith('"')) or (d.startswith("'") and d.endswith("'")):
                                 spec['default'] = d[1:-1]
                         spec['description'] = f'自动发现（源码中 {fn} 调用 get_config）'
                         schema_from_src[key] = spec

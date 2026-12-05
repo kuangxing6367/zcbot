@@ -79,7 +79,7 @@ class Agent:
                     ok = True
                 except Exception as e:
                     logger.debug('[run] 捕获异常后按降级路径继续: %s', e)
-                    out = '错误: %s' % e
+                    out = f'错误: {e}'
                     ok = False
                 self._emit('tool_end', {'name': c['name'], 'args': args,
                                         'ok': ok, 'result': str(out)})

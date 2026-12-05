@@ -1,5 +1,5 @@
 """PluginContext 仪表盘卡片 / WebUI 内嵌 / 管理页扩展 / 注册表 getter（自 ctx.py 剥离的 mixin）"""
-from typing import Callable
+from collections.abc import Callable
 
 
 class PluginWebuiMixin:

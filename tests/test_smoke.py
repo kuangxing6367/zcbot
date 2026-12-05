@@ -10,7 +10,6 @@ import asyncio
 import base64
 import contextlib
 import importlib.util
-import inspect
 import io
 import os
 import sys
@@ -679,7 +678,7 @@ def test_terminal_ban_kick_result():
         handler = terminal_commands.get(name)
         if handler is None:
             chk(f"{name} 命令已注册", False, 'handler=None')
-            return
+            return None
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             asyncio.run(handler(args))
@@ -733,7 +732,6 @@ def test_terminal_ban_kick_result():
 def test_qq_official_upload_failure_propagates():
     """图片上传失败必须沿调用链传播，_send_group/_send_c2c 感知并返回 failed，
     不再降级为 'msg_type:0' 伪装成功。"""
-    import core_plugins.qq_official.main as m
     from core_plugins.qq_official.main import QQOfficialAdapter
 
     calls = []

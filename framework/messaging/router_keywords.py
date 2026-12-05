@@ -12,7 +12,6 @@ KeywordReplyMixin 提供：
 import asyncio
 import logging
 import re
-from typing import Optional
 
 from framework.log_broker import log_broker
 from framework.messaging.event import normalize_match_text
@@ -23,7 +22,7 @@ logger = logging.getLogger('zcbot')
 class _KeywordRule:
     """系统关键词自动回复规则（dynamic_commands 表，预编译后热路径复用）"""
 
-    __slots__ = ('id', 'keyword', 'response', 'match_type', 'rx', 'handler', 'plugin_name')
+    __slots__ = ('handler', 'id', 'keyword', 'match_type', 'plugin_name', 'response', 'rx')
 
     def __init__(self, id, keyword, response, match_type, rx, handler, plugin_name):
         self.id = id

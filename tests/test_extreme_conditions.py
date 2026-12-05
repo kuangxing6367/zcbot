@@ -213,7 +213,7 @@ def test_load_config_malformed_yaml():
     with pytest.raises(Exception) as ei:
         load_config(path)
     assert "配置文件语法错误" in str(ei.value)
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         assert f.read() == raw  # 原文件只读不改
     assert glob.glob(path + ".broken.*")  # 原文副本带时间戳
 

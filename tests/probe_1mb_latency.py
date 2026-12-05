@@ -33,9 +33,9 @@ async def probe(use_sqlite, repeat=5):
 
     # 入队耗时（每条）
     costs = []
-    for i in range(repeat):
+    for _i in range(repeat):
         t0 = time.perf_counter()
-        ok = await buf.put(ev, None)
+        await buf.put(ev, None)
         costs.append((time.perf_counter() - t0) * 1000)
         # 取出，避免 L3 填满
         if not buf._l3.empty():

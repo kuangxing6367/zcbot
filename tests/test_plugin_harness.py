@@ -191,8 +191,8 @@ def test_sys_modules_and_path_fully_restored(tmp_path):
     helper = 'zcbot_harness_helper_probe'
     (tmp_path / 'cleanmod' / (helper + '.py')).write_text('VALUE = 7\n', encoding='utf-8')
     (tmp_path / 'cleanmod' / 'main.py').write_text(
-        'import %s\nfrom framework.plugin import command\n'
-        '@command("/x")\ndef x(event, match):\n    return %s.VALUE\n' % (helper, helper),
+        f'import {helper}\nfrom framework.plugin import command\n'
+        f'@command("/x")\ndef x(event, match):\n    return {helper}.VALUE\n',
         encoding='utf-8')
 
     with PluginHarness(d, name='cleanmod') as h:

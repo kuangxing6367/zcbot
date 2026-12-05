@@ -73,7 +73,7 @@ def msg_event():
 
     def _make(text='', *, group_id=None, user_id=10001, message_id=1, segments=None):
         replies = []
-        event = types.SimpleNamespace(
+        return types.SimpleNamespace(
             text=text,
             message=text,
             raw_message=text,
@@ -86,6 +86,5 @@ def msg_event():
             replies=replies,
             reply=lambda *a, **k: replies.append((a, k)),
         )
-        return event
 
     return _make

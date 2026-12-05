@@ -10,7 +10,6 @@ Jina / Cohere 的特殊接口），写一个子类或传一个 embed 函数即�
 """
 import logging
 import os
-from typing import List
 
 logger = logging.getLogger('zcbot.llm_core')
 

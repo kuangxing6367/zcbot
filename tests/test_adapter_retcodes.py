@@ -145,7 +145,10 @@ def test_outbound_guard_retry_contract_is_untouched():
     src = (ROOT / 'framework' / 'messaging' / 'outbound_guard.py').read_text(
         encoding='utf-8')
     assert 'RETRYABLE_RETCODES = frozenset({-3})' in src
-    assert 'except (TimeoutError, asyncio.TimeoutError)' in src
+    # 超时必须可重试。3.11 起 asyncio.TimeoutError 就是 TimeoutError 的别名，
+    # 因此两种写法等价：老写法是显式元组，新写法直接写 TimeoutError（UP041）。
+    assert ('except TimeoutError' in src
+            or 'except (TimeoutError, asyncio.TimeoutError)' in src)
 
 
 # ── 1. 参数缺失 / 前置条件不满足 → -1 ───────────────────────────
@@ -348,7 +351,7 @@ def test_onebot_real_timeout_is_minus2(monkeypatch):
             pass
 
         async def wait(self):
-            raise asyncio.TimeoutError
+            raise TimeoutError
 
     class _FakeAsyncio:
         TimeoutError = asyncio.TimeoutError

@@ -143,7 +143,7 @@ def build_parser():
     sps.add_parser("list", help="列出已安装的 ZCBOT")
     s_install = sps.add_parser("install", help="安装 ZCBOT")
     s_install.add_argument("spec", nargs="?", default="zcbot", help="包规格")
-    s_uninstall = sps.add_parser("uninstall", help="卸载 ZCBOT")
+    sps.add_parser("uninstall", help="卸载 ZCBOT")
     sps.add_parser("upgrade", help="升级 ZCBOT")
 
     # ---- clean ----
@@ -194,8 +194,7 @@ def main(argv=None):
         parser.print_help()
         # 裸执行是最容易发生的误用：README 早期就写过「pip install 后直接 zcbot」，
         # 实际只会打印这份帮助。给一行明确指引，别让人以为装坏了。
-        print("\n提示：启动机器人请用 `%s run`（本命令只打印帮助）"
-              % parser.prog.split()[0])
+        print(f"\n提示：启动机器人请用 `{parser.prog.split()[0]} run`（本命令只打印帮助）")
         return 0
     working_dir = os.path.abspath(args.working_dir)
     handler = getattr(commands, "do_" + args.group, None)

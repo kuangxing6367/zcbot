@@ -236,7 +236,7 @@ class FrameworkRuntimeMixin:
                     # 正常加载。把正常流程呈现成故障，用户第一印象就是"装坏了"。
                     logger.warning(
                         f"官方插件 [{name}] 依赖未安装：{info['hint']}\n"
-                        f"  原始错误：{str(e)}"
+                        f"  原始错误：{e!s}"
                     )
                     logger.debug(f"官方插件 [{name}] 依赖缺失堆栈", exc_info=True)
                     try:
@@ -251,9 +251,9 @@ class FrameworkRuntimeMixin:
                     if info['kind']:
                         logger.error(
                             f"官方插件 [{name}] 加载失败：{info['hint']}\n"
-                            f"  原始错误：{str(e)}"
+                            f"  原始错误：{e!s}"
                         )
-                    logger.error(f"官方插件 [{name}] 加载失败: {e}", exc_info=True)
+                    logger.exception(f"官方插件 [{name}] 加载失败: {e}")
                 _mark_startup_degraded(self, f"官方插件 [{name}] 加载失败: {e}")
 
     @staticmethod
@@ -261,7 +261,7 @@ class FrameworkRuntimeMixin:
         """不执行插件，静态解析 __plugin_meta__ 里的 process 进程归属标记。
         解析失败返回 None（按插件侧能力处理）。"""
         try:
-            with open(main_file, 'r', encoding='utf-8') as f:
+            with open(main_file, encoding='utf-8') as f:
                 tree = ast.parse(f.read(), filename=main_file)
         except Exception as _exc:
             logger.debug('[_read_plugin_process_tag] 捕获异常后按降级路径继续: %s', _exc)

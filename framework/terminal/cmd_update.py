@@ -27,9 +27,9 @@ def register(fw):
 
         # 读取本地版本
         try:
-            local_ver = open('VERSION', 'r', encoding='utf-8').read().strip()
+            open('VERSION', encoding='utf-8').read().strip()
         except Exception:
-            local_ver = '0.0.0'
+            pass
 
         # 确定目标版本
         if target:

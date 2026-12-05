@@ -35,7 +35,6 @@ import logging
 import os
 import re
 import threading
-from typing import Dict, List, Tuple
 
 logger = logging.getLogger('zcbot')
 
@@ -46,7 +45,7 @@ def parse_meta_literal(main_file: str) -> dict:
     不执行插件代码；解析失败或不是字典字面量时返回空 dict。
     """
     try:
-        with open(main_file, 'r', encoding='utf-8') as f:
+        with open(main_file, encoding='utf-8') as f:
             tree = ast.parse(f.read(), filename=main_file)
     except Exception as _exc:
         logger.debug('[parse_meta_literal] 捕获异常后按降级路径继续: %s', _exc)
@@ -223,7 +222,7 @@ class PluginGraphMixin:
             if not progressed:
                 # 剩下的是环：整环拒绝，不死锁
                 for name in pending:
-                    problems[name] = "循环依赖: " + ' -> '.join(pending + [pending[0]])
+                    problems[name] = "循环依赖: " + ' -> '.join([*pending, pending[0]])
                 break
 
         return order, problems

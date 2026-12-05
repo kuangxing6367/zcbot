@@ -111,7 +111,7 @@ def test_recovery_keeps_unverified_archive_and_attempts_on_corrupt_source(
     con.commit()
     con.close()
 
-    monkeypatch.setattr(rc, 'get_config', lambda: {})
+    monkeypatch.setattr(rc, 'get_config', dict)
 
     def fake_verify(path, expect_bytes=None, sqlite_check=True):
         # 源库 quick_check 不通过时标准校验必然失败；关掉 sqlite 校验只核体积。

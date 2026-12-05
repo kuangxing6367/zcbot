@@ -88,7 +88,7 @@ def test_rotation_preserves_latest_traceback():
     root = tempfile.mkdtemp()
     cfg = _cfg(path='error.log')
     cg.write_crash_log(cfg, root, exc=ValueError('specific-error-xyz'))
-    with open(os.path.join(root, 'error.log'), 'r', encoding='utf-8') as f:
+    with open(os.path.join(root, 'error.log'), encoding='utf-8') as f:
         content = f.read()
     assert 'specific-error-xyz' in content, "崩溃日志未记录真实异常"
 

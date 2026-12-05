@@ -19,8 +19,9 @@ Agent 循环（tool loop）
 import asyncio
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 from .providers import Provider, ProviderError, ProviderReply
 from .tools import ToolRegistry
@@ -250,7 +251,7 @@ class ToolLoopAgent:
             # 到这里说明始终收敛不了：去掉工具 + 显式收口提示再问一次，让它给结论
             if not result.text and not result.error:
                 try:
-                    messages = conversation.as_request() + [{'role': 'user', 'content': _NUDGE}]
+                    messages = [*conversation.as_request(), {'role': 'user', 'content': _NUDGE}]
                     reply = await self._call_provider(
                         provider, messages, None, temperature, max_tokens)
                     text = reply.content

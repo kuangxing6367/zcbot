@@ -56,7 +56,7 @@ def load_info(path):
     import json
 
     try:
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             info = json.load(f)
     except (OSError, ValueError):
         return None

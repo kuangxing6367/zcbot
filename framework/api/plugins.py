@@ -118,7 +118,7 @@ def register(ctx):
                     logger.warning('[list_plugins] 任务计数查询失败 [%s]: %s',
                                    r['plugin_name'], _exc)
                     r['task_count'] = None
-                return jsonify({'code': 0, 'data': rows})
+            return jsonify({'code': 0, 'data': rows})
         except Exception as e:
             logger.error(f"获取插件列表失败: {e}")
             return jsonify({'code': 500, 'msg': '服务器内部错误'}), 500
@@ -249,27 +249,26 @@ def register(ctx):
                 audit_log(admin['id'], admin['username'], 'upload_plugin',
                           'plugin', plugin_name, {'filename': filename}, 'success')
                 return jsonify({'code': 0, 'msg': msg})
+            # 旧实现在此前就无条件 rmtree 备份，失败时旧代码已删、新代码
+            # 没加载、备份也没了 —— 插件彻底消失。现在必须回滚。
+            restored = False
+            if backup_dir and os.path.isdir(backup_dir):
+                try:
+                    shutil.rmtree(target_dir, ignore_errors=True)
+                    shutil.move(backup_dir, target_dir)
+                    restored = True
+                except Exception as e:
+                    logger.error(f"插件 [{plugin_name}] 上传失败回滚旧版异常: {e}")
+            dep_info = framework.plugin_loader.get_missing_deps(plugin_name)
+            if dep_info['has_missing']:
+                err_msg = f'插件 [{plugin_name}] 缺少依赖: {", ".join(dep_info["missing"])}'
             else:
-                # 旧实现在此前就无条件 rmtree 备份，失败时旧代码已删、新代码
-                # 没加载、备份也没了 —— 插件彻底消失。现在必须回滚。
-                restored = False
-                if backup_dir and os.path.isdir(backup_dir):
-                    try:
-                        shutil.rmtree(target_dir, ignore_errors=True)
-                        shutil.move(backup_dir, target_dir)
-                        restored = True
-                    except Exception as e:
-                        logger.error(f"插件 [{plugin_name}] 上传失败回滚旧版异常: {e}")
-                dep_info = framework.plugin_loader.get_missing_deps(plugin_name)
-                if dep_info['has_missing']:
-                    err_msg = f'插件 [{plugin_name}] 缺少依赖: {", ".join(dep_info["missing"])}'
-                else:
-                    err_msg = f'插件 [{plugin_name}] 加载失败，请检查 main.py'
-                if backup_dir:
-                    err_msg += '；旧版已恢复' if restored else '；注意：旧版恢复失败，请手工检查 .bak 目录'
-                audit_log(admin['id'], admin['username'], 'upload_plugin',
-                          'plugin', plugin_name, {'filename': filename}, 'failure', err_msg)
-                return jsonify({'code': 500, 'msg': err_msg}), 500
+                err_msg = f'插件 [{plugin_name}] 加载失败，请检查 main.py'
+            if backup_dir:
+                err_msg += '；旧版已恢复' if restored else '；注意：旧版恢复失败，请手工检查 .bak 目录'
+            audit_log(admin['id'], admin['username'], 'upload_plugin',
+                      'plugin', plugin_name, {'filename': filename}, 'failure', err_msg)
+            return jsonify({'code': 500, 'msg': err_msg}), 500
 
         except zipfile.BadZipFile:
             return jsonify({'code': 400, 'msg': '无效的 ZIP 文件'}), 400
@@ -284,7 +283,7 @@ def register(ctx):
                     logger.warning(f"插件 [{plugin_name}] 异常后已恢复旧版")
                 except Exception as restore_err:
                     logger.error(f"插件 [{plugin_name}] 旧版恢复失败: {restore_err}")
-            logger.error(f"上传插件失败: {e}", exc_info=True)
+            logger.exception(f"上传插件失败: {e}")
             audit_log(admin['id'], admin['username'], 'upload_plugin',
                       'plugin', plugin_name, None, 'failure', str(e))
             return jsonify({'code': 500, 'msg': '服务器内部错误'}), 500
@@ -305,8 +304,7 @@ def register(ctx):
                 framework.router._invalidate_cache()
                 audit_log(admin['id'], admin['username'], 'reload_plugin', 'plugin', plugin_name)
                 return jsonify({'code': 0, 'msg': f'插件 [{plugin_name}] 已重新加载'})
-            else:
-                return jsonify({'code': 500, 'msg': '加载失败'}), 500
+            return jsonify({'code': 500, 'msg': '加载失败'}), 500
         except Exception as e:
             logger.error(f"reload_plugin 内部错误: {e}")
             return jsonify({'code': 500, 'msg': '服务器内部错误'}), 500
@@ -483,17 +481,15 @@ def register(ctx):
                         'code': 0,
                         'msg': f"已安装依赖: {', '.join(result['installed'])}"
                     })
-                else:
-                    return jsonify({'code': 0, 'msg': '所有依赖已满足'})
-            else:
-                audit_log(admin['id'], admin['username'], 'install_deps',
-                          'plugin', plugin_name,
-                          {'installed': result['installed'], 'failed': result['failed']}, 'failure')
-                msg = ''
-                if result['installed']:
-                    msg += f"已安装: {', '.join(result['installed'])}；"
-                msg += f"安装失败: {', '.join(result['failed'])}"
-                return jsonify({'code': 500, 'msg': msg}), 500
+                return jsonify({'code': 0, 'msg': '所有依赖已满足'})
+            audit_log(admin['id'], admin['username'], 'install_deps',
+                      'plugin', plugin_name,
+                      {'installed': result['installed'], 'failed': result['failed']}, 'failure')
+            msg = ''
+            if result['installed']:
+                msg += f"已安装: {', '.join(result['installed'])}；"
+            msg += f"安装失败: {', '.join(result['failed'])}"
+            return jsonify({'code': 500, 'msg': msg}), 500
         except Exception as e:
             logger.error(f"安装依赖失败 [{plugin_name}]: {e}")
             return jsonify({'code': 500, 'msg': '服务器内部错误'}), 500
@@ -517,11 +513,10 @@ def register(ctx):
                 if result.get('installed'):
                     msg += f"，已安装依赖: {', '.join(result['installed'])}"
                 return jsonify({'code': 0, 'msg': msg, 'data': result})
-            else:
-                audit_log(admin['id'], admin['username'], 'create_isolated_env',
-                          'plugin', plugin_name,
-                          {'error': result.get('error', '')}, 'failure')
-                return jsonify({'code': 500, 'msg': f"创建隔离环境失败: {result.get('error', '')}"}), 500
+            audit_log(admin['id'], admin['username'], 'create_isolated_env',
+                      'plugin', plugin_name,
+                      {'error': result.get('error', '')}, 'failure')
+            return jsonify({'code': 500, 'msg': f"创建隔离环境失败: {result.get('error', '')}"}), 500
         except Exception as e:
             logger.error(f"创建隔离环境失败 [{plugin_name}]: {e}")
             return jsonify({'code': 500, 'msg': '服务器内部错误'}), 500
@@ -558,14 +553,13 @@ def register(ctx):
                 audit_log(admin['id'], admin['username'], 'delete_isolated_env',
                           'plugin', plugin_name, {}, 'success')
                 return jsonify({'code': 0, 'msg': result.get('msg', '隔离环境已删除')})
-            else:
-                audit_log(admin['id'], admin['username'], 'delete_isolated_env',
-                          'plugin', plugin_name,
-                          {'error': result.get('error', '')}, 'failure')
-                return jsonify({
-                    'code': 500,
-                    'msg': f"清理失败: {result.get('error', '未知错误')}"
-                }), 500
+            audit_log(admin['id'], admin['username'], 'delete_isolated_env',
+                      'plugin', plugin_name,
+                      {'error': result.get('error', '')}, 'failure')
+            return jsonify({
+                'code': 500,
+                'msg': f"清理失败: {result.get('error', '未知错误')}"
+            }), 500
         except Exception as e:
             logger.error(f"删除隔离环境失败 [{plugin_name}]: {e}")
             return jsonify({'code': 500, 'msg': '服务器内部错误'}), 500

@@ -204,6 +204,25 @@ def webui_web_dir() -> str:
     return os.path.join(core_plugins_dir(), 'webui', 'web')
 
 
+def webui_flutter_dir() -> str:
+    """Flutter WebUI 产物目录（挂在 /flutter/，与默认 Vue 面板并存）。
+
+    探测顺序：
+      1. 环境变量 ``ZCBOT_FLUTTER_WEB_DIR``（部署时把产物放到任意位置）
+      2. ``<code_root>/webui_flutter/build/web``（仓库内直接构建）
+      3. ``<core_plugins>/webui/web_flutter``（随插件分发，和 Vue 产物同目录）
+
+    都不存在时返回第 3 项——静态路由据此 404，不影响默认面板。
+    """
+    env = os.environ.get('ZCBOT_FLUTTER_WEB_DIR')
+    if env:
+        return os.path.abspath(env)
+    built = os.path.join(code_root(), 'webui_flutter', 'build', 'web')
+    if os.path.isdir(built):
+        return built
+    return os.path.join(core_plugins_dir(), 'webui', 'web_flutter')
+
+
 def version_path() -> str:
     return os.path.join(code_root(), 'VERSION')
 

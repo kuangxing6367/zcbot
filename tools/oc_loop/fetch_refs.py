@@ -50,7 +50,7 @@ def main():
             stat['ok'] += 1
             return
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        rel = path[len(sub):].lstrip('/') if sub else path
+        path[len(sub):].lstrip('/') if sub else path
         urls = [
             f'https://cdn.jsdelivr.net/gh/{repo}@{ref}/{path}',
             f'https://raw.githubusercontent.com/{repo}/{ref}/{path}',

@@ -336,7 +336,7 @@ def register(ctx):
 
             plugin_mem = {}
             try:
-                for pname, mod in framework.plugin_loader.get_loaded_plugins().items():
+                for pname in framework.plugin_loader.get_loaded_plugins().keys():
                     try:
                         plugin_mem[pname] = round(
                             psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024, 1)
@@ -438,7 +438,7 @@ def register(ctx):
         if not os.path.isfile(path):
             return jsonify({'code': 404, 'msg': 'config.yaml 不存在'}), 404
         try:
-            with open(path, 'r', encoding='utf-8') as f:
+            with open(path, encoding='utf-8') as f:
                 doc = yaml.safe_load(f) or {}
             doc = _merged_core_sections(doc)
             # 落盘是密文：超管看明文需要先解密；普通管理员随后仍会被脱敏。

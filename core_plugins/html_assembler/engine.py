@@ -68,9 +68,8 @@ class TooManyImages(ValueError):
 
 def configure(opts: dict) -> dict:
     """用插件配置覆盖引擎默认值（仅接受已知键，None 跳过），返回当前生效配置"""
-    for k, v in dict(opts or {}).items():
-        if k in _ALLOWED_KEYS and v is not None:
-            _DEFAULTS[k] = v
+    _DEFAULTS.update({k: v for k, v in dict(opts or {}).items()
+                      if k in _ALLOWED_KEYS and v is not None})
     return get_defaults()
 
 
@@ -82,9 +81,8 @@ def get_defaults() -> dict:
 def _opts(**overrides) -> dict:
     """默认值 + 单次调用覆盖项（忽略未知键交给上层校验）"""
     d = dict(_DEFAULTS)
-    for k, v in overrides.items():
-        if k in _ALLOWED_KEYS and v is not None:
-            d[k] = v
+    d.update({k: v for k, v in overrides.items()
+              if k in _ALLOWED_KEYS and v is not None})
     return d
 
 

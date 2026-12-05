@@ -53,7 +53,7 @@ def register(ctx):
             data = svc.status()
         except Exception as e:
             logger.error('[db_backup_status] 读取状态失败: %s', e)
-            return jsonify({'code': 500, 'msg': '读取备份状态失败: %s' % e}), 500
+            return jsonify({'code': 500, 'msg': f'读取备份状态失败: {e}'}), 500
         data['defaults'] = {k: v for k, v in bk.DEFAULTS.items()
                             if not isinstance(v, float) or v != float('inf')}
         return jsonify({'code': 0, 'data': data})
@@ -102,8 +102,7 @@ def register(ctx):
                 else:
                     patch[key] = cast(raw)
             except (TypeError, ValueError):
-                return jsonify({'code': 400, 'msg': '配置项 %s 的值不合法: %r'
-                                % (key, raw)}), 400
+                return jsonify({'code': 400, 'msg': f'配置项 {key} 的值不合法: {raw!r}'}), 400
         if not patch:
             return jsonify({'code': 400, 'msg': '没有可更新的配置项'}), 400
 
@@ -121,8 +120,7 @@ def register(ctx):
         except Exception as e:
             # 写盘失败就只在内存生效 —— 要说清楚，不能让人以为重启后还在
             logger.warning('[db_backup_config] 写回 config.yaml 失败: %s', e)
-            return jsonify({'code': 500, 'msg': '写回配置文件失败（本次修改未持久化）: %s'
-                            % e}), 500
+            return jsonify({'code': 500, 'msg': f'写回配置文件失败（本次修改未持久化）: {e}'}), 500
 
         svc._cfg = conf
         svc._conf = conf

@@ -40,12 +40,11 @@ import re
 import threading
 import time
 from collections import OrderedDict
-from typing import Optional
 
 from framework.hooks import HookPoints
 from framework.log_broker import log_broker
 from framework.messaging.event import _has_text_segment, normalize_match_text
-from framework.messaging.router_keywords import KeywordReplyMixin, _KeywordRule
+from framework.messaging.router_keywords import KeywordReplyMixin
 
 logger = logging.getLogger('zcbot')
 
@@ -54,8 +53,16 @@ logger = logging.getLogger('zcbot')
 class _RouteCommand:
     """预编译后的路由命令（构建一次，热路径直接复用）"""
 
-    __slots__ = ('id', 'pattern', 'handler_name', 'require_level', 'require_perm',
-                 'rx', 'simple', 'aliases')
+    __slots__ = (
+        'aliases',
+        'handler_name',
+        'id',
+        'pattern',
+        'require_level',
+        'require_perm',
+        'rx',
+        'simple',
+    )
 
     def __init__(self, id, pattern, handler_name, require_level,
                  rx, simple, aliases, require_perm=''):
@@ -72,7 +79,6 @@ class _RouteCommand:
 from framework.blackbox import record as _bb_record
 from framework.messaging.router_match import (
     RouterMatchMixin,
-    SimpleMatch,
     _PluginRoute,
     build_command_index,
 )

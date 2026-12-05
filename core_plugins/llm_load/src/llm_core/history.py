@@ -24,7 +24,6 @@ import os
 import re
 import time
 from collections import OrderedDict
-from typing import Dict, List, Optional
 
 logger = logging.getLogger('zcbot.llm_core')
 
@@ -295,7 +294,7 @@ class SessionPersist:
 
     def load(self, key: str) -> dict | None:
         try:
-            with open(self._path(key), 'r', encoding='utf-8') as f:
+            with open(self._path(key), encoding='utf-8') as f:
                 data = json.load(f)
             if data.get('key') != key or not isinstance(data.get('messages'), list):
                 return None
@@ -322,7 +321,7 @@ class SessionPersist:
             if not name.endswith('.json'):
                 continue
             try:
-                with open(os.path.join(self._dir, name), 'r', encoding='utf-8') as f:
+                with open(os.path.join(self._dir, name), encoding='utf-8') as f:
                     data = json.load(f)
             except Exception as _exc:
                 logger.debug('[iter_records] 捕获异常后按降级路径继续: %s', _exc)
@@ -374,7 +373,7 @@ class ConversationStore:
         self._capacity = max(10, int(capacity))
         self._ttl = max(60, int(ttl))
         self._persist = persist
-        self._sessions: 'OrderedDict[str, Conversation]' = OrderedDict()
+        self._sessions: OrderedDict[str, Conversation] = OrderedDict()
         if self._persist is not None:
             self._persist.sweep()
 
@@ -418,7 +417,7 @@ class ConversationStore:
         conv._enforce_limits()
         if data.get('saved_at'):
             conv.updated_at = float(data['saved_at'])
-            conv.created_at = conv.created_at if conv.created_at < conv.updated_at else conv.updated_at
+            conv.created_at = min(conv.updated_at, conv.created_at)
 
     def drop(self, key: str) -> bool:
         """删掉一个会话（内存 + 磁盘），返回是否真删掉了东西"""

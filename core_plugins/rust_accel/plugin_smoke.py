@@ -106,7 +106,7 @@ async def main():
         assert st['api']['ok'] == 1 and st['fwd']['events'] == 1, st
         stt = svc.status
         assert stt['running_proc'] is True and stt['connected_bots'] == ['bot1']
-        print("[OK] 监控上报 api.ok=%s events=%s conn=%s" % (
+        print("[OK] 监控上报 api.ok={} events={} conn={}".format(
             st['api']['ok'], st['fwd']['events'], st['conn']['now']))
 
     # 优雅停机

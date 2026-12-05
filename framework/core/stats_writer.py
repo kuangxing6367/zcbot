@@ -336,7 +336,7 @@ class AsyncStatsWriter:
             "ON DUPLICATE KEY UPDATE "
             "nickname = IF(VALUES(nickname) != '', VALUES(nickname), nickname), "
             "last_active_at = NOW()",
-            [(uid, nick) for uid, nick in users.items()],
+            list(users.items()),
             f"用户注册（{len(users)} 用户）",
         )
 
@@ -348,7 +348,7 @@ class AsyncStatsWriter:
             "ON DUPLICATE KEY UPDATE "
             "is_active = 1, "
             "group_name = IF(VALUES(group_name) != '', VALUES(group_name), group_name)",
-            [(gid, gname) for gid, gname in groups.items()],
+            list(groups.items()),
             f"群注册（{len(groups)} 群）",
         )
 

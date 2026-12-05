@@ -35,7 +35,7 @@ def check(name, cond, detail=""):
 
 
 def read_api(name):
-    with open(os.path.join(API_DIR, name), 'r', encoding='utf-8') as f:
+    with open(os.path.join(API_DIR, name), encoding='utf-8') as f:
         return f.read()
 
 
@@ -188,6 +188,5 @@ if __name__ == '__main__':
         except AssertionError as e:
             failed += 1
             print(f"  [FAIL] {fn.__name__} 断言异常: {e}")
-    total = sum(1 for fn in cases if fn.__name__ not in ())
     print(f"\n结果: {PASS} passed, {FAIL} failed")
     sys.exit(1 if FAIL else 0)

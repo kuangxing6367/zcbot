@@ -40,7 +40,7 @@ import sys
 import threading
 import time
 from datetime import date, datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 logger = logging.getLogger('zcbot')
 
@@ -97,7 +97,7 @@ _RESERVED = {
 
 
 class _Token:
-    __slots__ = ('kind', 'value', 'upper')
+    __slots__ = ('kind', 'upper', 'value')
 
     def __init__(self, kind, value):
         self.kind = kind
@@ -213,7 +213,7 @@ class SqlSimEngine:
             if not os.path.isfile(path):
                 return {'schema': [], 'rows': [], 'next_id': 1}
             try:
-                with open(path, 'r', encoding='utf-8') as f:
+                with open(path, encoding='utf-8') as f:
                     data = json.load(f)
             except Exception as e:
                 logger.error(f"SQL 模拟表读取失败 {table}: {e}")
@@ -892,7 +892,7 @@ class SqlSimEngine:
                 vals = []
                 k = i + 2
                 while k < len(p) and p[k].upper != ')':
-                    if p[k].kind not in (',',):
+                    if p[k].kind != ',':
                         vals.append(self._tok_value(p[k]))
                     k += 1
                 return lambda r, n=name, vals=vals, neg=neg: \
@@ -1006,7 +1006,7 @@ class SqlSimEngine:
                 vals = []
                 k = i + 2
                 while k < len(p) and p[k].upper != ')':
-                    if p[k].kind not in (',',):
+                    if p[k].kind != ',':
                         vals.append(self._tok_value(p[k]))
                     k += 1
                 matched = v in vals
@@ -1243,12 +1243,12 @@ class SqlSimEngine:
         for vals in bound_rows:
             if cols:
                 row = {}
-                for name, t in zip(cols, vals):
+                for name, t in zip(cols, vals, strict=False):
                     row[name] = self._tok_value(t)
             else:
                 names = [c['name'] for c in schema]
                 row = {}
-                for name, t in zip(names, vals):
+                for name, t in zip(names, vals, strict=False):
                     row[name] = self._tok_value(t)
             # 缺列补列默认值（CREATE 声明了 DEFAULT 时落默认值，否则 None；
             # id 除外，id 走自增）。对齐真实 SQLite 语义，避免 is_active 等

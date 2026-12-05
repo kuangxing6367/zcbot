@@ -16,7 +16,7 @@ def resolve_db_config(config_path=None):
     db = None
     try:
         import yaml
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             cfg = yaml.safe_load(f) or {}
         db = cfg.get('database')
     except Exception as _exc:
@@ -35,12 +35,12 @@ def load_console_creds(config_path=None, db_override=None):
     db, root = resolve_db_config(config_path)
     typ = str((db or {}).get('type') or 'sqlite').lower()
     if isinstance(db, dict) and typ == 'mysql':
-        desc = 'mysql %s@%s:%s/%s' % (db.get('user', ''), db.get('host', '127.0.0.1'),
+        desc = 'mysql {}@{}:{}/{}'.format(db.get('user', ''), db.get('host', '127.0.0.1'),
                                       db.get('port', 3306), db.get('database', 'zcbot'))
     else:
         p = db if isinstance(db, str) else (db or {}).get('path') or 'data/zcbot.db'
         desc = p if os.path.isabs(p) else os.path.join(root, p)
-    return load_credentials_any(db, project_root=root) + (desc,)
+    return (*load_credentials_any(db, project_root=root), desc)
 
 
 def run_attach(argv):
@@ -67,16 +67,16 @@ def run_attach(argv):
         port = port or p
         token = token or t
     if not port or not token:
-        print('未找到控制台凭证。请确认框架正在运行，且配置的数据库可读：%s\n'
+        print(f'未找到控制台凭证。请确认框架正在运行，且配置的数据库可读：{desc}\n'
               '（框架启动时会把端口与 token 写入该库的 console_access 表）\n'
-              '也可用 --port/--token 直接指定。' % desc)
+              '也可用 --port/--token 直接指定。')
         return 1
 
     client = ConsoleClient(args.host, port, token)
     try:
         client.connect()
     except Exception as e:
-        print('连接失败：%s（%s:%s）' % (e, args.host, port))
+        print(f'连接失败：{e}（{args.host}:{port}）')
         return 1
 
     try:
@@ -85,10 +85,10 @@ def run_attach(argv):
             print(client.run_agent(text) if args.agent else client.run(text), end='')
             return 0
         if args.agent:
-            print('已接入 ZCBOT 智能体（%s:%s）。直接输入需求，exit 退出。' % (args.host, port))
+            print(f'已接入 ZCBOT 智能体（{args.host}:{port}）。直接输入需求，exit 退出。')
             prompt = 'ai> '
         else:
-            print('已接入 ZCBOT 调试控制台（%s:%s）。输入终端命令，exit 退出。' % (args.host, port))
+            print(f'已接入 ZCBOT 调试控制台（{args.host}:{port}）。输入终端命令，exit 退出。')
             print('常用：help / status / plugins / reload <名> / log；'
                   '行首加 ! 交给 AI（如 `!写个 hello.py`）。')
             prompt = 'zcbot> '
@@ -112,7 +112,7 @@ def run_attach(argv):
                     out = client.run(line)
                 print(out, end='')
             except Exception as e:
-                print('[错误] %s' % e)
+                print(f'[错误] {e}')
                 break
     finally:
         client.close()

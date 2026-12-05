@@ -67,7 +67,7 @@ def test_string_false_parsed():
 def test_config_no_longer_overrides_yaml_false():
     """config.yaml 段已废弃：显式 true 不再覆盖 yaml false（反转旧权威行为）"""
     installed, _ = _fresh_yaml(False)
-    flags = _load_flags({'core_plugins': {n: True for n in installed}})
+    flags = _load_flags({'core_plugins': dict.fromkeys(installed, True)})
     assert _loaded_names(flags, installed) == [], \
         f"config.yaml true 仍覆盖 yaml false: {_loaded_names(flags, installed)}"
 
@@ -75,7 +75,7 @@ def test_config_no_longer_overrides_yaml_false():
 def test_config_false_does_not_disable_yaml_true():
     """config.yaml 段已废弃：显式 false 不再压制 yaml true（yaml 为准）"""
     installed, _ = _fresh_yaml(True)
-    flags = _load_flags({'core_plugins': {n: False for n in installed}})
+    flags = _load_flags({'core_plugins': dict.fromkeys(installed, False)})
     assert _loaded_names(flags, installed) == installed, \
         f"config.yaml false 压制了 yaml true: {_loaded_names(flags, installed)}"
 
@@ -98,7 +98,7 @@ def test_new_plugin_default_disabled():
     assert all(flags.get(n) is False for n in others), \
         f"缺失插件被静默启用: {[n for n in others if flags.get(n)]}"
     # 且已回写 yaml（磁盘状态与生效状态一致）
-    with open(yaml_path, 'r', encoding='utf-8') as f:
+    with open(yaml_path, encoding='utf-8') as f:
         disk = yaml.safe_load(f).get('core_plugins', {})
     for n in default_on:
         assert fc._as_bool(disk[n]['enabled']) is True, f"默认开启插件未回写为启用: {n}"
@@ -110,13 +110,13 @@ def test_uninstalled_plugin_removed():
     """yaml 中已卸载的插件块 → 自动移除（清单与安装状态一致）"""
     _, yaml_path = _fresh_yaml(True)
     # 手工塞一个"幽灵"块
-    with open(yaml_path, 'r', encoding='utf-8') as f:
+    with open(yaml_path, encoding='utf-8') as f:
         cp = yaml.safe_load(f)
     cp['core_plugins']['ghost_plugin_zzz'] = {'enabled': True}
     with open(yaml_path, 'w', encoding='utf-8') as f:
         yaml.safe_dump(cp, f, allow_unicode=True)
     _load_flags({})
-    with open(yaml_path, 'r', encoding='utf-8') as f:
+    with open(yaml_path, encoding='utf-8') as f:
         disk = yaml.safe_load(f).get('core_plugins', {})
     assert 'ghost_plugin_zzz' not in disk, "已卸载插件块未被清理"
 

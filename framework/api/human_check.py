@@ -98,7 +98,7 @@ def _pow_ok(challenge: str, nonce, difficulty: int) -> bool:
         return False
     if len(n) > 20:
         return False
-    digest = hashlib.sha256(f'{challenge}:{n}'.encode('utf-8')).hexdigest()
+    digest = hashlib.sha256(f'{challenge}:{n}'.encode()).hexdigest()
     return digest.startswith('0' * difficulty)
 
 

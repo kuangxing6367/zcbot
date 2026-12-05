@@ -73,7 +73,7 @@ def test_error_label():
 def test_info_not_coalesced():
     """INFO 不参与合并（保持完整可见）"""
     def run(c):
-        for i in range(3):
+        for _i in range(3):
             rec = logging.LogRecord('zcbot', logging.INFO, '', 0, '普通信息', (), None)
             assert c.filter(rec) is True, 'INFO 被合并了'
     _with_sink(run)

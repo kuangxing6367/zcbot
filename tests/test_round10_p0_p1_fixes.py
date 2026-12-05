@@ -18,7 +18,6 @@ from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest
-import yaml
 from flask import Flask, request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -305,7 +304,7 @@ def test_concurrent_plugin_updates_keep_backup_and_plugin_dirs_intact(
         db=None, plugins_dir=str(plugins), require_auth=auth_decorator,
         require_super=auth_decorator, audit_log=lambda *a, **k: None,
         _data_dir=lambda: str(tmp_path / 'data'),
-        _read_market_sources_custom=lambda: [],
+        _read_market_sources_custom=list,
         _save_market_sources_custom=lambda sources: None,
         _DEFAULT_MARKET={}, _MIRROR_MARKETS=[],
         _github_url_candidates=lambda url: [url],

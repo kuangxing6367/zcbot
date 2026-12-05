@@ -20,7 +20,6 @@ from framework.messaging.media_guard import (
     REJECT_BLOCKED_HOST,
     REJECT_HEADER_PARSE,
     REJECT_REDIRECT,
-    REJECT_TOO_LARGE,
     REJECT_USERINFO,
 )
 from framework.messaging.media_io import (
@@ -471,7 +470,7 @@ def test_download_malformed_name_field(tmp_path):
     """data['name'] 是 dict / None 时退回默认名，不能抛异常。"""
     payload = base64.b64encode(_png()).decode()
     names = []
-    for i, bad in enumerate(({'a': 1}, None, 123, ['x'])):
+    for _i, bad in enumerate(({'a': 1}, None, 123, ['x'])):
         seg = {'type': 'image', 'data': {'base64': payload, 'name': bad}}
         res = download(seg, dest_dir=str(tmp_path), filename=None)
         assert res['status'] == 'ok'

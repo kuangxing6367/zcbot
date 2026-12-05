@@ -77,7 +77,7 @@ class TerminalCommand:
     def list_commands(self) -> dict:
         """列出所有命令"""
         result = {}
-        for name, handler in self._commands.items():
+        for name in self._commands.keys():
             result[name] = self._descriptions.get(name, "")
         return result
 

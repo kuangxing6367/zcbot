@@ -293,9 +293,7 @@ def _drop_probe(db):
 
 
 def _registry_with_destructive():
-    return _registry() + [
-        M.Migration(4, 'probe.drop', _drop_probe, '删除探针表',
-                    level=M.LEVEL_DESTRUCTIVE)]
+    return [*_registry(), M.Migration(4, 'probe.drop', _drop_probe, '删除探针表', level=M.LEVEL_DESTRUCTIVE)]
 
 
 def test_first_run_converges_history():

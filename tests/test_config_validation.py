@@ -15,8 +15,7 @@ from framework.config import _DEFAULT_CONFIG, validate_config
 
 def _default_config():
     """解析内置默认配置模板（等价于一次完整 load_config 后的结构）。"""
-    cfg = yaml.safe_load(_DEFAULT_CONFIG)
-    return cfg
+    return yaml.safe_load(_DEFAULT_CONFIG)
 
 
 def check(name, cond, detail=''):

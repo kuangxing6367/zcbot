@@ -42,7 +42,7 @@ class CommandError(Exception):
 
 def _framework_version():
     try:
-        with open(version_path(), 'r', encoding='utf-8') as f:
+        with open(version_path(), encoding='utf-8') as f:
             return f.read().strip()
     except OSError:
         return '0.0.0+unknown'
@@ -236,7 +236,7 @@ class ControlServer:
                 body = {'ok': True, 'data': data}
             except CommandError as exc:
                 body = {'ok': False, 'error': str(exc)}
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 body = {'ok': False, 'error': 'request timeout'}
             except Exception:
                 logger.exception('控制通道命令执行异常: %s', cmd)

@@ -62,7 +62,6 @@ def _serialized_market_install(fn):
 def register(ctx):
     app = ctx.app
     framework = ctx.framework
-    db = ctx.db
     plugins_dir = ctx.plugins_dir
     require_auth = ctx.require_auth
     require_super = ctx.require_super
@@ -180,7 +179,7 @@ def register(ctx):
 
     def _load_market_registry() -> dict:
         """加载官方插件市场 registry（默认源 + 镜像源 + 自定义源兜底），返回 {'plugins': [...]}"""
-        sources = [_DEFAULT_MARKET] + _MIRROR_MARKETS + _read_market_sources_custom()
+        sources = [_DEFAULT_MARKET, *_MIRROR_MARKETS, *_read_market_sources_custom()]
         last_err = ''
         for src in sources:
             try:
@@ -199,7 +198,7 @@ def register(ctx):
             dat_yaml = os.path.join(framework.plugin_loader.plugins_dat_dir, plugin_name, 'plugin.yaml')
             data = {}
             if os.path.isfile(dat_yaml):
-                with open(dat_yaml, 'r', encoding='utf-8') as f:
+                with open(dat_yaml, encoding='utf-8') as f:
                     data = yaml.safe_load(f) or {}
             if not isinstance(data, dict):
                 data = {}
@@ -242,7 +241,7 @@ def register(ctx):
             ypath = os.path.join(plugin_dir, 'plugin.yaml')
             if not os.path.isfile(ypath):
                 return False
-            with open(ypath, 'r', encoding='utf-8') as f:
+            with open(ypath, encoding='utf-8') as f:
                 data = yaml.safe_load(f) or {}
             return (str(data.get('install_target', '')).strip().lower() == 'core_plugins'
                     and data.get('official') is True)
@@ -317,19 +316,18 @@ def register(ctx):
                 audit_log(admin['id'], admin['username'], 'update_plugin_github',
                           'plugin', plugin_name, {'repo': repo, 'branch': branch}, 'success')
                 return jsonify({'code': 0, 'msg': f'插件 [{plugin_name}] 已从 GitHub 更新并重新加载'})
-            else:
-                if backup_dir and os.path.isdir(backup_dir):
-                    shutil.rmtree(target_dir, ignore_errors=True)
-                    shutil.move(backup_dir, target_dir)
-                    logger.warning(f"[{plugin_name}] 新代码加载失败，已恢复旧代码备份")
-                audit_log(admin['id'], admin['username'], 'update_plugin_github',
-                          'plugin', plugin_name, {'repo': repo, 'branch': branch}, 'failure', '加载失败')
-                return jsonify({'code': 500, 'msg': '代码已下载但加载失败，请检查 main.py'}), 500
+            if backup_dir and os.path.isdir(backup_dir):
+                shutil.rmtree(target_dir, ignore_errors=True)
+                shutil.move(backup_dir, target_dir)
+                logger.warning(f"[{plugin_name}] 新代码加载失败，已恢复旧代码备份")
+            audit_log(admin['id'], admin['username'], 'update_plugin_github',
+                      'plugin', plugin_name, {'repo': repo, 'branch': branch}, 'failure', '加载失败')
+            return jsonify({'code': 500, 'msg': '代码已下载但加载失败，请检查 main.py'}), 500
 
         except zipfile.BadZipFile:
             return jsonify({'code': 400, 'msg': '下载的 ZIP 文件无效'}), 400
         except Exception as e:
-            logger.error(f"GitHub 更新插件失败: {e}", exc_info=True)
+            logger.exception(f"GitHub 更新插件失败: {e}")
             audit_log(admin['id'], admin['username'], 'update_plugin_github',
                       'plugin', plugin_name, None, 'failure', str(e))
             return jsonify({'code': 500, 'msg': '服务器内部错误'}), 500
@@ -348,14 +346,14 @@ def register(ctx):
 
         if not force and os.path.isfile(cache_path):
             try:
-                with open(cache_path, 'r', encoding='utf-8') as f:
+                with open(cache_path, encoding='utf-8') as f:
                     cache = json.load(f)
                 if time.time() - cache.get('ts', 0) < _MARKET_CACHE_TTL:
                     return jsonify({'code': 0, 'data': cache['data']})
             except Exception as _exc:
                 logger.debug('[plugin_market] 捕获异常后按降级路径继续: %s', _exc)
 
-        sources = [_DEFAULT_MARKET] + _read_market_sources_custom()
+        sources = [_DEFAULT_MARKET, *_read_market_sources_custom()]
         all_plugins, errors = [], []
         for src in sources:
             try:
@@ -402,7 +400,7 @@ def register(ctx):
             logger.debug('[plugin_market] 捕获异常后按降级路径继续: %s', _exc)
         if not all_plugins and os.path.isfile(cache_path):
             try:
-                with open(cache_path, 'r', encoding='utf-8') as f:
+                with open(cache_path, encoding='utf-8') as f:
                     cache = json.load(f)
                 if cache.get('data', {}).get('plugins'):
                     cache_data = cache['data']
@@ -546,6 +544,6 @@ def register(ctx):
                       'plugin', plugin_name, {'repo': repo}, 'failure', '加载失败')
             return jsonify({'code': 500, 'msg': '代码已下载但加载失败，请检查 main.py'}), 500
         except Exception as e:
-            logger.error(f"市场安装插件失败: {e}", exc_info=True)
+            logger.exception(f"市场安装插件失败: {e}")
             return jsonify({'code': 500, 'msg': '服务器内部错误'}), 500
 

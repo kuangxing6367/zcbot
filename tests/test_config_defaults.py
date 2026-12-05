@@ -2,7 +2,6 @@
 
 铁律：路径用 __file__ 推导、文件写临时目录、不碰真实 config.yaml。
 """
-import io
 import os
 import sys
 import tempfile
@@ -54,9 +53,9 @@ def test_load_config_on_old_file():
     d = tempfile.mkdtemp(prefix='zcbot_cfg_')
     path = os.path.join(d, 'config.yaml')
     old = "database:\n  type: sqlite\n  path: data/zcbot.db\n"
-    with io.open(path, 'w', encoding='utf-8', newline='\n') as f:
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
         f.write(old)
-    before = io.open(path, encoding='utf-8').read()
+    before = open(path, encoding='utf-8').read()
 
     cfg = load_config(path)
     check('加载：旧配置文件也能拿到 reliability 段',
@@ -66,7 +65,7 @@ def test_load_config_on_old_file():
     check('加载：用户原有配置保持', cfg['database']['type'] == 'sqlite',
           str(cfg.get('database')))
 
-    after = io.open(path, encoding='utf-8').read()
+    after = open(path, encoding='utf-8').read()
     check('加载：不改写用户配置文件（注释/格式不被破坏）', before == after,
           'file changed')
 

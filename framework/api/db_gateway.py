@@ -48,7 +48,7 @@ def register(ctx):
         try:
             if framework.config.get('database', {}).get('type') == 'mysql':
                 rows = db.query("SHOW TABLES")
-                tables = [list(r.values())[0] for r in rows]
+                tables = [next(iter(r.values())) for r in rows]
             else:
                 rows = db.query(
                     "SELECT name FROM sqlite_master WHERE type='table' "
@@ -129,8 +129,7 @@ def register(ctx):
         if not sql:
             return jsonify({'code': 400, 'msg': '缺少 SQL'}), 400
         lowered = sql.lstrip().lower()
-        is_readonly = lowered.startswith('select') or lowered.startswith('show') \
-            or lowered.startswith('pragma') or lowered.startswith('explain')
+        is_readonly = lowered.startswith(('select', 'show', 'pragma', 'explain'))
         if not is_readonly:
             if _audit_destructive_sql(sql):
                 return jsonify({'code': 403, 'msg': '审计日志只允许追加，不可删改'}), 403

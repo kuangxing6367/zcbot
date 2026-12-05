@@ -22,10 +22,10 @@ if __name__ == "__main__":
 def do_generate(args, working_dir):
     file_path = os.path.join(working_dir, args.file)
     if os.path.exists(file_path):
-        print("错误：文件已存在: %s（不覆盖）" % file_path)
+        print(f"错误：文件已存在: {file_path}（不覆盖）")
         return 1
     with open(file_path, "w", encoding="utf-8") as f:
         f.write(LAUNCHER.format(prog=PROG))
-    print("已生成启动脚本: %s" % file_path)
-    print("运行：python %s" % args.file)
+    print(f"已生成启动脚本: {file_path}")
+    print(f"运行：python {args.file}")
     return 0

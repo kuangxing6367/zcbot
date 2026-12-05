@@ -26,8 +26,8 @@ from framework.database.dialect import (
     ("SELECT IF(a > 0, 'y', 'n') FROM t",
      "SELECT CASE WHEN a > 0 THEN 'y' ELSE 'n' END FROM t"),
     ("SELECT IF(a>0, IF(a>10,'big','small'), 'neg') FROM t",
-     "SELECT CASE WHEN a>0 THEN CASE WHEN a>10 THEN 'big' ELSE 'small' END "
-     "ELSE 'neg' END FROM t"),
+     ("SELECT CASE WHEN a>0 THEN CASE WHEN a>10 THEN 'big' ELSE 'small' END "
+     "ELSE 'neg' END FROM t")),
     ("SELECT IFNULL(a, 0) FROM t", "SELECT COALESCE(a, 0) FROM t"),
     ("SELECT UNIX_TIMESTAMP() AS ts", "SELECT strftime('%s','now') AS ts"),
 ])

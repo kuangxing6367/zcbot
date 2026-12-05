@@ -53,9 +53,9 @@ def build(tool_names, agent_prompt='', workspace='', temp_dir='', memory='',
     parts = [_BASE]
     env = []
     if workspace:
-        env.append("- 当前工作区（读写的边界）：%s" % workspace)
+        env.append(f"- 当前工作区（读写的边界）：{workspace}")
     if temp_dir:
-        env.append("- 临时文件 / 中间产物请写到：%s（不要污染工作区根目录）" % temp_dir)
+        env.append(f"- 临时文件 / 中间产物请写到：{temp_dir}（不要污染工作区根目录）")
     if env:
         parts.append("# 工作区\n" + "\n".join(env) + "\n")
     if memory and memory.strip():

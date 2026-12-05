@@ -33,7 +33,7 @@ import functools
 import inspect
 import logging
 import threading
-from typing import Callable, List, Tuple
+from collections.abc import Callable
 
 logger = logging.getLogger('zcbot')
 
@@ -215,7 +215,7 @@ class HookRegistry:
             self._sync_executor(self._framework), functools.partial(handler, *hargs, **hkwargs))
         try:
             return await asyncio.wait_for(fut, timeout=self._SYNC_HOOK_TIMEOUT)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             logger.warning(
                 f"扩展点 [{point}] 的同步处理器 [{name}] 超时"
                 f"（>{self._SYNC_HOOK_TIMEOUT}s），按 None 处理")
@@ -252,7 +252,7 @@ class HookRegistry:
         # 的 fail-closed 转成 False，把整条事件丢掉（审计 D-1-3）。
         if max_pos is not None and len(args) > max_pos:
             extra = args[max_pos:]
-            for key, value in zip(kwonly, extra):
+            for key, value in zip(kwonly, extra, strict=False):
                 kwargs.setdefault(key, value)
             args = args[:max_pos]
         if allowed is not None:
@@ -276,7 +276,7 @@ class HookRegistry:
             # 把 arity 一起冻结进快照：_arity 是跨线程可变的，卸载热重载会清它，
             # 已经拿着快照的触发必须自带参数表，不能回去查缓存。
             ordered = list(reversed(entries)) if _is_after_point(point) else entries
-            snap = tuple(tuple(e) + (self._arity.get((point, e[1])),) for e in ordered)
+            snap = tuple((*tuple(e), self._arity.get((point, e[1]))) for e in ordered)
             self._snapshots[point] = snap
             return snap
 
@@ -426,7 +426,7 @@ class HookRegistry:
                 if short_circuit and _is_veto(value):
                     return results
             except Exception as e:
-                logger.error(f"扩展点 [{point}] 处理器 [{name}] 异常: {e}", exc_info=True)
+                logger.exception(f"扩展点 [{point}] 处理器 [{name}] 异常: {e}")
                 # fail-closed：短路型点位上，Guard 自己崩了必须等同「否决」，
                 # 否则 `False in results` 判不出来，事件静默放行（原来就是这个问题）。
                 # 并行组不参与短路，仍按 None 处理。
@@ -443,7 +443,7 @@ class HookRegistry:
                         return await handler(*hargs, **hkwargs)
                     return handler(*hargs, **hkwargs)
                 except Exception as e:
-                    logger.error(f"扩展点 [{point}] 处理器 [{name}] 异常: {e}", exc_info=True)
+                    logger.exception(f"扩展点 [{point}] 处理器 [{name}] 异常: {e}")
                     return None
             para_results = await asyncio.gather(
                 *(_run(n, h, a) for _, n, h, a in parallel_entries))

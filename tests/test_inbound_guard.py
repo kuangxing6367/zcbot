@@ -62,7 +62,9 @@ def test_rate_limit_user_scope():
     e1 = _msg(mid=1, uid=2001)
     e2 = _msg(mid=2, uid=2001)
     e3 = _msg(mid=3, uid=2001)
-    a1, _, _ = g.check(e1); a2, _, _ = g.check(e2); a3, r3, _ = g.check(e3)
+    a1, _, _ = g.check(e1)
+    a2, _, _ = g.check(e2)
+    a3, r3, _ = g.check(e3)
     check('限流：用户前两条放行', a1 and a2, str((a1, a2)))
     check('限流：用户第三条拦截', (not a3) and r3 == 'rate_limit:user', str((a3, r3)))
 
@@ -124,7 +126,7 @@ def test_seen_capacity_eviction():
         for i in range(1, 9):
             g.check(_msg(mid=i))
     except TypeError as e:
-        raise SystemExit('断言失败：超容量淘汰抛异常 → %s' % e)
+        raise SystemExit(f'断言失败：超容量淘汰抛异常 → {e}') from e
     check('容量：超限不抛异常且被压到上限', len(g._seen) <= 3, str(len(g._seen)))
     # 被淘汰的是最早的键，最新的仍能拦重复
     last = max(g._seen, key=lambda k: g._seen[k])
@@ -144,7 +146,7 @@ def test_sweep_releases_memory():
     g.sweep()
     after = (len(g._seen), len(g._hits))
     check('清理：过期条目被释放', before[0] > 0 and after == (0, 0),
-          '%s -> %s' % (before, after))
+          f'{before} -> {after}')
 
 
 def test_guard_never_raises_on_odd_events():
@@ -159,8 +161,8 @@ def test_guard_never_raises_on_odd_events():
         try:
             ok, reason, _ = g.check(e)
         except Exception as ex:
-            raise SystemExit('断言失败：异常事件把守卫打挂 → %r %s' % (e, ex))
-        check('健壮：异常事件返回判定而非抛出 %r' % (e,), isinstance(ok, bool), reason)
+            raise SystemExit(f'断言失败：异常事件把守卫打挂 → {e!r} {ex}') from ex
+        check(f'健壮：异常事件返回判定而非抛出 {e!r}', isinstance(ok, bool), reason)
 
 
 def test_dispatch_wiring_dedup_and_notify():

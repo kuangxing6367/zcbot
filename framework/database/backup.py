@@ -29,7 +29,7 @@ import shutil
 import threading
 import time
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 logger = logging.getLogger('zcbot')
 
@@ -116,7 +116,7 @@ def load_config(cfg=None) -> dict:
     cfg = cfg or {}
     if not isinstance(cfg, dict):
         cfg = {}
-    out = {
+    return {
         'enabled': bool(cfg.get('enabled', DEFAULTS['enabled'])),
         'interval_hours': _num(cfg, 'interval_hours', minimum=0.05, maximum=24 * 30),
         'initial_delay_minutes': _num(cfg, 'initial_delay_minutes', minimum=0),
@@ -136,7 +136,6 @@ def load_config(cfg=None) -> dict:
     # 不再把阈值改成 inf：``compress=false`` 时下面「压缩」那一段本来就会跳过，
     # 而 inf 会被原样写回 config.yaml（``compress_threshold_mb: .inf``），
     # 那份配置下次读回来还得再绕一次。
-    return out
 
 
 # ── 路径与空间 ────────────────────────────────────────────────
@@ -208,7 +207,7 @@ def _write_slices(f, size: int) -> None:
     """
     left = int(size)
     while left > 0:
-        n = _PROBE_SLICE if left >= _PROBE_SLICE else left
+        n = min(_PROBE_SLICE, left)
         f.write(_PROBE_BUF if n == _PROBE_SLICE else _PROBE_BUF[:n])
         left -= n
 
@@ -265,8 +264,7 @@ def elastic_probe(out_dir: str, need_bytes: int, floor_bytes: int,
 
     # 可用空间本来就低于停手线：一片都不写，直接判不足。
     if free_before >= 0 and free_before <= floor_bytes:
-        report['note'] = ('起始可用空间 %s 已低于停手线 %s，不做写入测试，直接判定不足'
-                          % (_mb(free_before), _mb(floor_bytes)))
+        report['note'] = (f'起始可用空间 {_mb(free_before)} 已低于停手线 {_mb(floor_bytes)}，不做写入测试，直接判定不足')
         return report
 
     try:
@@ -283,8 +281,7 @@ def elastic_probe(out_dir: str, need_bytes: int, floor_bytes: int,
                 if budget <= 0:
                     hit_floor = True
                     report['note'] = (
-                        '可用空间已接近停手线（剩余 %s，停手线 %s），停止探测并清理'
-                        % (_mb(free_now), _mb(floor_bytes)))
+                        f'可用空间已接近停手线（剩余 {_mb(free_now)}，停手线 {_mb(floor_bytes)}），停止探测并清理')
                     break
                 size = min(chunk, target - written, budget)
                 _write_slices(f, size)
@@ -305,33 +302,30 @@ def elastic_probe(out_dir: str, need_bytes: int, floor_bytes: int,
             report['kind'] = 'insufficient'
             report['ok'] = False
             report['note'] = report['note'] or (
-                '实写 %s 后触底，判定空间确实不足' % _mb(written))
+                f'实写 {_mb(written)} 后触底，判定空间确实不足')
         elif report['kind'] == 'unknown':
             report['ok'] = False
         elif written >= target and capped:
             report['ok'] = False
             report['kind'] = 'capped'
-            report['note'] = ('需求 %s 超过探测上限 %s，只确认了 %s 可写，'
-                              '不足以判定能否完成本次备份'
-                              % (_mb(need), _mb(target), _mb(written)))
+            report['note'] = (f'需求 {_mb(need)} 超过探测上限 {_mb(target)}，只确认了 {_mb(written)} 可写，'
+                              '不足以判定能否完成本次备份')
         elif written >= target:
             report['ok'] = True
             report['kind'] = 'elastic'
-            report['note'] = ('实写 %s 成功（statvfs 起始可用 %s）→ 判定为弹性存储'
-                              % (_mb(written), _mb(free_before) if free_before >= 0 else '未知'))
+            report['note'] = ('实写 {} 成功（statvfs 起始可用 {}）→ 判定为弹性存储'.format(_mb(written), _mb(free_before) if free_before >= 0 else '未知'))
         else:
             report['kind'] = 'insufficient'
             report['note'] = report['note'] or (
-                '实写 %s 后触底，判定空间确实不足' % _mb(written))
+                f'实写 {_mb(written)} 后触底，判定空间确实不足')
     except OSError as e:
         report['written'] = written
         report['kind'] = 'insufficient'
-        report['note'] = '写入失败（%s: %s），实写 %s' % (
-            type(e).__name__, e, _mb(written))
+        report['note'] = f'写入失败（{type(e).__name__}: {e}），实写 {_mb(written)}'
     except Exception as e:  # 兜底：探测本身不能把备份流程带崩
         report['written'] = written
         report['kind'] = 'error'
-        report['note'] = '探测异常（%s: %s）' % (type(e).__name__, e)
+        report['note'] = f'探测异常（{type(e).__name__}: {e}）'
         logger.debug('[elastic_probe] 异常: %s', e)
     finally:
         try:
@@ -395,7 +389,7 @@ def compress_zip(src: str, dst: str, level: int = 1,
             logger.debug('[compress_zip] 清理失败产物失败: %s', _exc)
         return {'ok': False, 'path': dst, 'bytes_in': written, 'bytes_out': 0,
                 'elapsed': time.time() - started,
-                'note': '压缩失败（%s: %s），保留未压缩文件' % (type(e).__name__, e)}
+                'note': f'压缩失败（{type(e).__name__}: {e}），保留未压缩文件'}
 
 
 def verify_backup(path: str, expect_bytes: int = None,
@@ -417,7 +411,7 @@ def verify_backup(path: str, expect_bytes: int = None,
     # 在 .part 上校验（转正之前），所以不能直接 endswith('.zip')：
     # 那样会一路落到「只比体积」的分支，CRC/sqlite 校验被静默跳过 ——
     # 等于「校验看起来跑过了，其实什么都没验」。
-    logical = path[:-len(PART_SUFFIX)] if path.endswith(PART_SUFFIX) else path
+    logical = path.removesuffix(PART_SUFFIX)
 
     if logical.endswith('.zip'):
         try:
@@ -425,30 +419,30 @@ def verify_backup(path: str, expect_bytes: int = None,
                 bad = zf.testzip()
                 if bad is not None:
                     return {'ok': False, 'kind': 'crc',
-                            'note': 'zip 条目 CRC 校验失败: %s' % bad}
+                            'note': f'zip 条目 CRC 校验失败: {bad}'}
                 names = zf.namelist()
             return {'ok': True, 'kind': 'zip-crc',
                     'note': 'zip CRC 校验通过（%d 个条目）' % len(names)}
         except Exception as e:
             return {'ok': False, 'kind': 'zip',
-                    'note': 'zip 打不开（%s: %s）' % (type(e).__name__, e)}
+                    'note': f'zip 打不开（{type(e).__name__}: {e}）'}
 
     if sqlite_check and logical.endswith('.db'):
         try:
             import sqlite3
-            conn = sqlite3.connect('file:%s?mode=ro' % path, uri=True)
+            conn = sqlite3.connect(f'file:{path}?mode=ro', uri=True)
             try:
                 row = conn.execute('PRAGMA quick_check(1)').fetchone()
             finally:
                 conn.close()
             if row and str(row[0]).lower() != 'ok':
                 return {'ok': False, 'kind': 'sqlite',
-                        'note': 'sqlite quick_check 未通过: %s' % (row[0],)}
+                        'note': f'sqlite quick_check 未通过: {row[0]}'}
             return {'ok': True, 'kind': 'sqlite', 'note': 'sqlite quick_check 通过'}
         except Exception as e:
             # 校验做不了就明确说「没校验」，不假装通过
             return {'ok': True, 'kind': 'size-only',
-                    'note': '无法做 sqlite 校验（%s），仅核对体积' % type(e).__name__}
+                    'note': f'无法做 sqlite 校验（{type(e).__name__}），仅核对体积'}
     return {'ok': True, 'kind': 'size', 'note': '体积核对通过'}
 
 
@@ -532,7 +526,7 @@ def run_backup(database, cfg: dict = None, reason: str = 'auto',
     report = {'ok': False, 'status': 'failed', 'reason': reason,
               'path': '', 'size': 0, 'compressed': False,
               'elapsed': 0.0, 'note': '', 'probe': None,
-              'started_at': datetime.now(timezone.utc).isoformat(timespec='seconds')}
+              'started_at': datetime.now(UTC).isoformat(timespec='seconds')}
 
     def _finish(status, ok, note, **extra):
         report.update({'status': status, 'ok': ok, 'note': note})
@@ -556,7 +550,7 @@ def run_backup(database, cfg: dict = None, reason: str = 'auto',
         # debug / 降级模式没有真实库文件。不在这里拦的话，每 6 小时报一次
         # 「库文件不存在」，日志里全是噪声，真出问题时反而看不见。
         return _finish('skipped', False,
-                       '当前数据库类型 %s 没有库文件，跳过文件备份' % db_type)
+                       f'当前数据库类型 {db_type} 没有库文件，跳过文件备份')
 
     db_path = resolve_db_path(database)
     if not db_path or not os.path.exists(db_path):
@@ -565,14 +559,14 @@ def run_backup(database, cfg: dict = None, reason: str = 'auto',
     try:
         db_size = os.path.getsize(db_path)
     except OSError as e:
-        return _finish('failed', False, '读取库体积失败: %s' % e)
+        return _finish('failed', False, f'读取库体积失败: {e}')
 
     directory = out_dir or os.path.join(os.path.dirname(db_path), 'backups')
     try:
         os.makedirs(directory, exist_ok=True)
         cleanup_parts(directory)
     except OSError as e:
-        return _finish('failed', False, '备份目录不可用: %s' % e)
+        return _finish('failed', False, f'备份目录不可用: {e}')
 
     # ── 空间判定：不够就先探一探是不是弹性存储 ──
     need = int(db_size * conf['headroom_ratio'])
@@ -595,9 +589,9 @@ def run_backup(database, cfg: dict = None, reason: str = 'auto',
 
     # ── 快照到 .part ──
     # 时间戳带毫秒：同一秒内连跑两次不该互相覆盖（见 _unique_base）。
-    stamp = datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S-%f')[:-3]
+    stamp = datetime.now(UTC).strftime('%Y%m%d-%H%M%S-%f')[:-3]
     tag = ''.join(ch for ch in (reason or 'auto') if ch.isalnum() or ch in '-_')
-    base = _unique_base(directory, '%s%s%s' % (
+    base = _unique_base(directory, '{}{}{}'.format(
         BACKUP_PREFIX, stamp, ('-' + tag) if tag else ''))
     part = os.path.join(directory, base + '.db' + PART_SUFFIX)
     final = ''
@@ -610,7 +604,7 @@ def run_backup(database, cfg: dict = None, reason: str = 'auto',
                 os.remove(part)
         except OSError as _exc:
             logger.debug('[run_backup] 清理失败快照失败: %s', _exc)
-        return _finish('failed', False, '快照失败（%s: %s）' % (type(e).__name__, e))
+        return _finish('failed', False, f'快照失败（{type(e).__name__}: {e}）')
 
     # ── 压缩（超过阈值才压） ──
     # 顺序很关键：压缩必须在「判上限」之前。手写稿里 100MB 既是压缩阈值又是
@@ -644,10 +638,9 @@ def run_backup(database, cfg: dict = None, reason: str = 'auto',
             logger.debug('[run_backup] 清理超限快照失败: %s', _exc)
         return _finish(
             'refused', False,
-            '快照 %s%s 超过上限 %s，已暂停备份。确认库体积正常后可调大 '
-            'database.backup.refuse_above_mb，或临时置 allow_large=true。'
-            % (_mb(raw_size),
-               '（压缩后 %s）' % _mb(size) if compressed else '',
+            '快照 {}{} 超过上限 {}，已暂停备份。确认库体积正常后可调大 '
+            'database.backup.refuse_above_mb，或临时置 allow_large=true。'.format(_mb(raw_size),
+               f'（压缩后 {_mb(size)}）' if compressed else '',
                _mb(limit)),
             size=size, raw_size=raw_size)
 
@@ -661,8 +654,7 @@ def run_backup(database, cfg: dict = None, reason: str = 'auto',
             except OSError as _exc:
                 logger.debug('[run_backup] 清理校验失败产物失败: %s', _exc)
             return _finish('failed', False,
-                           '备份校验未通过（%s），已丢弃: %s'
-                           % (v.get('kind'), v.get('note')), size=size)
+                           '备份校验未通过（{}），已丢弃: {}'.format(v.get('kind'), v.get('note')), size=size)
         report['verify'] = v
     else:
         report['verify'] = {'ok': True, 'kind': 'disabled', 'note': '未启用校验'}
@@ -676,10 +668,10 @@ def run_backup(database, cfg: dict = None, reason: str = 'auto',
                 os.remove(part)
         except OSError as _exc:
             logger.debug('[run_backup] 清理转正失败产物失败: %s', _exc)
-        return _finish('failed', False, '备份转正失败: %s' % e)
+        return _finish('failed', False, f'备份转正失败: {e}')
 
     removed = prune(directory, int(conf['keep']))
-    note = '已备份 %s（快照方式 %s，%s%s）' % (
+    note = '已备份 {}（快照方式 {}，{}{}）'.format(
         os.path.basename(final), how, _mb(size), '，已压缩' if compressed else '')
     if removed:
         note += '；轮转清理 %d 份' % len(removed)
@@ -751,9 +743,9 @@ class BackupService:
                 report = run_backup(self.fw.db, self._cfg, reason=reason,
                                     out_dir=self._out_dir)
             except Exception as e:  # 兜底：线程不能因为一次异常就死掉
-                logger.error('数据库自动备份异常: %s', e, exc_info=True)
+                logger.exception('数据库自动备份异常: %s', e)
                 report = {'ok': False, 'status': 'failed', 'reason': reason,
-                          'note': '异常（%s: %s）' % (type(e).__name__, e),
+                          'note': f'异常（{type(e).__name__}: {e}）',
                           'elapsed': 0.0, 'path': '', 'size': 0}
             if not report.get('ok'):
                 self._failures += 1

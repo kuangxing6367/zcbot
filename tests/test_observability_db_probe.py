@@ -2,7 +2,6 @@
 import gc
 import logging
 import os
-import shutil
 import sys
 import weakref
 from types import SimpleNamespace

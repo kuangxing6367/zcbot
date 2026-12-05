@@ -16,19 +16,19 @@ def do_driver(args, working_dir):
     if action in (None, "list"):
         return _list()
     if action == "search":
-        print("%s driver search —— 可用驱动器：" % PROG)
+        print(f"{PROG} driver search —— 可用驱动器：")
         return _list()
     if action == "install":
         return _pip("install", args.id)
     if action == "uninstall":
         return _pip("uninstall", args.id)
-    print("未知 driver 子命令: %s" % action)
+    print(f"未知 driver 子命令: {action}")
     return 2
 
 
 def _list():
     rows = [[d[0], d[1], d[2]] for d in KNOWN_DRIVERS]
-    print("%s driver list" % PROG)
+    print(f"{PROG} driver list")
     from ..utils import render_table
     print(render_table(rows, ["ID", "SPEC", "DESC"]))
     return 0
@@ -41,8 +41,7 @@ def _pip(verb, driver_id):
             spec = d[1]
             break
     if spec is None:
-        print("错误：未知驱动器: %s（可用：%s）" %
-              (driver_id, ", ".join(d[0] for d in KNOWN_DRIVERS)))
+        print("错误：未知驱动器: {}（可用：{}）".format(driver_id, ", ".join(d[0] for d in KNOWN_DRIVERS)))
         return 1
     if verb == "uninstall":
         cmd = ["-m", "pip", "uninstall", "-y", spec.split(">=")[0]]

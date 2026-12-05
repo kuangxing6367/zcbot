@@ -31,7 +31,6 @@ Web 应用核心：Flask app 构建 + 共享基础设施（鉴权/CORS/限速/�
 
 向后兼容：framework/apis.py 仍导出 create_web_app / WebServer。
 """
-import hashlib
 import json
 import logging
 import os
@@ -246,27 +245,40 @@ def create_web_app(framework) -> Flask:
     def _cors_preflight():
         if request.method == 'OPTIONS':
             return ('', 204)
+        return None
 
     # ---- 安全响应头 + 技术栈指纹隐藏 ----
     # 生效值来自 security.level 档位解析（见上方 _hdr_cfg）
     _HEADERS_ENABLED = bool(_hdr_cfg.get('enabled', True))
     _SERVER_IDENT = str(_hdr_cfg.get('server', '') or '')
 
-    def _build_csp(relaxed: bool = False) -> str:
-        """构建 CSP。relaxed=True 用于插件自建页面（含内联脚本），放宽 script-src。"""
+    def _build_csp(relaxed: bool = False, flutter: bool = False) -> str:
+        """构建 CSP。
+
+        relaxed=True 用于插件自建页面（含内联脚本），放宽 script-src；
+        flutter=True 用于 /flutter/ 下的 Flutter 产物：CanvasKit 是 wasm，
+        实例化需要 'wasm-unsafe-eval'，且 bootstrap 会从 blob: 拉脚本。
+        """
         custom = _hdr_cfg.get('csp')
         if isinstance(custom, str) and custom.strip():
             return custom.strip()
         # 官方 WebUI bundle（Vue/Element Plus 构建产物）使用 eval/Function，
         # 且会创建 blob: Worker；不放行会导致侧栏/设置页脚本与 Worker 全被 CSP 拦掉。
-        script_src = ("'self' 'unsafe-inline' 'unsafe-eval'" if relaxed
-                      else "'self' 'unsafe-eval'")
+        if relaxed:
+            script_src = "'self' 'unsafe-inline' 'unsafe-eval'"
+        elif flutter:
+            script_src = "'self' 'unsafe-eval' 'wasm-unsafe-eval' blob:"
+        else:
+            script_src = "'self' 'unsafe-eval'"
         return (
             "default-src 'self'; "
             f"script-src {script_src}; "
             "worker-src 'self' blob:; "
             "style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data: blob:; "
+            # 面板背景图是用户在设置里填的第三方 API（如岁月小筑随机图）；
+            # 放行其图片域名，否则 CSP 会把背景拦成空白。只放行 img-src，
+            # 不放行 script/connect —— 第三方只提供静态图片，不执行代码。
+            "img-src 'self' data: blob: http://img.xjh.me https://img.xjh.me; "
             "font-src 'self' data:; "
             "connect-src 'self'; "
             "frame-src 'self'; "
@@ -289,9 +301,12 @@ def create_web_app(framework) -> Flask:
         resp.headers.setdefault('Cross-Origin-Opener-Policy', 'same-origin')
         resp.headers.setdefault('X-Permitted-Cross-Domain-Policies', 'none')
         resp.headers.setdefault('X-Robots-Tag', 'noindex, nofollow')
-        # 插件自建页面允许内联脚本，其余走严格 CSP
-        relaxed = (request.path or '').startswith('/api/plugin_webui/')
-        resp.headers.setdefault('Content-Security-Policy', _build_csp(relaxed))
+        # 插件自建页面允许内联脚本，其余走严格 CSP；/flutter/ 额外放行 wasm
+        path = request.path or ''
+        relaxed = path.startswith('/api/plugin_webui/')
+        flutter = path.startswith('/flutter/')
+        resp.headers.setdefault('Content-Security-Policy',
+                                _build_csp(relaxed, flutter))
         # 指纹隐藏：删除/覆盖 Server 与 X-Powered-By
         if _SERVER_IDENT:
             resp.headers['Server'] = _SERVER_IDENT
@@ -427,9 +442,7 @@ def create_web_app(framework) -> Flask:
             # 页面与静态资源（登录页能加载）。注意排除 /js/local.debug.js：
             # 那是强证据陷阱，若随 /js/ 一起放行，软封禁 IP 命中它就会被升级成
             # 硬封禁、失去自救能力；让它按蜜罐正常走（命中→硬封禁是应有行为）。
-            _static_ok = (
-                path.startswith('/js/') and path != '/js/local.debug.js'
-            ) or path.startswith('/css/') or path.startswith('/img/')
+            _static_ok = (path.startswith('/js/') and path != '/js/local.debug.js') or path.startswith(('/css/', '/img/'))
             if (path in _SELF_HELP_PATHS or _static_ok
                     or path in ('/favicon.ico', '/theme-init.js')):
                 return None
@@ -460,8 +473,8 @@ def create_web_app(framework) -> Flask:
         changed = _rate_guard.update_config(rl)
         if not changed:
             return []
-        return [f'限速参数即时生效（{", ".join(changed)}）；'
-                f'蜜罐/人机验证参数重启后生效']
+        return [(f'限速参数即时生效（{", ".join(changed)}）；'
+                f'蜜罐/人机验证参数重启后生效')]
 
     _hotapply.register('security', _apply_security_hot)
 
@@ -520,12 +533,12 @@ def create_web_app(framework) -> Flask:
         if not path.startswith('/api/'):
             return None
         # 挑战接口本身、以及插件自建页面（iframe 无法携带票据）免检
-        if path.startswith('/api/challenge') or path.startswith('/api/plugin_webui'):
+        if path.startswith(('/api/challenge', '/api/plugin_webui')):
             return None
         # 诱饵端点与插件自注册路由不受拦截：诱饵要让扫描器咬到才有价值，
         # 插件页面（iframe）也无法携带票据。
         endpoint = getattr(request.url_rule, 'endpoint', '') or ''
-        if endpoint.startswith('_honeypot') or endpoint.startswith('_zcbot_api_'):
+        if endpoint.startswith(('_honeypot', '_zcbot_api_')):
             return None
         if _HC_APPLY_TO == 'login' and path != '/api/login':
             return None
@@ -914,10 +927,12 @@ def create_web_app(framework) -> Flask:
 
     # ---- 按功能域注册路由（各模块 import 后调用 register(ctx)）----
     from framework.api import (
+        adapters,
         admins,
         aiwriter,
         apikeys,
         auth,
+        background,
         backup,
         commands,
         config,
@@ -943,9 +958,11 @@ def create_web_app(framework) -> Flask:
         workflows,
     )
     auth.register(ctx)
+    adapters.register(ctx)
     admins.register(ctx)
     apikeys.register(ctx)
     backup.register(ctx)
+    background.register(ctx)
     dashboard.register(ctx)
     plugins.register(ctx)
     commands.register(ctx)
@@ -1021,3 +1038,4 @@ def _mount_api_v1_aliases(app):
 
 # 向后兼容 re-export（WebServer 本体已拆至 webserver.py）
 from framework.api.webserver import WebServer
+

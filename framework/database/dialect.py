@@ -129,9 +129,8 @@ def _strip_mysql_ddl_syntax(sql: str) -> str:
     sql = re.sub(r',\s*\)', ')', sql)
 
     # 清理多余空格
-    sql = re.sub(r'\s+', ' ', sql).strip()
+    return re.sub(r'\s+', ' ', sql).strip()
 
-    return sql
 
 
 def _convert_placeholders(sql: str) -> str:
@@ -709,9 +708,8 @@ def _on_duplicate_to_sqlite(sql: str) -> str:
     # 将 VALUES(col) 替换为 EXCLUDED.col
     update_clause = re.sub(r'VALUES\((\w+)\)', r'EXCLUDED.\1', update_clause)
     # 替换为 SQLite 语法
-    sql = _RE_ON_DUP_KEY.sub(f' ON CONFLICT DO UPDATE SET {update_clause}', sql)
+    return _RE_ON_DUP_KEY.sub(f' ON CONFLICT DO UPDATE SET {update_clause}', sql)
 
-    return sql
 
 
 def _replace_now(sql: str, params: tuple = None) -> tuple:
@@ -836,9 +834,8 @@ def _translate_sql_for_sqlite(sql: str) -> str:
         sql = re.sub(r'\bINSERT\s+IGNORE\b', 'INSERT OR IGNORE', sql, flags=re.IGNORECASE)
 
     # %s → ?（所有 SQL 都需要转）
-    sql = _convert_placeholders(sql)
+    return _convert_placeholders(sql)
 
-    return sql
 
 
 def _translate_sql_for_postgres(sql: str) -> str:
@@ -900,5 +897,4 @@ def _translate_sql_for_postgres(sql: str) -> str:
             continue
         lines.append(line)
     sql = '\n'.join(lines)
-    sql = re.sub(r',\s*\)', ')', sql)
-    return sql
+    return re.sub(r',\s*\)', ')', sql)

@@ -37,7 +37,6 @@ def _serialized_update(fn):
 
 def register(ctx):
     app = ctx.app
-    framework = ctx.framework
     require_auth = ctx.require_auth
     require_super = ctx.require_super
     audit_log = ctx.audit_log
@@ -68,12 +67,12 @@ def register(ctx):
             head_file = os.path.join(git_dir, 'HEAD')
             if not os.path.isfile(head_file):
                 return ''
-            with open(head_file, 'r', encoding='utf-8') as f:
+            with open(head_file, encoding='utf-8') as f:
                 ref = f.read().strip()
             if ref.startswith('ref:'):
                 ref_path = os.path.join(git_dir, ref[5:].strip().replace('/', os.sep))
                 if os.path.isfile(ref_path):
-                    with open(ref_path, 'r', encoding='utf-8') as f:
+                    with open(ref_path, encoding='utf-8') as f:
                         return f.read().strip()[:7]
             return ref[:7]
         except Exception as _exc:
@@ -109,12 +108,12 @@ def register(ctx):
                         best_t = None
                         for rel in releases:
                             t = rel.get('tag_name') or ''
-                            tv = _parse_version_tuple(t[1:] if t.startswith('v') else t)
+                            tv = _parse_version_tuple(t.removeprefix('v'))
                             if tv is None:
                                 continue
                             all_releases.append({
                                 'tag': t,
-                                'version': t[1:] if t.startswith('v') else t,
+                                'version': t.removeprefix('v'),
                                 'name': rel.get('name') or t,
                                 'published_at': rel.get('published_at', ''),
                             })
@@ -126,7 +125,7 @@ def register(ctx):
 
             if release:
                 tag = release.get('tag_name', '') or ''
-                remote_version = tag[1:] if tag.startswith('v') else tag
+                remote_version = tag.removeprefix('v')
                 rt = _parse_version_tuple(remote_version)
                 if lt is not None and rt is not None:
                     n = max(len(lt), len(rt))
@@ -217,7 +216,7 @@ def register(ctx):
             # 指定版本 → 用对应 tag；否则用最新 Release tag；无 Release 回退 main 分支 ZIP
             tag = ''
             if req_version:
-                want = req_version[1:] if req_version.startswith('v') else req_version
+                want = req_version.removeprefix('v')
                 tag = f'v{want}' if want and not want.startswith('v') else want
                 zip_url = f"https://github.com/{repo}/archive/refs/tags/{tag}.zip"
                 logger.info(f"正在下载框架更新（指定版本 {tag}）: {zip_url}")
@@ -344,7 +343,7 @@ def register(ctx):
         except zipfile.BadZipFile:
             return jsonify({'code': 400, 'msg': '下载的 ZIP 文件无效'}), 400
         except Exception as e:
-            logger.error(f"更新框架失败: {e}", exc_info=True)
+            logger.exception(f"更新框架失败: {e}")
             audit_log(admin['id'], admin['username'], 'update_framework', 'system', 'framework',
                       {}, 'failure', str(e))
             return jsonify({'code': 500, 'msg': '服务器内部错误'}), 500

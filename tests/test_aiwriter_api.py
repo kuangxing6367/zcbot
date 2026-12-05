@@ -49,7 +49,7 @@ class FakeAgentService:
 
     def delete_session(self, key):
         self._sessions = [s for s in self._sessions if s['key'] != key]
-        return True, '已删除会话：%s' % key
+        return True, f'已删除会话：{key}'
 
     def changes(self, limit=50):
         return changeset.list_changes(self.dir, limit=limit)
@@ -148,11 +148,11 @@ def test_session_new_activate_delete(env):
     key = r.get_json()['data']['key']
     assert key == '写个插件'
 
-    r = env['sup'].post('/api/aiwriter/sessions/%s/activate' % key)
+    r = env['sup'].post(f'/api/aiwriter/sessions/{key}/activate')
     assert r.status_code == 200
     assert env['svc'].active_session() == key
 
-    r = env['sup'].delete('/api/aiwriter/sessions/%s' % key)
+    r = env['sup'].delete(f'/api/aiwriter/sessions/{key}')
     assert r.status_code == 200
     assert all(s['key'] != key for s in env['svc'].sessions())
 
@@ -193,13 +193,13 @@ def test_changes_list_and_detail_then_rollback(env):
     rows = r.get_json()['data']
     assert [x['id'] for x in rows] == [cid]
 
-    r = env['sup'].get('/api/aiwriter/changes/%s' % cid)
+    r = env['sup'].get(f'/api/aiwriter/changes/{cid}')
     assert r.status_code == 200
     detail = r.get_json()['data']
     assert '-原始内容' in detail['files'][0]['diff']
     assert '+AI 改过的内容' in detail['files'][0]['diff']
 
-    r = env['sup'].post('/api/aiwriter/changes/%s/rollback' % cid)
+    r = env['sup'].post(f'/api/aiwriter/changes/{cid}/rollback')
     assert r.status_code == 200
     assert r.get_json()['data']['status'] == changeset.STATUS_ROLLED_BACK
 

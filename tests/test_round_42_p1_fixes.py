@@ -42,7 +42,7 @@ def _start_reader(term, lines, second_input):
             line = next(iterator)
         except StopIteration:
             term._running = False
-            raise EOFError
+            raise EOFError from None
         if len(calls) >= 2:
             second_input.set()
         return line

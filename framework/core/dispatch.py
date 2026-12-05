@@ -149,7 +149,7 @@ class FrameworkDispatchMixin:
         try:
             if False in (await self.hooks.trigger_async(
                     HookPoints.MESSAGE_BEFORE_SEND, payload)):
-                logger.warning("消息发送被扩展点 message.before_send 取消（来源=%s）" % source)
+                logger.warning(f"消息发送被扩展点 message.before_send 取消（来源={source}）")
                 return None
         except Exception as e:
             logger.error(f"message.before_send 扩展点异常: {e}")
@@ -342,8 +342,8 @@ class FrameworkDispatchMixin:
                 # 运维可见：该扩展点会真正丢弃事件，生产默认 INFO/WARNING 下必须能看到，
                 # 否则会出现"消息凭空消失却查不到任何线索"的隐性吞。
                 logger.warning(
-                    "事件被扩展点 event.before_dispatch 拦截并丢弃（bot=%s）："
-                    "若怀疑消息消失，请排查该扩展点的注册方" % bot_name)
+                    f"事件被扩展点 event.before_dispatch 拦截并丢弃（bot={bot_name}）："
+                    "若怀疑消息消失，请排查该扩展点的注册方")
                 return
         except Exception as e:
             logger.error(f"event.before_dispatch 扩展点异常: {e}")
@@ -447,7 +447,7 @@ class FrameworkDispatchMixin:
                 cancelled = True
                 raise
             except Exception as e:
-                logger.error(f"事件处理异常（worker {worker_id}）: {e}", exc_info=True)
+                logger.exception(f"事件处理异常（worker {worker_id}）: {e}")
             finally:
                 # 停机取消不等于处理成功：不能给 wait=True 的调用方假回执（round_06 P0）
                 if not cancelled and done is not None and not done.done():
@@ -521,7 +521,7 @@ class FrameworkDispatchMixin:
             except Exception as e:
                 # 分发器是常驻任务：任何非取消异常都不能让它退出，否则后续事件
                 # 全部滞留缓冲、wait=True 永久挂起且日志没有任何线索。
-                logger.error("事件分发器取事件失败，已重试: %s", e, exc_info=True)
+                logger.exception("事件分发器取事件失败，已重试: %s", e)
                 await asyncio.sleep(0)
                 continue
             self._event_seq = (self._event_seq + 1) % 10_000_000
@@ -535,7 +535,7 @@ class FrameworkDispatchMixin:
             except Exception as e:
                 # 单条畸形事件投递失败：记日志 + 立刻回执该事件，让调用方和
                 # task_done 都能收尾；分发器继续跑下一条，绝不整条管线停摆。
-                logger.error("事件分发器投递失败，已跳过该事件: %s", e, exc_info=True)
+                logger.exception("事件分发器投递失败，已跳过该事件: %s", e)
                 if done is not None and not done.done():
                     done.set_result(True)
                 self._event_buffer.task_done(source)
@@ -716,7 +716,7 @@ class FrameworkDispatchMixin:
                             _wf_resolve, _wf_store,
                             data.get('user_id'), data.get('group_id')),
                         timeout=wf_timeout)
-            except (asyncio.TimeoutError, TimeoutError):
+            except TimeoutError:
                 logger.warning('原始消息工作流解析超时（>%.2fs），按全部放行继续',
                                wf_timeout)
             except Exception as _wf_exc:
@@ -753,14 +753,14 @@ class FrameworkDispatchMixin:
                         'group_id': data.get('group_id'),
                     })
                     return True
-            except (asyncio.TimeoutError, TimeoutError):
+            except TimeoutError:
                 logger.error(
                     f"[{item['plugin_name']}] 原始消息处理器超时"
                     f"（>{timeout}s），已跳过该插件继续执行后续处理器")
             except asyncio.CancelledError:
                 raise
             except Exception as e:
-                logger.error(f"[{item['plugin_name']}] 原始消息处理器异常: {e}", exc_info=True)
+                logger.exception(f"[{item['plugin_name']}] 原始消息处理器异常: {e}")
         return False
 
     async def _handle_notice(self, data: dict, bot_name: str = 'default'):

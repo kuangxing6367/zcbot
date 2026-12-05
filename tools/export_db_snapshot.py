@@ -22,7 +22,6 @@ import json
 import os
 import sqlite3
 import sys
-import tempfile
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -46,7 +45,7 @@ def _snapshot_table(conn, table):
         sel = ', '.join(f'"{c}"' for c in col_names)
         for rec in conn.execute(f'SELECT {sel} FROM "{table}"'):
             row = {}
-            for name, val in zip(col_names, rec):
+            for name, val in zip(col_names, rec, strict=False):
                 if isinstance(val, (bytes, bytearray)):
                     val = val.hex()
                 row[name] = val

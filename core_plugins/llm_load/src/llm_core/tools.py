@@ -45,8 +45,9 @@
 import asyncio
 import inspect
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 logger = logging.getLogger('zcbot')
 
@@ -233,7 +234,7 @@ def llm_function(name: str = None, description: str = None,
             enabled=enabled,
             timeout=timeout,
         )
-        setattr(func, '__llm_tool__', tool)
+        func.__llm_tool__ = tool
         return func
     return deco
 
@@ -383,7 +384,7 @@ class ToolRegistry:
                     loop.run_in_executor(None, lambda: tool.handler(**kwargs)),
                     timeout=tool.timeout)
             return _stringify(result)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return f"[工具 {tool.name}] 执行超时（>{tool.timeout}s）"
         except ToolCallError as e:
             # 回灌给模型，让它自己改参数重试

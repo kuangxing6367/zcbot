@@ -5,7 +5,6 @@ _simple / 正则 / 插件命令匹配与命中统计；依赖 router 中的路�
 import asyncio
 import logging
 import re
-from typing import Optional
 
 from framework.blackbox import record as _bb_record
 from framework.hooks import HookPoints
@@ -21,7 +20,7 @@ class SimpleMatch:
     group(1) → 命令后面的参数（无参数时为空字符串）
     让 handler 无需区分正则/简单匹配，统一用 match.group(1) 取参数
     """
-    __slots__ = ('_full', '_args')
+    __slots__ = ('_args', '_full')
 
     def __init__(self, full: str, args: str = ''):
         self._full = full
@@ -46,7 +45,7 @@ class _PluginRoute:
            每条消息都必须尝试。索引只做候选筛选，不改变任何匹配语义。
     """
 
-    __slots__ = ('module', 'commands', 'index')
+    __slots__ = ('commands', 'index', 'module')
 
     def __init__(self, module, commands=None, index=None):
         self.module = module
@@ -136,8 +135,7 @@ def build_command_index(commands):
             index[k] = sorted(merged)
         index[None] = list(always)
     else:
-        for k, idxs in buckets.items():
-            index[k] = idxs
+        index.update(buckets)
     return index
 
 
@@ -378,7 +376,7 @@ class RouterMatchMixin:
                             result = await asyncio.wait_for(_thr, timeout=_hto) if _hto else await _thr
                     except asyncio.CancelledError:
                         raise
-                    except (asyncio.TimeoutError, TimeoutError) as te:
+                    except TimeoutError as te:
                         # 命令 handler 执行超时：熔断，避免单点冻结整条事件管线；
                         # 视为已处理（不继续传播、不重试），并交给插件 on_error 处理。
                         logger.error(
@@ -392,9 +390,8 @@ class RouterMatchMixin:
                         _handler_failed = True
                         _handler_timed_out = True
                     except Exception as e:
-                        logger.error(
-                            f"[{plugin_name}] handler 异常: {cmd.handler_name} - {e}",
-                            exc_info=True)
+                        logger.exception(
+                            f"[{plugin_name}] handler 异常: {cmd.handler_name} - {e}")
                         # 生命周期钩子：插件 on_error(event, error) 处理自己的错误
                         try:
                             on_error = getattr(module, 'on_error', None)

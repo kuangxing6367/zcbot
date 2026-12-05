@@ -2,7 +2,7 @@
 import asyncio
 import threading
 
-from framework.core.runtime import FrameworkRuntimeMixin, scan_mode, scan_plugin
+from framework.core.runtime import FrameworkRuntimeMixin
 
 
 class _FakePluginLoader:
@@ -28,7 +28,7 @@ class _FakeFramework:
             return True
         try:
             await asyncio.wait_for(self._ready_event.wait(), timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return False
         return self._ready and not self.startup_degraded
 

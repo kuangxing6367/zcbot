@@ -65,7 +65,7 @@ def pip_install_with_mirror(pip_exec, packages, timeout=120) -> dict:
     last_error = ''
     for mirror in _PIP_MIRRORS:
         try:
-            cmd = install_args + ['-i', mirror, '--trusted-host', _get_host(mirror)]
+            cmd = [*install_args, '-i', mirror, '--trusted-host', _get_host(mirror)]
             log.info(f"pip 安装中（镜像: {mirror}）: {packages_list}")
             subprocess.check_call(
                 cmd,
@@ -191,25 +191,22 @@ def _check_version_compatible(installed: str, operator: str, required: str) -> b
 
     if operator == '==':
         return iv[:rlen] == rv
-    elif operator == '>=':
+    if operator == '>=':
         return iv >= rv
-    elif operator == '<=':
+    if operator == '<=':
         return iv <= rv
-    elif operator == '>':
+    if operator == '>':
         return iv > rv
-    elif operator == '<':
+    if operator == '<':
         return iv < rv
-    elif operator == '!=':
+    if operator == '!=':
         return iv[:rlen] != rv
-    elif operator == '~=':
+    if operator == '~=':
         # ~=3.0   → >=3.0, <4.0
         # ~=3.0.0 → >=3.0.0, <3.1.0
-        if rlen == 1:
+        if rlen == 1 or rlen == 2:
             return iv >= rv and iv < (rv[0] + 1,)
-        elif rlen == 2:
-            return iv >= rv and iv < (rv[0] + 1,)
-        else:
-            return iv >= rv and iv < (rv[0], rv[1] + 1)
+        return iv >= rv and iv < (rv[0], rv[1] + 1)
     return True
 
 
@@ -223,14 +220,14 @@ def _parse_requirements_file(req_file: str) -> list:
     result = []
     seen = set()
     try:
-        with open(req_file, 'r', encoding='utf-8') as f:
+        with open(req_file, encoding='utf-8') as f:
             for line in f:
                 line = line.strip()
                 # 跳过空行和注释
                 if not line or line.startswith('#'):
                     continue
                 # 跳过 -r / -e / --index-url 等 pip 选项行
-                if line.startswith('-') or line.startswith('--'):
+                if line.startswith(('-', '--')):
                     continue
                 # 去掉行内注释（pkg # comment 形式）
                 if ' #' in line:

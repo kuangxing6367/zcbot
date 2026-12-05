@@ -71,14 +71,13 @@ def test_nested_transaction_outer_rollback_removes_inner_writes(tmp_path):
     other = _make_db(tmp_path)
     try:
         db.execute("CREATE TABLE t_rollback (v TEXT)")
-        with pytest.raises(RuntimeError):
+        with pytest.raises(RuntimeError), db.transaction():
+            db.execute("INSERT INTO t_rollback (v) VALUES ('outer')")
             with db.transaction():
-                db.execute("INSERT INTO t_rollback (v) VALUES ('outer')")
-                with db.transaction():
-                    db.execute("INSERT INTO t_rollback (v) VALUES ('inner')")
-                assert other.scalar("SELECT COUNT(*) FROM t_rollback") == 0, (
-                    "内层事务退出就把外层尚未提交的数据提交了")
-                raise RuntimeError('outer boom')
+                db.execute("INSERT INTO t_rollback (v) VALUES ('inner')")
+            assert other.scalar("SELECT COUNT(*) FROM t_rollback") == 0, (
+                "内层事务退出就把外层尚未提交的数据提交了")
+            raise RuntimeError('outer boom')
         assert db.scalar("SELECT COUNT(*) FROM t_rollback") == 0
     finally:
         other.shutdown()
@@ -91,11 +90,10 @@ def test_schema_snapshot_invalidated_after_ddl_rollback(tmp_path):
     name = 't_ddl_rollback'
     try:
         assert not db.table_exists(name)  # 先加载快照，确保 _note_ddl 会改到它
-        with pytest.raises(RuntimeError):
-            with db.transaction():
-                db.execute(f"CREATE TABLE {name} (id INTEGER)")
-                assert db.table_exists(name)
-                raise RuntimeError('boom')
+        with pytest.raises(RuntimeError), db.transaction():
+            db.execute(f"CREATE TABLE {name} (id INTEGER)")
+            assert db.table_exists(name)
+            raise RuntimeError('boom')
         assert not db.table_exists(name), "回滚后元数据快照仍认为表存在"
         n = db.scalar("SELECT COUNT(*) FROM sqlite_master "
                       "WHERE type='table' AND name=?", (name,))
@@ -127,7 +125,7 @@ def test_dead_thread_conn_reclaimed_when_ident_reused(tmp_path, monkeypatch):
         original_enumerate = threading.enumerate
         monkeypatch.setattr(
             db_conn.threading, 'enumerate',
-            lambda: original_enumerate() + [SimpleNamespace(ident=worker.ident)])
+            lambda: [*original_enumerate(), SimpleNamespace(ident=worker.ident)])
         db.close()
         with pytest.raises(sqlite3.ProgrammingError):
             stale.execute("SELECT 1")

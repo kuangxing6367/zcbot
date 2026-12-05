@@ -42,7 +42,7 @@ async def main():
     if not has:
         print("  [WARN] drive 表缺失，后续检查跳过")
         await fw.stop()
-        return
+        return None
 
     # 2. 适配器自动登记
     adapters = getattr(fw.services, '_adapters', {}) or {}
@@ -122,7 +122,7 @@ if __name__ == "__main__":
     code = 0
     try:
         code = asyncio.run(main()) or 0
-    except Exception as e:
+    except Exception:
         import traceback
         traceback.print_exc()
         code = 1

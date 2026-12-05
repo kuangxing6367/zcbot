@@ -297,9 +297,12 @@ def test_toggle_api_applies_live(tmp_path, monkeypatch):
         require_auth = staticmethod(_auth)
         require_super = staticmethod(_auth)
         audit_log = staticmethod(lambda *a, **kw: None)
-        _yaml_config_path = lambda self: str(tmp_path / 'config.yaml')
-        _read_yaml_section = lambda self, s: {}
-        _update_yaml_section = lambda self, s, v: True
+        def _yaml_config_path(self):
+            return str(tmp_path / 'config.yaml')
+        def _read_yaml_section(self, s):
+            return {}
+        def _update_yaml_section(self, s, v):
+            return True
 
     cfg_api.register(Ctx())
     client = Ctx.app.test_client()
@@ -343,9 +346,12 @@ def test_toggle_api_rejects_bad_name(tmp_path, monkeypatch):
         require_auth = staticmethod(_auth)
         require_super = staticmethod(_auth)
         audit_log = staticmethod(lambda *a, **kw: None)
-        _yaml_config_path = lambda self: str(tmp_path / 'c.yaml')
-        _read_yaml_section = lambda self, s: {}
-        _update_yaml_section = lambda self, s, v: True
+        def _yaml_config_path(self):
+            return str(tmp_path / 'c.yaml')
+        def _read_yaml_section(self, s):
+            return {}
+        def _update_yaml_section(self, s, v):
+            return True
 
     cfg_api.register(Ctx())
     client = Ctx.app.test_client()

@@ -35,19 +35,17 @@ def test_commit_persists(empty_db, tbl):
 
 
 def test_rollback_on_exception(empty_db, tbl):
-    with pytest.raises(RuntimeError):
-        with empty_db.transaction():
-            empty_db.execute(f"INSERT INTO {tbl} (v) VALUES (%s)", ('a',))
-            raise RuntimeError('boom')
+    with pytest.raises(RuntimeError), empty_db.transaction():
+        empty_db.execute(f"INSERT INTO {tbl} (v) VALUES (%s)", ('a',))
+        raise RuntimeError('boom')
     assert empty_db.scalar(f"SELECT COUNT(*) FROM {tbl}") == 0
 
 
 def test_rollback_keeps_connection_usable(empty_db, tbl):
     """回滚之后连接不能处于脏状态，后续写入必须照常工作。"""
-    with pytest.raises(RuntimeError):
-        with empty_db.transaction():
-            empty_db.execute(f"INSERT INTO {tbl} (v) VALUES (%s)", ('a',))
-            raise RuntimeError('boom')
+    with pytest.raises(RuntimeError), empty_db.transaction():
+        empty_db.execute(f"INSERT INTO {tbl} (v) VALUES (%s)", ('a',))
+        raise RuntimeError('boom')
     empty_db.execute(f"INSERT INTO {tbl} (v) VALUES (%s)", ('after',))
     assert empty_db.scalar(f"SELECT COUNT(*) FROM {tbl}") == 1
 

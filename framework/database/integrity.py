@@ -59,7 +59,7 @@ def marker_path(database) -> str:
 def read_marker(database) -> dict[str, Any] | None:
     path = marker_path(database)
     try:
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             data = json.load(f)
     except (OSError, ValueError):
         return None

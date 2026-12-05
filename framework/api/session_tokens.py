@@ -109,7 +109,7 @@ def confirm(ip: str, tokens, ttl: int = _DEFAULT_TTL):
     """
     if not isinstance(tokens, (list, tuple)) or not tokens:
         return None
-    got = set(str(t) for t in tokens)
+    got = {str(t) for t in tokens}
     now = time.time()
     with _lock:
         _purge(now)
@@ -152,7 +152,7 @@ def validate(sid, tokens) -> bool:
         if s['expires_at'] <= now:
             _sessions.pop(sid, None)
             return False
-        return set(str(t) for t in tokens) == s['tokens']
+        return {str(t) for t in tokens} == s['tokens']
 
 
 def drop(sid):

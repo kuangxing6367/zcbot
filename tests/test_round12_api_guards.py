@@ -9,9 +9,7 @@ P1：/api/v1/* 与 /api/* 指向同一 view_func，但限速分档、人机验�
 import io
 import math
 import os
-import shutil
 import sys
-import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

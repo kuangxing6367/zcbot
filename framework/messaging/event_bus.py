@@ -17,7 +17,7 @@ import threading
 import time
 import uuid
 from collections import deque
-from typing import Callable, Dict, List
+from collections.abc import Callable
 
 logger = logging.getLogger('zcbot')
 
@@ -252,7 +252,7 @@ class EventBus:
             if asyncio.iscoroutinefunction(handler):
                 return await handler(payload)
             return await asyncio.to_thread(handler, payload)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             logger.error(f"事件处理超时: [{plugin_name}] {event_name} "
                          f"超过 {self.handler_timeout}s")
             self._total_failures += 1

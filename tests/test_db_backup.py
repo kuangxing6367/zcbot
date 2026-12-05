@@ -240,7 +240,7 @@ def test_refuse_above_limit_leaves_nothing(workdir):
     r = bk.run_backup(FakeDB(workdir['db']), {'refuse_above_mb': 0.0001}, reason='auto')
     assert r['status'] == 'refused'
     assert '上限' in r['note']
-    assert [n for n in _files(workdir['out'])] == []
+    assert list(_files(workdir['out'])) == []
 
 
 def test_allow_large_overrides_limit(workdir):
@@ -275,7 +275,7 @@ def test_refuse_judges_size_after_compression(workdir):
     assert '上限' in r['note']
     assert '压缩后' in r['note']
     assert r['raw_size'] > r['size']  # 报告里两个体积都在，别只给一个
-    assert [n for n in _files(workdir['out'])] == []
+    assert list(_files(workdir['out'])) == []
 
 
 def test_compress_disabled_still_refuses_by_raw_size(workdir):
@@ -286,7 +286,7 @@ def test_compress_disabled_still_refuses_by_raw_size(workdir):
         reason='auto')
     assert r['status'] == 'refused'
     assert '压缩后' not in r['note']
-    assert [n for n in _files(workdir['out'])] == []
+    assert list(_files(workdir['out'])) == []
 
 
 # ── 校验 ──────────────────────────────────────────────────────
@@ -298,7 +298,7 @@ def test_verify_failure_discards_backup(workdir, monkeypatch):
     r = bk.run_backup(FakeDB(workdir['db']), {'keep': 2}, reason='auto')
     assert r['status'] == 'failed'
     assert '校验' in r['note']
-    assert [n for n in _files(workdir['out'])] == []
+    assert list(_files(workdir['out'])) == []
 
 
 def test_verify_reads_part_file_by_logical_extension(workdir):

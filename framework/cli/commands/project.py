@@ -230,7 +230,7 @@ def do_create(args, working_dir):
         return _create_adapter(args, working_dir)
     if args.action in (None, "project"):
         return _create_project(args, working_dir)
-    print("未知 create 子命令: %s" % args.action)
+    print(f"未知 create 子命令: {args.action}")
     return 2
 
 
@@ -243,7 +243,7 @@ def _create_project(args, working_dir):
     base = os.path.abspath(args.output_dir or working_dir)
     proj = os.path.join(base, slug)
     if os.path.exists(proj):
-        print("错误：目录已存在: %s" % proj)
+        print(f"错误：目录已存在: {proj}")
         return 1
     os.makedirs(proj, exist_ok=True)
 
@@ -259,15 +259,15 @@ def _create_project(args, working_dir):
            PLUGIN_TEMPLATE.format(id="hello_world", name="Hello World",
                                    desc="示例插件：/hello 命令 + 消息计数"))
 
-    print("已创建项目: %s" % proj)
+    print(f"已创建项目: {proj}")
     print("  - config.yaml")
     print("  - plugins/hello_world/main.py")
     print("  - bot.py / requirements.txt / README.md")
-    print("")
+    print()
     print("下一步：")
-    print("  cd %s" % slug)
+    print(f"  cd {slug}")
     print("  pip install -r requirements.txt")
-    print("  %s run" % PROG)
+    print(f"  {PROG} run")
     return 0
 
 
@@ -277,7 +277,7 @@ def _create_plugin(args, working_dir):
         print("错误：插件名不能为空（全小写下划线）")
         return 2
     if not re_fullmatch(name):
-        print("错误：插件 id 只能含 [a-z0-9_]: %s" % name)
+        print(f"错误：插件 id 只能含 [a-z0-9_]: {name}")
         return 2
 
     # --dir 指向插件根目录本身；相对路径按工作目录解析。缺省仍走原有解析路径。
@@ -293,12 +293,12 @@ def _create_plugin(args, working_dir):
     if os.path.exists(plugin_root) and (
         not os.path.isdir(plugin_root) or os.listdir(plugin_root)
     ):
-        print("错误：目标目录已存在且非空，未覆盖: %s" % plugin_root)
+        print(f"错误：目标目录已存在且非空，未覆盖: {plugin_root}")
         return 1
 
     pretty = name.replace("_", " ").title()
-    desc = "%s 插件" % pretty
-    test_file = "test_%s.py" % name
+    desc = f"{pretty} 插件"
+    test_file = f"test_{name}.py"
     _write(os.path.join(plugin_root, "main.py"), PLUGIN_TEMPLATE.format(
         id=name, name=pretty, desc=desc))
     _write(os.path.join(plugin_root, "plugin.yaml"), PLUGIN_YAML_TEMPLATE % {
@@ -309,14 +309,14 @@ def _create_plugin(args, working_dir):
     if no_test:
         test_line = "- 本次用了 --no-test，没有生成测试文件。"
     else:
-        test_line = "- 在框架仓库根目录运行：`python -m pytest %s -q`。" % test_file
+        test_line = f"- 在框架仓库根目录运行：`python -m pytest {test_file} -q`。"
     _write(os.path.join(plugin_root, "README.md"), PLUGIN_README_TEMPLATE % {
         "id": name, "name": pretty, "test_line": test_line})
 
     target = os.path.join(plugin_root, "main.py")
-    print("已创建插件: %s" % target)
+    print(f"已创建插件: {target}")
     print("  register(ctx) 已注入全局 _ctx；@command / @on_message 可直接用")
-    print("  启动后访问: %s plugin list" % PROG)
+    print(f"  启动后访问: {PROG} plugin list")
     print("  - plugin.yaml / README.md%s" % ("" if no_test else " / " + test_file))
     return 0
 
@@ -327,15 +327,15 @@ def _create_adapter(args, working_dir):
         print("错误：适配器名不能为空（全小写下划线）")
         return 2
     if not re_fullmatch(name):
-        print("错误：适配器 id 只能含 [a-z0-9_]: %s" % name)
+        print(f"错误：适配器 id 只能含 [a-z0-9_]: {name}")
         return 2
     target = os.path.join(working_dir, "core_plugins", name, "main.py")
     if os.path.exists(target):
-        print("错误：适配器已存在: %s" % target)
+        print(f"错误：适配器已存在: {target}")
         return 1
     pretty = name.replace("_", " ").title()
     _write(target, ADAPTER_TEMPLATE.format(
-        id=name, name=pretty, desc="%s 适配器" % pretty))
+        id=name, name=pretty, desc=f"{pretty} 适配器"))
     # 默认在 core_plugins.yaml 里登记为禁用；清单路径与运行时同一套解析
     from ..utils import set_core_plugin_enabled
     try:
@@ -345,7 +345,7 @@ def _create_adapter(args, working_dir):
         logger.debug('[_create_adapter] 捕获异常后按降级路径继续: %s', _exc)
         yaml_path = os.path.join(working_dir, "core_plugins.yaml")
     set_core_plugin_enabled(yaml_path, name, False)
-    print("已创建适配器: %s（默认 disabled，改 core_plugins.yaml 启用）" % target)
+    print(f"已创建适配器: {target}（默认 disabled，改 core_plugins.yaml 启用）")
     return 0
 
 
@@ -370,16 +370,16 @@ def _state_paths(working_dir):
 
 def do_init(args, working_dir):
     """在状态目录初始化 ZCBOT 项目（config.yaml + 用户插件目录）。"""
-    name = args.name or os.path.basename(working_dir)
+    args.name or os.path.basename(working_dir)
     cfg, plug_root = _state_paths(working_dir)
     if not os.path.isfile(cfg):
         _write(cfg, PROJECT_CONFIG.format(prog=PROG))
-        print("已生成 config.yaml: %s" % cfg)
+        print(f"已生成 config.yaml: {cfg}")
     else:
-        print("config.yaml 已存在，跳过: %s" % cfg)
+        print(f"config.yaml 已存在，跳过: {cfg}")
     os.makedirs(plug_root, exist_ok=True)
-    print("已就绪：%s" % os.path.dirname(cfg))
-    print("  运行: %s run" % PROG)
+    print(f"已就绪：{os.path.dirname(cfg)}")
+    print(f"  运行: {PROG} run")
     return 0
 
 

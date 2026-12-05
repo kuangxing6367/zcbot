@@ -28,7 +28,7 @@ def register(fw):
             import yaml
             config_path = fw.config_path
             try:
-                with open(config_path, 'r', encoding='utf-8') as f:
+                with open(config_path, encoding='utf-8') as f:
                     config = yaml.safe_load(f) or {}
                 if 'core_plugins' not in config:
                     config['core_plugins'] = {}
@@ -61,7 +61,7 @@ def register(fw):
             import yaml
             config_path = fw.config_path
             try:
-                with open(config_path, 'r', encoding='utf-8') as f:
+                with open(config_path, encoding='utf-8') as f:
                     config = yaml.safe_load(f) or {}
                 if 'core_plugins' not in config:
                     config['core_plugins'] = {}
@@ -87,7 +87,7 @@ def register(fw):
             print("当前配置:")
             print("-" * 50)
             import yaml
-            with open(fw.config_path, 'r', encoding='utf-8') as f:
+            with open(fw.config_path, encoding='utf-8') as f:
                 config = yaml.safe_load(f)
             for section, values in config.items():
                 if isinstance(values, dict):
@@ -103,7 +103,7 @@ def register(fw):
         if len(parts) == 1:
             # 查看单个配置
             import yaml
-            with open(fw.config_path, 'r', encoding='utf-8') as f:
+            with open(fw.config_path, encoding='utf-8') as f:
                 config = yaml.safe_load(f)
             # 支持点号分隔的路径
             keys = key.split('.')
@@ -124,7 +124,7 @@ def register(fw):
             import yaml
             config_path = fw.config_path
             try:
-                with open(config_path, 'r', encoding='utf-8') as f:
+                with open(config_path, encoding='utf-8') as f:
                     config = yaml.safe_load(f) or {}
                 # 支持点号分隔的路径
                 keys = key.split('.')

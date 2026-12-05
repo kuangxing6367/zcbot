@@ -100,7 +100,7 @@ def test_wait_instead_of_drop():
     r = g.execute_sync('send_msg', None, {'user_id': 1}, lambda: OK)
     elapsed = time.time() - t0
     check('等待：超限时等待而非丢弃', r.get('retcode') == 0, str(r))
-    check('等待：确实等了接近一个窗口', 0.5 <= elapsed <= 2.0, '%.2fs' % elapsed)
+    check('等待：确实等了接近一个窗口', 0.5 <= elapsed <= 2.0, f'{elapsed:.2f}s')
     check('等待：等待时长被统计', g.stats()['waited_ms'] > 0, str(g.stats()))
 
 
@@ -123,7 +123,7 @@ def test_no_retry_on_timeout_or_disconnect():
         g = _gate(retry={'enabled': True, 'attempts': 1, 'backoff': 0})
         calls = []
 
-        def call(code=code):
+        def call(code=code, label=label, calls=calls):
             calls.append(1)
             return {'status': 'failed', 'retcode': code, 'msg': label}
 
@@ -173,7 +173,7 @@ def test_hits_capacity_eviction():
         for i in range(200):
             g.execute_sync('send_private_msg', None, {'user_id': i}, lambda: OK)
     except Exception as e:
-        raise SystemExit(f'断言失败：容量淘汰抛异常 {type(e).__name__}: {e}')
+        raise SystemExit(f'断言失败：容量淘汰抛异常 {type(e).__name__}: {e}') from e
     check('容量：键数受上限约束', len(g._hits) <= 8, str(len(g._hits)))
 
 

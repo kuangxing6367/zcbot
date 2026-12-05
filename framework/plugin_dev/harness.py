@@ -153,7 +153,7 @@ def _exec_module_from_file(path, module_name, module=None):
     """先把模块登记进 sys.modules 再执行（装饰器才拿得到正确的 ``__module__``）。"""
     spec = importlib.util.spec_from_file_location(module_name, path)
     if spec is None or spec.loader is None:
-        raise ImportError('无法加载模块: %s' % path)
+        raise ImportError(f'无法加载模块: {path}')
     if module is None:
         module = importlib.util.module_from_spec(spec)
     else:
@@ -197,7 +197,7 @@ def _install_guards(scope, prefix, warnings):
 
         def patched(self, *args, **kwargs):
             if from_plugin():
-                warnings.append('import 期调用了数据库 %s()' % kind)
+                warnings.append(f'import 期调用了数据库 {kind}()')
                 return None
             return original(self, *args, **kwargs)
 
@@ -211,7 +211,7 @@ def _install_guards(scope, prefix, warnings):
     def patched_start(self, *args, **kwargs):
         if from_plugin():
             if not self.daemon:
-                warnings.append('import 期启动了非守护线程: %s' % getattr(self, 'name', ''))
+                warnings.append('import 期启动了非守护线程: {}'.format(getattr(self, 'name', '')))
             return None
         return original_start(self, *args, **kwargs)
 
@@ -221,7 +221,7 @@ def _install_guards(scope, prefix, warnings):
 
     def patched_bind(self, *args, **kwargs):
         if from_plugin():
-            warnings.append('import 期绑定了 socket 端口: %r' % (args[:1],))
+            warnings.append(f'import 期绑定了 socket 端口: {args[:1]!r}')
             return None
         return original_bind(self, *args, **kwargs)
 
@@ -276,17 +276,17 @@ class PluginHarness:
             self.warnings.append('缺少 plugin.yaml（老插件兼容，跳过清单校验）')
             return
         try:
-            with open(yaml_path, 'r', encoding='utf-8') as f:
+            with open(yaml_path, encoding='utf-8') as f:
                 data = yaml.safe_load(f) or {}
         except Exception as exc:
-            detail = 'plugin.yaml 解析失败: %s: %s' % (type(exc).__name__, exc)
+            detail = f'plugin.yaml 解析失败: {type(exc).__name__}: {exc}'
             self.schema_violations.append(detail)
             self.errors.append(detail)
             return
         try:
             violations = validate_plugin_yaml(data)
         except Exception as exc:
-            detail = 'plugin.yaml 校验器失败: %s: %s' % (type(exc).__name__, exc)
+            detail = f'plugin.yaml 校验器失败: {type(exc).__name__}: {exc}'
             self.schema_violations.append(detail)
             self.errors.append(detail)
             return
@@ -296,15 +296,15 @@ class PluginHarness:
     def _load(self):
         main_path = os.path.join(self.plugin_dir, 'main.py')
         if not os.path.isdir(self.plugin_dir):
-            self.errors.append('插件目录不存在: %s' % self.plugin_dir)
+            self.errors.append(f'插件目录不存在: {self.plugin_dir}')
             return
         if not os.path.isfile(main_path):
-            self.errors.append('不是插件目录（缺少 main.py）: %s' % self.plugin_dir)
+            self.errors.append(f'不是插件目录（缺少 main.py）: {self.plugin_dir}')
             return
         try:
             module = self._scope.load(main_path, self.module_name, as_package=True)
         except BaseException as exc:
-            self.errors.append('导入失败: %s: %s' % (type(exc).__name__, exc))
+            self.errors.append(f'导入失败: {type(exc).__name__}: {exc}')
             return
         self._module = module
 
@@ -313,13 +313,13 @@ class PluginHarness:
             try:
                 register(self._ctx)
             except BaseException as exc:
-                self.errors.append('register(ctx) 失败: %s: %s' % (type(exc).__name__, exc))
+                self.errors.append(f'register(ctx) 失败: {type(exc).__name__}: {exc}')
         # 装饰器-only 插件没有 register，靠 flush 落账；没有任何登记也是合法插件，
         # 不记 error —— 自检关心的是「能不能加载」，而不是「有没有注册内容」。
         try:
             plugin_api.flush(self.module_name, self._ctx)
         except BaseException as exc:
-            self.errors.append('装饰器登记失败: %s: %s' % (type(exc).__name__, exc))
+            self.errors.append(f'装饰器登记失败: {type(exc).__name__}: {exc}')
 
     def handlers(self, method=None):
         """返回已登记 handler 的可调用对象列表；``method=None`` 取全部。"""
@@ -339,7 +339,7 @@ class PluginHarness:
         """直接调用某个已登记 handler（取该方法登记的第一个）。"""
         handlers = self.handlers(method)
         if not handlers:
-            raise LookupError('没有登记 %r 的 handler' % method)
+            raise LookupError(f'没有登记 {method!r} 的 handler')
         return handlers[0](*args, **kwargs)
 
 

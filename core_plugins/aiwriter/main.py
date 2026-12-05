@@ -202,15 +202,14 @@ def _load_plugin_brief():
                 p = os.path.join(_ROOT, *rel.split('/'))
                 if os.path.isfile(p):
                     with open(p, encoding='utf-8', errors='replace') as f:
-                        parts.append('# 来自仓库 %s\n%s' % (rel, f.read()))
+                        parts.append(f'# 来自仓库 {rel}\n{f.read()}')
                     break
             except Exception as _exc:
                 logger.debug('[_load_plugin_brief] 捕获异常后按降级路径继续: %s', _exc)
                 continue
         else:
             # 全都找不到：显式告知，避免"约定悄悄消失"这类难以察觉的退化
-            print('[aiwriter] 警告：插件开发要点文档未找到（已试 %s），系统提示将缺少框架约定'
-                  % '/'.join(cands))
+            print('[aiwriter] 警告：插件开发要点文档未找到（已试 {}），系统提示将缺少框架约定'.format('/'.join(cands)))
     _PLUGIN_BRIEF = '\n\n'.join(parts)
     return _PLUGIN_BRIEF
 
@@ -239,11 +238,11 @@ def _append_memory(text):
         p = _memory_path()
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "a", encoding="utf-8") as f:
-            f.write("- %s\n" % text.replace("\n", " "))
+            f.write("- {}\n".format(text.replace("\n", " ")))
         return True, "已记入长期记忆（memory.md）"
     except Exception as e:
         logger.debug('[_append_memory] 捕获异常后按降级路径继续: %s', e)
-        return False, "写入失败：%s" % e
+        return False, f"写入失败：{e}"
 
 
 def _clear_memory():
@@ -254,7 +253,7 @@ def _clear_memory():
         return True, "长期记忆本来就是空的"
     except Exception as e:
         logger.debug('[_clear_memory] 捕获异常后按降级路径继续: %s', e)
-        return False, "清空失败：%s" % e
+        return False, f"清空失败：{e}"
 
 
 # ── 历史归档（跨会话）────────────────────────────────────────────────
@@ -339,7 +338,7 @@ def _set_session(key):
 
 def _delete_session(key):
     if not _STORE.exists(key):
-        return False, '没有这个会话：%s' % key
+        return False, f'没有这个会话：{key}'
     was_active = (key == _session_key())
     _STORE.delete(key)
     if was_active:
@@ -349,23 +348,23 @@ def _delete_session(key):
         _STORE.ensure(nxt, name=nxt)
         _persist_cfg(_FW, _CFG)
     _STORE.save()
-    return True, '已删除会话：%s%s' % (key, '（已切到 %s）' % _session_key() if was_active else '')
+    return True, '已删除会话：{}{}'.format(key, f'（已切到 {_session_key()}）' if was_active else '')
 
 
 def _rename_session(key, new_name):
     if not _STORE.exists(key):
-        return False, '没有这个会话：%s' % key
+        return False, f'没有这个会话：{key}'
     _STORE.rename(key, new_name)
     _STORE.save()
-    return True, '已重命名：%s → %s' % (key, new_name)
+    return True, f'已重命名：{key} → {new_name}'
 
 
 def _configure_session(key, model=None, mode=None):
     if not _STORE.exists(key):
-        return False, '没有这个会话：%s' % key
+        return False, f'没有这个会话：{key}'
     _STORE.set_meta(key, model=model, mode=mode)
     _STORE.save()
-    return True, '已更新会话配置：%s' % key
+    return True, f'已更新会话配置：{key}'
 
 
 # ── 人格（agent）─────────────────────────────────────────────────────
@@ -408,11 +407,11 @@ def _save_agents(agents, active=None):
 def _set_agent(name):
     names = [a["name"] for a in _agents()]
     if name not in names:
-        return False, "没有这个人格：%s（可用：%s）" % (name, ", ".join(names))
+        return False, "没有这个人格：{}（可用：{}）".format(name, ", ".join(names))
     _CFG["agent"] = name
     if _FW is not None:
         _persist_cfg(_FW, _CFG)
-    return True, "已切换人格：%s" % name
+    return True, f"已切换人格：{name}"
 
 
 def _add_agent(name, prompt=""):
@@ -421,20 +420,20 @@ def _add_agent(name, prompt=""):
         return False, "用法：/agent new <名字>"
     agents = _agents()
     if any(a["name"] == name for a in agents):
-        return False, "人格已存在：%s" % name
+        return False, f"人格已存在：{name}"
     agents.append({"name": name, "desc": "", "prompt": prompt, "model": "", "mode": ""})
     _save_agents(agents, active=name)
-    return True, "已新建人格：%s（用 /agent prompt %s <文本> 设置它的提示）" % (name, name)
+    return True, f"已新建人格：{name}（用 /agent prompt {name} <文本> 设置它的提示）"
 
 
 def _del_agent(name):
     agents = [a for a in _agents() if a["name"] != name]
     if len(agents) == len(_agents()):
-        return False, "没有这个人格：%s" % name
+        return False, f"没有这个人格：{name}"
     if not agents:
         agents = [dict(_DEFAULT_AGENT)]
     _save_agents(agents)
-    return True, "已删除人格：%s" % name
+    return True, f"已删除人格：{name}"
 
 
 def _set_agent_prompt(name, text):
@@ -443,8 +442,8 @@ def _set_agent_prompt(name, text):
         if a["name"] == name:
             a["prompt"] = text
             _save_agents(agents)
-            return True, "已更新人格 %s 的提示" % name
-    return False, "没有这个人格：%s" % name
+            return True, f"已更新人格 {name} 的提示"
+    return False, f"没有这个人格：{name}"
 
 
 def _rebuild_tools(cfg=None):
@@ -480,13 +479,13 @@ class _StandaloneDb:
         self._con = None
         typ = str(self._cfg.get('type') or 'sqlite').lower()
         if typ != 'sqlite':
-            raise RuntimeError('独立模式目前只支持只读访问 sqlite（当前 database.type=%s）' % typ)
+            raise RuntimeError(f'独立模式目前只支持只读访问 sqlite（当前 database.type={typ}）')
         raw = self._cfg.get('path') or 'data/zcbot.db'
         p = raw if os.path.isabs(raw) else os.path.join(_ROOT, raw)
         if not os.path.isfile(p):
-            raise RuntimeError('数据库文件不存在：%s' % p)
+            raise RuntimeError(f'数据库文件不存在：{p}')
         import sqlite3
-        uri = 'file:%s?mode=ro' % p.replace('\\', '/')
+        uri = 'file:{}?mode=ro'.format(p.replace('\\', '/'))
         self._con = sqlite3.connect(uri, uri=True, timeout=5)
         self._con.row_factory = sqlite3.Row
         self.path = p
@@ -564,7 +563,7 @@ class _HostBridge:
     def plugin_action(self, action, name):
         if self.standalone:
             return ("独立模式下不代管插件（避免与运行中的 bot 冲突）。"
-                    "请在 bot 终端执行 `%s %s`，或改 core_plugins.yaml 后重载。" % (action, name))
+                    f"请在 bot 终端执行 `{action} {name}`，或改 core_plugins.yaml 后重载。")
         # 复用终端命令（已处理官方/用户插件差异与配置写回）
         import contextlib
         import io
@@ -572,11 +571,11 @@ class _HostBridge:
         from framework.terminal import terminal_commands
         handler = terminal_commands.get(action)
         if handler is None:
-            return "不支持的动作：%s" % action
+            return f"不支持的动作：{action}"
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
             handler(name)
-        return buf.getvalue().strip() or "已执行 %s %s" % (action, name)
+        return buf.getvalue().strip() or f"已执行 {action} {name}"
 
     # 内存黑匣子（供 blackbox 工具）
     def blackbox_query(self, action, event_id='', limit=20):
@@ -594,7 +593,7 @@ class _HostBridge:
         if action == 'trace':
             frames = blackbox.get_event_trace(event_id) or []
             return "\n".join(str(f) for f in frames)[:8000] or "（无轨迹）"
-        return "卡点: %s" % blackbox.stuck_at(event_id)
+        return f"卡点: {blackbox.stuck_at(event_id)}"
 
     # 模拟消息（供 simulate_message 工具）
     def simulate_message(self, text, user_id, group_id):
@@ -621,7 +620,7 @@ class _HostBridge:
         future = asyncio.run_coroutine_threadsafe(
             self.fw.dispatch_event(raw, wait=True), loop)
         future.result(timeout=30)
-        return "已注入模拟消息：%s（user_id=%s, group_id=%s）" % (text[:80], user_id, group_id)
+        return f"已注入模拟消息：{text[:80]}（user_id={user_id}, group_id={group_id}）"
 
     # 长期记忆（供 remember 工具）
     def memory_add(self, text):
@@ -754,10 +753,10 @@ def _scaffold_plugin(name):
     import re
     name = (name or "").strip()
     if not re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', name):
-        return False, "插件名非法（仅字母/数字/下划线，且不以数字开头）：%r" % name
+        return False, f"插件名非法（仅字母/数字/下划线，且不以数字开头）：{name!r}"
     base = os.path.join(_ROOT, "plugins", name)
     if os.path.exists(os.path.join(base, "main.py")):
-        return False, "插件已存在：plugins/%s/main.py" % name
+        return False, f"插件已存在：plugins/{name}/main.py"
     try:
         os.makedirs(base, exist_ok=True)
         with open(os.path.join(base, "main.py"), "w", encoding="utf-8") as f:
@@ -766,8 +765,8 @@ def _scaffold_plugin(name):
             f.write(_PLUGIN_README.format(name=name, cmd=name))
     except Exception as e:
         logger.debug('[_scaffold_plugin] 捕获异常后按降级路径继续: %s', e)
-        return False, "生成失败：%s" % e
-    return True, "已生成插件骨架：plugins/%s/（main.py + README.md）" % name
+        return False, f"生成失败：{e}"
+    return True, f"已生成插件骨架：plugins/{name}/（main.py + README.md）"
 
 
 
@@ -784,7 +783,7 @@ def _out(text, end="\n"):
 
 # ── 会话压缩 ─────────────────────────────────────────────────────────
 def _summarize(older):
-    convo = "\n".join("%s: %s" % (m.get("role"), m.get("content")) for m in older)
+    convo = "\n".join("{}: {}".format(m.get("role"), m.get("content")) for m in older)
     msgs = [
         {"role": "system",
          "content": "你是对话摘要器。用中文把下面的对话压缩成要点，保留关键结论、"
@@ -812,7 +811,7 @@ def _load_tui():
     try:
         return importlib.import_module(_PKG + '.tui')
     except ImportError as e:
-        raise RuntimeError("code 界面需要 textual：pip install textual（%s）" % e)
+        raise RuntimeError(f"code 界面需要 textual：pip install textual（{e}）") from e
 
 
 def _cmd_code(args):
@@ -834,7 +833,7 @@ def _cmd_code(args):
         logger.debug('[_cmd_code] 捕获异常后按降级路径继续: %s', _exc)
     main_py = os.path.join(_ROOT, "main.py")
     if not os.path.isfile(main_py):
-        _out("[code] 找不到入口：%s" % main_py)
+        _out(f"[code] 找不到入口：{main_py}")
         return
     try:
         rc = subprocess.call([sys.executable, main_py, "code"], cwd=_ROOT)
@@ -842,10 +841,10 @@ def _cmd_code(args):
         return
     except Exception as e:
         logger.debug('[_cmd_code] 捕获异常后按降级路径继续: %s', e)
-        _out("[code] 启动界面失败：%s" % e)
+        _out(f"[code] 启动界面失败：{e}")
         return
     if rc:
-        _out("[code] 界面退出码 %s" % rc)
+        _out(f"[code] 界面退出码 {rc}")
 
 
 def _register_terminal():
@@ -915,18 +914,18 @@ def run_cli(config_path=None):
         tui = _load_tui()
     except Exception as e:
         logger.debug('[run_cli] 捕获异常后按降级路径继续: %s', e)
-        _out("[code] 界面不可用：%s" % e)
+        _out(f"[code] 界面不可用：{e}")
         return 1
     try:
         _fw, plugin = bootstrap(config_path)
     except Exception as e:
         logger.debug('[run_cli] 捕获异常后按降级路径继续: %s', e)
-        _out("[code] 初始化失败：%s" % e)
+        _out(f"[code] 初始化失败：{e}")
         return 1
     try:
         tui.run(plugin)
     except RuntimeError as e:
-        _out("[code] %s" % e)
+        _out(f"[code] {e}")
         return 1
     except KeyboardInterrupt:
         return 0
@@ -1045,9 +1044,9 @@ class _AgentService:
             try:
                 val = cast(clean[key])
             except (TypeError, ValueError):
-                return '%s 必须是数字' % key
+                return f'{key} 必须是数字'
             if not lo <= val <= hi:
-                return '%s 必须在 %s ~ %s 之间' % (key, lo, hi)
+                return f'{key} 必须在 {lo} ~ {hi} 之间'
             clean[key] = val
             return None
 
@@ -1072,12 +1071,12 @@ class _AgentService:
             if ws:
                 ws = os.path.abspath(os.path.expanduser(ws))
                 if not os.path.isdir(ws):
-                    return False, '工作区目录不存在: %s' % ws
+                    return False, f'工作区目录不存在: {ws}'
                 clean['workspace'] = ws
         if 'agent' in clean:
             names = [a['name'] for a in _agents()]
             if clean['agent'] not in names:
-                return False, '没有这个人格：%s' % clean['agent']
+                return False, '没有这个人格：{}'.format(clean['agent'])
         if 'api_key' in clean and len(clean['api_key']) < 8:
             return False, 'api_key 看起来太短，请检查是否复制完整'
         if not clean:
@@ -1170,8 +1169,7 @@ def register(ctx):
         _FW.services.register("aiwriter", _AgentService())
     except Exception as _exc:
         logger.debug('[register] 捕获异常后按降级路径继续: %s', _exc)
-    ctx.log("终端 AI 智能体已注册：model=%s mode=%s workspace=%s（终端输入 code 打开界面）"
-            % (_CFG.get("model"), _CFG.get("mode"), _TOOLS.root))
+    ctx.log("终端 AI 智能体已注册：model={} mode={} workspace={}（终端输入 code 打开界面）".format(_CFG.get("model"), _CFG.get("mode"), _TOOLS.root))
 
 
 def unregister():

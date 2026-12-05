@@ -137,15 +137,11 @@ def test_execute_semantics():
         """会炸的工具。"""
         raise RuntimeError("磁盘满了")
 
-    def boom(text: str):
-        """会炸的工具。"""
-        raise RuntimeError("磁盘满了")
-
     boom_schema = {'type': 'object',
                    'properties': {'text': {'type': 'string'}},
                    'required': ['text']}
     for fn in (note, send_pic):
-        registry.register(getattr(fn, '__llm_tool__'))
+        registry.register(fn.__llm_tool__)
 
     ok = asyncio.run(registry.aexecute(registry.get('note'), {'amount': 5}))
     assert ok == "记好了 5 元", f"返回值不对: {ok}"
@@ -293,7 +289,7 @@ def test_tool_loop():
         """拼接两段文本。"""
         return a + b
 
-    registry.register(getattr(concat, '__llm_tool__'))
+    registry.register(concat.__llm_tool__)
 
     provider = _fake_provider_script(m, [
         providers_mod.ProviderReply(tool_calls=[
@@ -334,7 +330,7 @@ def test_loop_forced_convergence():
         """反复调用的工具。"""
         return 'pong'
 
-    registry.register(getattr(ping, '__llm_tool__'))
+    registry.register(ping.__llm_tool__)
 
     always_call = providers_mod.ProviderReply(tool_calls=[
         providers_mod.ToolCall(id='c', name='ping', arguments={'text': 'x'})])

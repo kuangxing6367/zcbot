@@ -190,7 +190,7 @@ def encrypt_value(value):
     nonce = secrets.token_bytes(12)
     data = value.encode('utf-8', 'replace')
     cipher = bytes(a ^ b for a, b in
-                   zip(data, _keystream(enc_key, nonce, len(data))))
+                   zip(data, _keystream(enc_key, nonce, len(data)), strict=False))
     tag = hmac.new(mac_key, nonce + cipher, hashlib.sha256).digest()[:16]
     blob = base64.urlsafe_b64encode(nonce + cipher + tag).decode('ascii').rstrip('=')
     return PREFIX + blob
@@ -215,7 +215,7 @@ def decrypt_value(value):
         if not hmac.compare_digest(tag, expect):
             raise ValueError('authentication failed')
         plain = bytes(a ^ b for a, b in
-                      zip(cipher, _keystream(enc_key, nonce, len(cipher))))
+                      zip(cipher, _keystream(enc_key, nonce, len(cipher)), strict=False))
         return plain.decode('utf-8')
     except Exception as exc:
         logger.warning("凭据解密失败，已按密文原样返回：%s", exc)
@@ -236,7 +236,7 @@ def _walk(obj, fn):
             else:
                 changed += _walk(value, fn)
     elif isinstance(obj, list):
-        for i, value in enumerate(obj):
+        for _i, value in enumerate(obj):
             if isinstance(value, (dict, list)):
                 changed += _walk(value, fn)
     return changed
@@ -261,7 +261,7 @@ def rewrite_secret_file(path: str) -> int:
     if not available() or not path or not os.path.isfile(path):
         return 0
     try:
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             lines = f.readlines()
     except OSError as exc:
         logger.warning("读取配置文件以加密凭据失败：%s", exc)
@@ -295,7 +295,7 @@ def rewrite_secret_file(path: str) -> int:
         if encrypted == unquoted:
             out.append(line)
             continue
-        out.append('%s%s:%s%s%s%s' % (
+        out.append('{}{}:{}{}{}{}'.format(
             indent, key, spaces or ' ',
             json.dumps(encrypted, ensure_ascii=False), comment, eol))
         changed += 1

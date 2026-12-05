@@ -58,7 +58,7 @@ def _follow(client, args):
             except ControlError as exc:
                 errors += 1
                 if errors >= max_errors:
-                    print("\n连接已断开，已退出（%s）。" % exc)
+                    print(f"\n连接已断开，已退出（{exc}）。")
                     return 1
                 time.sleep(1)
                 continue

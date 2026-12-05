@@ -64,7 +64,7 @@ def register(fw):
             python = sys.executable
             entry = os.path.join(code_root(), 'startup.py')
             os.chdir(os.path.dirname(entry))
-            os.execv(python, [python, entry] + sys.argv[1:])
+            os.execv(python, [python, entry, *sys.argv[1:]])
 
         print("框架正在重启（1 秒后执行，当前会话将中断）...")
         threading.Thread(target=_do_restart, daemon=False, name="ops-restart").start()

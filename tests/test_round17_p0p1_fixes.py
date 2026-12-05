@@ -135,7 +135,7 @@ def test_invalid_cron_returns_false_and_leaves_no_db_row_or_record():
     PluginLoader._sync_tasks(loader, 'p', [dict(good)])
 
     assert len(db.rows) == 1, db.rows
-    assert list(db.rows.values())[0]['cron_expression'] == '0 9 * * *'
+    assert next(iter(db.rows.values()))['cron_expression'] == '0 9 * * *'
     assert 'p:job' in scheduler._plugin_tasks
     assert scheduler._task_records, '合法 cron 仍要正常注册'
 
@@ -190,9 +190,12 @@ def test_toggle_api_reports_write_failure_as_500_not_404(monkeypatch, tmp_path):
         require_auth = staticmethod(_auth)
         require_super = staticmethod(_auth)
         audit_log = staticmethod(lambda *a, **kw: None)
-        _yaml_config_path = lambda self: str(tmp_path / 'config.yaml')
-        _read_yaml_section = lambda self, s: {}
-        _update_yaml_section = lambda self, s, v: True
+        def _yaml_config_path(self):
+            return str(tmp_path / 'config.yaml')
+        def _read_yaml_section(self, s):
+            return {}
+        def _update_yaml_section(self, s, v):
+            return True
 
     cfg_api.register(Ctx())
     response = Ctx.app.test_client().put(

@@ -9,7 +9,6 @@
 import hashlib
 import os
 import sys
-import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
@@ -35,7 +34,7 @@ def check(name, cond, detail=''):
 def solve_pow(challenge, difficulty):
     n = 0
     while True:
-        digest = hashlib.sha256(f'{challenge}:{n}'.encode('utf-8')).hexdigest()
+        digest = hashlib.sha256(f'{challenge}:{n}'.encode()).hexdigest()
         if digest.startswith('0' * difficulty):
             return n
         n += 1
@@ -110,7 +109,6 @@ for _ in range(hc._ISSUE_MAX + 10):
 check("单 IP 签发超阈值后被限", issued <= hc._ISSUE_MAX, f"issued={issued} max={hc._ISSUE_MAX}")
 
 print("== 6. 诱饵命名去 v1 + 陷阱 token 对齐真实规格 ==")
-import itertools
 
 v1_routes = []
 for tbl in (hp._DECOY_BASIC, hp._DECOY_FULL):

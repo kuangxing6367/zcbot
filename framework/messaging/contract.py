@@ -12,7 +12,8 @@
    加载时跑一遍，缺胳膊少腿直接在日志里点名，不用等线上出怪事。
 """
 import logging
-from typing import Any, Dict, Iterable, List, Optional
+from collections.abc import Iterable
+from typing import Any
 
 from .segments import (
     SEG_TEXT,
@@ -169,7 +170,7 @@ class Capabilities:
     - actions：额外动作能力（撤回、群管…）
     """
 
-    __slots__ = ('inbound', 'outbound', 'actions')
+    __slots__ = ('actions', 'inbound', 'outbound')
 
     def __init__(self, inbound: Iterable[str] = (), outbound: Iterable[str] = (),
                  actions: Iterable[str] = ()):
@@ -360,7 +361,7 @@ def validate_adapter(adapter: Any) -> list[str]:
         return ['适配器为空']
     name = type(adapter).__name__
 
-    for meth, arity in (('handle_event', 2), ('call_api', 1),
+    for meth, _arity in (('handle_event', 2), ('call_api', 1),
                         ('get_connected_bots', 0), ('start', 0), ('stop', 0)):
         fn = getattr(adapter, meth, None)
         if not callable(fn):

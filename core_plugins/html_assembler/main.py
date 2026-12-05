@@ -3,7 +3,6 @@
 对外暴露一组标准接口：赋值、填数据、塞图片 → 输出浏览器能直接打开的单文件 HTML。
 引擎只做文本层装配（占位符替换 + 图片 base64 内嵌），不启动浏览器、不执行 JS。
 """
-import base64
 import importlib.util
 import logging
 import os
@@ -97,11 +96,11 @@ def register(ctx):
 
 # demo 用内嵌 SVG logo（顺带验证 svg 魔数识别 → image/svg+xml）
 _DEMO_LOGO_SVG = (
-    '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96">'
-    '<rect width="96" height="96" rx="18" fill="#2b6cb8"/>'
-    '<text x="48" y="62" font-size="44" text-anchor="middle" fill="#fff" '
-    'font-family="sans-serif">H</text></svg>'
-).encode('utf-8')
+    b'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96">'
+    b'<rect width="96" height="96" rx="18" fill="#2b6cb8"/>'
+    b'<text x="48" y="62" font-size="44" text-anchor="middle" fill="#fff" '
+    b'font-family="sans-serif">H</text></svg>'
+)
 
 _DEMO_TEMPLATE = """<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>{{ title }}</title>

@@ -53,7 +53,7 @@ def _mk_plugin(root, name, meta_line):
     d = os.path.join(root, name)
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, 'main.py'), 'w', encoding='utf-8') as f:
-        f.write("__plugin_meta__ = %s\n\n\ndef register(ctx):\n    pass\n" % meta_line)
+        f.write(f"__plugin_meta__ = {meta_line}\n\n\ndef register(ctx):\n    pass\n")
     return d
 
 

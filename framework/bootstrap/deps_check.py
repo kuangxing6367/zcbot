@@ -32,13 +32,14 @@ def read_self_check_allow_missing(config_path=None):
     path = resolve_config_path(config_path)
     try:
         import yaml
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             cfg = yaml.safe_load(f) or {}
         deps = cfg.get('dependencies') or {}
         allow = deps.get('allow_missing') or []
         if isinstance(allow, str):
             allow = [allow]
-        norm = lambda n: str(n).strip().lower().replace('_', '-')
+        def norm(n):
+            return str(n).strip().lower().replace('_', '-')
         return {norm(x) for x in allow if x}
     except Exception as _exc:
         logger.warning('[read_self_check_allow_missing] 捕获异常后按降级路径继续: %s', _exc)
@@ -54,7 +55,8 @@ def resolve_self_check_missing(missing, allow_missing):
         to_install   —— 必须安装（不在 allow_missing 中）的规格
         skipped_allowed —— 被 allow_missing 豁免、跳过安装也不报错的规格
     """
-    norm = lambda n: n.strip().lower().replace('_', '-')
+    def norm(n):
+        return n.strip().lower().replace('_', '-')
     allowed = {norm(x) for x in allow_missing}
     to_install, skipped = [], []
     for spec in missing:
@@ -83,7 +85,7 @@ def check_and_install_deps():
 
     # 解析 requirements.txt，提取缺失规格（保留原始写法，含版本约束）
     missing = []
-    with open(req_file, 'r', encoding='utf-8') as f:
+    with open(req_file, encoding='utf-8') as f:
         for line in f:
             line = line.strip()
             if not line or line.startswith('#'):
@@ -157,7 +159,7 @@ def ensure_optional_driver(config_path=None, config=None):
         path = resolve_config_path(config_path)
         try:
             import yaml
-            with open(path, 'r', encoding='utf-8') as f:
+            with open(path, encoding='utf-8') as f:
                 cfg = yaml.safe_load(f) or {}
         except Exception as _exc:
             logger.debug('[ensure_optional_driver] 捕获异常后按降级路径继续: %s', _exc)

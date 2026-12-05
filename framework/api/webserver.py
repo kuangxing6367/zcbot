@@ -33,7 +33,7 @@ class WebServer:
         else:
             self.ui_enabled = bool(_ui_raw)
         self.api_only = not self.ui_enabled
-        self.api_listen = self.api_port if self.api_port else self.port
+        self.api_listen = self.api_port or self.port
         # SSL：与 OneBot WSS 共用 config['ssl']；证书路径支持相对/绝对。
         # waitress 不支持 TLS，故启用 SSL 时改用 werkzeug（支持 ssl_context）。
         self.ssl_context = None
@@ -139,19 +139,41 @@ class WebServer:
             else:
                 logger.error(f"Web UI 异常: {e}")
 
+    @staticmethod
+    def _shutdown_wsgi_server(srv, label):
+        """按 waitress 的安全顺序停机。
+
+        waitress 的 ``close()`` 会直接关掉 trigger 的 fd；如果此时还有
+        handler 线程在 ``HTTPChannel.service()`` 里调用 ``pull_trigger()``，
+        就会报 ``OSError: [Errno 9] Bad file descriptor``。
+        必须先让 task_dispatcher 停掉并等 handler 线程退出，再 close。
+        """
+        if srv is None:
+            return
+        dispatcher = getattr(srv, 'task_dispatcher', None)
+        if dispatcher is not None:
+            try:
+                dispatcher.shutdown(cancel_pending=True, timeout=5)
+            except Exception as e:
+                logger.warning(f"{label} task dispatcher 关闭异常: {e}")
+        try:
+            if hasattr(srv, 'close'):
+                srv.close()      # waitress WSGIServer
+            elif hasattr(srv, 'shutdown'):
+                srv.shutdown()   # werkzeug
+        except OSError as e:
+            # 停机竞态下 fd 已关闭属于可忽略的收尾错误
+            if getattr(e, 'errno', None) != 9:
+                logger.warning(f"{label} 关闭异常: {e}")
+        except Exception as e:
+            logger.warning(f"{label} 关闭异常: {e}")
+
     def stop(self):
         """停止 Web 服务器（真正关闭监听，避免优雅停机后端口残留）"""
         self._running = False
         srv = self._server
         self._server = None
-        if srv is not None:
-            try:
-                if hasattr(srv, 'close'):
-                    srv.close()      # waitress WSGIServer
-                elif hasattr(srv, 'shutdown'):
-                    srv.shutdown()   # werkzeug
-            except Exception as e:
-                logger.warning(f"Web 服务器关闭异常: {e}")
+        self._shutdown_wsgi_server(srv, "Web 服务器")
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=5)
         self._thread = None
@@ -159,14 +181,7 @@ class WebServer:
         # API 监听：端口隔离与纯 API 模式都要真正关闭（后者只有 _api_thread）。
         asrv = self._api_server
         self._api_server = None
-        if asrv is not None:
-            try:
-                if hasattr(asrv, 'close'):
-                    asrv.close()
-                elif hasattr(asrv, 'shutdown'):
-                    asrv.shutdown()
-            except Exception as e:
-                logger.warning(f"API 服务器关闭异常: {e}")
+        self._shutdown_wsgi_server(asrv, "API 服务器")
         if self._api_thread and self._api_thread.is_alive():
             self._api_thread.join(timeout=5)
         self._api_thread = None

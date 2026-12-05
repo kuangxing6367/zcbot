@@ -1,0 +1,63 @@
+name: onebot11
+display_name: OneBot 11
+description: OneBot 11 协议适配：反向 WS（客户端连入）+ 正向 WS（主动连出，forward_ws_url），复用既有帧循环与传输实现。
+version: 1.0.0
+builtin: true
+
+entry: "main:OneBotAdapter"
+
+connection_modes:
+  - id: reverse_ws
+    label: 反向 WebSocket（客户端连入）
+    description: 适配器监听 listen_host:listen_port，OneBot 客户端（NapCat/Lagrange/LLOneBot）主动连入。默认模式。
+  - id: forward_ws
+    label: 正向 WebSocket（主动连出）
+    description: 适配器主动连接 forward_ws_url 指定的 OneBot WS 服务端；断线指数退避重连（1s→30s）。
+
+capabilities:
+  inbound: [text, image, voice, video, file, at, reply, json, forward, notice, request]
+  outbound: [text, image, voice, video, file, at, reply, json, forward]
+  actions: [recall, group_admin]
+
+# WebUI 按此渲染实例配置表单（key 与 AdapterSpec.config 的键一一对应）。
+config_schema:
+  - key: listen_host
+    label: 监听地址
+    type: string
+    default: 0.0.0.0
+    help: 反向 WS 监听地址
+  - key: listen_port
+    label: 监听端口
+    type: number
+    default: 6830
+    help: 反向 WS 监听端口；多实例时必须不同
+  - key: access_token
+    label: Access Token
+    type: password
+    help: OneBot 客户端握手 token；留空表示不校验
+  - key: forward_ws_url
+    label: 正向 WS 地址
+    type: string
+    help: 配置后走正向 WS（主动连出）；留空走反向监听。ws:// 或 wss://
+  - key: bot_name_prefix
+    label: 实例名前缀
+    type: string
+    help: 多实例连同一 self_id 时隔离 bot_name，避免 api_caller 连接互相覆盖
+  - key: ssl_enabled
+    label: 启用 WSS
+    type: boolean
+    default: false
+    help: 本适配器单独启用 TLS（需配 wss_cert/wss_key），否则沿用全局 config.ssl
+  - key: wss_cert
+    label: WSS 证书路径
+    type: string
+  - key: wss_key
+    label: WSS 私钥路径
+    type: string
+  - key: max_pending_events
+    label: 分发积压上限（条）
+    type: number
+    help: 超过则丢弃最旧事件，防止内存堆积
+  - key: max_frame_size
+    label: WS 单帧上限（字节）
+    type: number

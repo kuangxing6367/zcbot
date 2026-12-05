@@ -409,23 +409,21 @@ class PluginGroupSettingsMixin:
         """获取群级插件设置列表"""
         if group_id:
             try:
-                rows = self.db.query(
+                return self.db.query(
                     "SELECT plugin_name, enabled, updated_at "
                     "FROM group_plugin_settings WHERE group_id = %s "
                     "ORDER BY plugin_name",
                     (group_id,)
                 )
-                return rows
             except Exception as e:
                 logger.error(f"查询群级插件设置失败 [{group_id}]: {e}")
                 return []
         else:
             try:
-                rows = self.db.query(
+                return self.db.query(
                     "SELECT group_id, plugin_name, enabled, updated_at "
                     "FROM group_plugin_settings ORDER BY group_id, plugin_name"
                 )
-                return rows
             except Exception as e:
                 logger.error(f"查询群级插件设置失败: {e}")
                 return []

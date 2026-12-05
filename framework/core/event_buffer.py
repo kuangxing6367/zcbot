@@ -415,7 +415,7 @@ class EventBuffer:
         try:
             return await asyncio.wait_for(
                 asyncio.shield(task), timeout=self.sqlite_write_timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             left = hard_timeout - (time.monotonic() - started)
             logger.warning(
                 f"L2 缓冲{kind}写入超时（>{self.sqlite_write_timeout}s），"
@@ -424,7 +424,7 @@ class EventBuffer:
                 return self._l2_result_unknown(kind, hard_timeout)
         try:
             return await asyncio.wait_for(asyncio.shield(task), timeout=left)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return self._l2_result_unknown(kind, hard_timeout)
 
     async def _l2_write(self, event) -> bool | None:
@@ -1238,7 +1238,7 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
             # L4，协程一被销毁 batch 就既不在 L4 / L2 / L3，整批永久丢失。
             await asyncio.wait_for(
                 asyncio.shield(self._l4_do_flush()), timeout=timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return False
         while True:
             left = deadline - time.monotonic()
@@ -1250,7 +1250,7 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
                 if left <= 0:
                     return False
                 await asyncio.wait_for(self._l3.join(), timeout=left)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 return False
             # 已出队但尚未处理完的事件（L4/L2 来源不走 Queue.join）统一在这里等
             while self._inflight > 0 or self._l2_rows() > 0 or self._l2_pending:
@@ -1400,7 +1400,7 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
                 try:
                     await asyncio.wait_for(self._l4_stop.wait(), timeout=0.05)
                     break  # 被显式 stop，退出前由 stop_l4 做一次收尾 flush
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     pass
                 with self._l4_lock:
                     n = len(self._l4)
@@ -1437,7 +1437,7 @@ done 非空（wait=True 同步语义）时阻塞进 L1，不参与溢出，保�
         self._l4_stop.set()
         try:
             await asyncio.wait_for(self._l4_task, timeout=2.0)
-        except (asyncio.TimeoutError, asyncio.CancelledError):
+        except (TimeoutError, asyncio.CancelledError):
             self._l4_task.cancel()
         self._l4_task = None
         # 收尾：把剩余（可能 stop 后刚入队的）全部 flush 到 L2

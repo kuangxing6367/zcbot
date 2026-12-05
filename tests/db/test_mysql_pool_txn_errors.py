@@ -3,7 +3,6 @@ import threading
 import time
 
 import pytest
-from _dsn import db_config
 
 from framework.database.db import Database
 
@@ -30,10 +29,9 @@ def test_rollback_returns_pinned_connection_to_pool(isolated_db, pool_table):
     finally:
         held.close()
     assert isolated_db.pool_status['checked_out'] == 0
-    with pytest.raises(RuntimeError):
-        with isolated_db.transaction():
-            isolated_db.insert(f'INSERT INTO `{TABLE}` (v) VALUES (%s)', (1,))
-            raise RuntimeError('boom')
+    with pytest.raises(RuntimeError), isolated_db.transaction():
+        isolated_db.insert(f'INSERT INTO `{TABLE}` (v) VALUES (%s)', (1,))
+        raise RuntimeError('boom')
     assert isolated_db.pool_status['checked_out'] == 0, '回滚后连接没有归还池'
     assert isolated_db.scalar('SELECT 1') == 1
     isolated_db.insert(f'INSERT INTO `{TABLE}` (v) VALUES (%s)', (2,))

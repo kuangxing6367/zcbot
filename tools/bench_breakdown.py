@@ -84,7 +84,6 @@ def _make_event(i: int):
 async def main():
     import framework.log_broker as log_broker_mod
     from framework.core import Framework
-    from framework.messaging.event import _extract_text
 
     tmp = tempfile.mkdtemp(prefix='zcbreak_')
     fw = Framework(config_path=_write_cfg(tmp), role='standard')

@@ -242,7 +242,7 @@ def register(ctx):
                 db.execute(
                     "UPDATE commands SET alias = %s, description = %s, "
                     "require_level = %s, require_perm = %s WHERE id = %s",
-                    (alias if alias else None, description if description else None,
+                    (alias or None, description or None,
                      require_level, require_perm, cmd_id)
                 )
             except Exception as _exc:
@@ -250,7 +250,7 @@ def register(ctx):
                 logger.debug('[update_command_alias] 捕获异常后按降级路径继续: %s', _exc)
                 db.execute(
                     "UPDATE commands SET alias = %s, description = %s, require_level = %s WHERE id = %s",
-                    (alias if alias else None, description if description else None,
+                    (alias or None, description or None,
                      require_level, cmd_id)
                 )
             audit_log(admin['id'], admin['username'], 'update_command_alias',

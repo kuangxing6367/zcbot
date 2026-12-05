@@ -7,7 +7,6 @@ import asyncio
 import json
 import logging
 import threading
-import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -128,7 +127,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             self._send_json(e.code, {'ok': False, 'error': str(e)})
             return
         except (OSError, TimeoutError, ValueError) as e:
-            self._send_json(400, {'ok': False, 'error': 'JSON 解析失败: %s' % type(e).__name__})
+            self._send_json(400, {'ok': False, 'error': f'JSON 解析失败: {type(e).__name__}'})
             return
 
         try:

@@ -204,8 +204,10 @@ class CoreRuntime:
                     logger.error("宿主进程已退出且达到重启上限，停止核心")
                     stop_event.set()
 
-        asyncio.create_task(_host_watchdog())
+        # 持有引用：create_task 的返回值若无强引用，任务可能在运行中被 GC 回收
+        watchdog_task = asyncio.create_task(_host_watchdog())
         await stop_event.wait()
+        watchdog_task.cancel()
         await self._stop()
 
     async def _stop(self):

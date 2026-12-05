@@ -30,7 +30,6 @@
 import base64
 import json
 import logging
-import os
 import random
 import re
 import string
@@ -784,7 +783,7 @@ services:
 
 def body_ci_config() -> Response:
     return Response(
-        """name: deploy
+        f"""name: deploy
 on:
   push:
     branches: [ main ]
@@ -795,10 +794,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Deploy
         env:
-          SSH_HOST: %s
+          SSH_HOST: {_FAKE_INTERNAL_IP}
           SSH_USER: deploy
         run: ./deploy.sh
-""" % _FAKE_INTERNAL_IP, mimetype='text/yaml')
+""", mimetype='text/yaml')
 
 
 def body_ide_config() -> Response:
@@ -1758,7 +1757,7 @@ def register(ctx):
 
         def _make_entry_trap(path):
             def _handler():
-                _hit(path, '安全入口探测: %s' % path)
+                _hit(path, f'安全入口探测: {path}')
                 _tarpit()
                 return body_error(403, 'nginx')
             return _handler

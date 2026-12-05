@@ -127,20 +127,18 @@ async def amain(config=None):
     )
 
     crash_cfg = _best_effort_crash_config(config_path, root)
-    boot_cfg = {}
     try:
         import yaml
 
         from framework.paths import resolve_config_path
         cp = resolve_config_path(config_path)
         if os.path.isfile(cp):
-            with open(cp, 'r', encoding='utf-8') as f:
+            with open(cp, encoding='utf-8') as f:
                 parsed = yaml.safe_load(f)
             if isinstance(parsed, dict):
-                boot_cfg = parsed
+                pass
     except Exception as _exc:
         logger.debug('[amain] 捕获异常后按降级路径继续: %s', _exc)
-        boot_cfg = {}
 
     # 启动横幅统一由 _emit_startup_environment() 在抢锁后立即输出；
     # 这里不再重复探测/打印，避免同一进程出现两份环境块。

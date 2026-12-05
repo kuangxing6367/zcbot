@@ -97,7 +97,7 @@ def test_router_order_respects_override():
     fw.plugin_loader = Loader()
     router = MessageRouter(fw)
     router._compute_signature = lambda: None
-    router._load_keyword_rules = lambda: []
+    router._load_keyword_rules = list
     router._rebuild_routes()
     assert router._plugin_order[0] == 'override_wins'
 
@@ -132,7 +132,7 @@ def test_router_same_priority_and_time_uses_plugin_name():
     fw.plugin_loader = Loader()
     router = MessageRouter(fw)
     router._compute_signature = lambda: None
-    router._load_keyword_rules = lambda: []
+    router._load_keyword_rules = list
     router._rebuild_routes()
     assert router._plugin_order[:2] == ['a_plugin', 'z_plugin']
 
@@ -176,15 +176,22 @@ def _api_client(db, monkeypatch):
         require_super = staticmethod(_passthrough)
         audit_log = staticmethod(lambda *a, **kw: None)
         plugins_dir = Loader.plugins_dir
-        _data_dir = lambda self: tempfile.mkdtemp()
-        _read_market_sources_custom = lambda self: []
-        _save_market_sources_custom = lambda self, v: None
+        def _data_dir(self):
+            return tempfile.mkdtemp()
+        def _read_market_sources_custom(self):
+            return []
+        def _save_market_sources_custom(self, v):
+            return None
         _DEFAULT_MARKET = []
         _MIRROR_MARKETS = []
-        _github_url_candidates = lambda self, url: []
-        _fetch_market_source = lambda self, src: []
-        _market_installed_set = lambda self: set()
-        _download_and_extract_plugin = lambda self, *a, **kw: None
+        def _github_url_candidates(self, url):
+            return []
+        def _fetch_market_source(self, src):
+            return []
+        def _market_installed_set(self):
+            return set()
+        def _download_and_extract_plugin(self, *a, **kw):
+            return None
 
     ctx = Ctx()
     ctx.db = db

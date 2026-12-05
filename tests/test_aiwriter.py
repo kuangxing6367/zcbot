@@ -30,7 +30,7 @@ if ROOT not in sys.path:
 # 缺失时整模块 skip：否则 15 条用例会因导入失败集体报假红，
 # 把「环境没装可选依赖」误报成「功能坏了」。脚本直跑时退化为干净跳过。
 try:
-    import rich
+    import rich as rich
 except ImportError:  # pragma: no cover - 仅在无 rich 的最小化环境触发
     try:
         import pytest
@@ -78,8 +78,7 @@ def _mk_stream(responses):
     def fake(cfg, messages, tools):
         i = calls["n"]
         calls["n"] += 1
-        for item in responses[min(i, len(responses) - 1)]:
-            yield item
+        yield from responses[min(i, len(responses) - 1)]
 
     return fake
 
@@ -556,9 +555,8 @@ def test_cmd_code_rejected_in_remote_session():
     try:
         from framework.terminal.context import remote_session
         buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            with remote_session():
-                m._cmd_code('')
+        with contextlib.redirect_stdout(buf), remote_session():
+            m._cmd_code('')
         out = buf.getvalue()
         assert '无法承载全屏界面' in out and 'python main.py code' in out
     finally:
@@ -605,8 +603,8 @@ def test_app_enter_submits_and_streams():
         aw_agent.stream_chat = _ORIG_STREAM
         restore()
     assert app._busy is False
-    assert any("写个 out.txt" in l for l in lines)
-    assert any("完成" in l for l in lines)
+    assert any("写个 out.txt" in line for line in lines)
+    assert any("完成" in line for line in lines)
     assert os.path.isfile(os.path.join(m._workspace_dir(), "out.txt"))
     with open(os.path.join(d, "sessions.json"), encoding="utf-8") as f:
         data = json.load(f)
@@ -668,7 +666,7 @@ class _FakeHost:
 
     def plugin_action(self, action, name):
         self.calls.append((action, name))
-        return '已 %s %s' % (action, name)
+        return f'已 {action} {name}'
 
     def memory_add(self, text):
         self.calls.append(('remember', text))
@@ -676,7 +674,7 @@ class _FakeHost:
 
     def plugin_new(self, name):
         self.calls.append(('plugin_new', name))
-        return True, '已生成 plugins/%s' % name
+        return True, f'已生成 plugins/{name}'
 
 
 def _full_ws(host=None):
@@ -695,7 +693,7 @@ def test_tool_db_query_guard_and_result():
         except ToolError:
             pass
         else:
-            raise AssertionError("db_query 必须拒绝写语句：%s" % bad)
+            raise AssertionError(f"db_query 必须拒绝写语句：{bad}")
 
 
 def test_tool_db_execute_and_plugin_tools():
@@ -723,7 +721,7 @@ def test_tool_host_absent_reports_clearly():
         except ToolError as e:
             assert "宿主" in str(e)
         else:
-            raise AssertionError("%s 无宿主时必须报错" % name)
+            raise AssertionError(f"{name} 无宿主时必须报错")
 
 
 def test_tool_python_exec_and_gate():
@@ -943,7 +941,7 @@ def test_agents_default_and_crud():
         ok, msg = m._set_agent('nope')
         assert not ok and 'nope' in msg
         assert m._set_agent_prompt('review', '新提示')[0]
-        assert [a for a in m._agents() if a['name'] == 'review'][0]['prompt'] == '新提示'
+        assert next(a for a in m._agents() if a['name'] == 'review')['prompt'] == '新提示'
         assert m._del_agent('review')[0]
         assert [a['name'] for a in m._agents()] == ['build']
     finally:

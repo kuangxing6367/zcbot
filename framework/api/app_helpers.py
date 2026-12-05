@@ -58,7 +58,7 @@ def make_app_helpers(framework, db, plugins_dir) -> dict:
     def _get_framework_local_version() -> str:
         """读取本地 VERSION 文件（随 ZIP 更新自动覆盖，不依赖 .git）"""
         try:
-            with open(os.path.join(_project_root(), 'VERSION'), 'r', encoding='utf-8') as f:
+            with open(os.path.join(_project_root(), 'VERSION'), encoding='utf-8') as f:
                 return f.read().strip()
         except Exception as _exc:
             logger.debug('[_get_framework_local_version] 捕获异常后按降级路径继续: %s', _exc)
@@ -71,7 +71,7 @@ def make_app_helpers(framework, db, plugins_dir) -> dict:
         if not os.path.isfile(req_file):
             return
         missing = []
-        with open(req_file, 'r', encoding='utf-8') as f:
+        with open(req_file, encoding='utf-8') as f:
             for line in f:
                 line = line.strip()
                 if not line or line.startswith('#'):
@@ -112,7 +112,7 @@ def make_app_helpers(framework, db, plugins_dir) -> dict:
                 tag = m.group(1).lower()
                 pre_priority = _PRE_RELEASE_PRIORITY.get(tag, 3)
         pre_nums = tuple(int(n) for n in re.findall(r'\d+', pre)) if pre else ()
-        return base_tuple + (pre_priority,) + pre_nums
+        return (*base_tuple, pre_priority, *pre_nums)
 
     def _latest_release_tag(repo: str) -> str:
         """返回仓库版本号最高的 Release tag（含 pre-release）；无 Release 返回空串"""
@@ -130,7 +130,7 @@ def make_app_helpers(framework, db, plugins_dir) -> dict:
             best, best_t = '', None
             for rel in releases:
                 t = rel.get('tag_name') or ''
-                tv = _parse_version_tuple(t[1:] if t.startswith('v') else t)
+                tv = _parse_version_tuple(t.removeprefix('v'))
                 if tv is None:
                     continue
                 if best_t is None or tv > best_t:
@@ -166,7 +166,7 @@ def make_app_helpers(framework, db, plugins_dir) -> dict:
         if not os.path.isfile(path):
             return {}
         try:
-            with open(path, 'r', encoding='utf-8') as f:
+            with open(path, encoding='utf-8') as f:
                 doc = yaml.safe_load(f) or {}
         except Exception as _exc:
             logger.debug('[_read_yaml_section] 捕获异常后按降级路径继续: %s', _exc)
@@ -204,8 +204,7 @@ def make_app_helpers(framework, db, plugins_dir) -> dict:
                     if isinstance(item, dict):
                         sub = _yaml_block_lines(item, indent, level + 2)
                         lines.append(f"{' ' * ((level + 1) * indent)}- " + sub[0].strip() + "\n")
-                        for extra in sub[1:]:
-                            lines.append(extra)
+                        lines.extend(sub[1:])
                     else:
                         lines.append(f"{' ' * ((level + 1) * indent)}- {_yaml_scalar(item)}\n")
             else:
@@ -225,7 +224,7 @@ def make_app_helpers(framework, db, plugins_dir) -> dict:
             if not os.path.isfile(path):
                 return False
             try:
-                with open(path, 'r', encoding='utf-8') as f:
+                with open(path, encoding='utf-8') as f:
                     lines = f.readlines()
             except Exception as _exc:
                 logger.debug('[_update_yaml_section] 捕获异常后按降级路径继续: %s', _exc)
@@ -259,7 +258,7 @@ def make_app_helpers(framework, db, plugins_dir) -> dict:
             except Exception as _exc:
                 logger.debug('[_update_yaml_section] 凭据加密跳过: %s', _exc)
 
-            new_lines = [f"{section}:\n"] + _yaml_block_lines(merged, indent=2, level=1)
+            new_lines = [f"{section}:\n", *_yaml_block_lines(merged, indent=2, level=1)]
             lines[start:end] = new_lines
             tmp_path = None
             try:
@@ -334,7 +333,7 @@ def make_app_helpers(framework, db, plugins_dir) -> dict:
         candidates = []
         proxy = _github_proxy()
         if proxy:
-            if proxy.endswith('/https://') or proxy.endswith('/http://'):
+            if proxy.endswith(('/https://', '/http://')):
                 candidates.append(f"{proxy}{_strip_scheme(url)}")
             else:
                 candidates.append(f"{proxy}/https://{_strip_scheme(url)}")

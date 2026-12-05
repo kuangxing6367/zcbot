@@ -20,7 +20,6 @@ BLOCKED_WRITE_EXTS = frozenset({'.pyc', '.db', '.sqlite', '.db-wal', '.db-shm'})
 def register(ctx):
     app = ctx.app
     framework = ctx.framework
-    db = ctx.db
     require_auth = ctx.require_auth
     require_super = ctx.require_super
     audit_log = ctx.audit_log
@@ -116,7 +115,7 @@ def register(ctx):
         path = request.args.get('path', '').strip()
         if not path:
             # 返回根目录列表
-            roots = _get_file_browser_roots()
+            _get_file_browser_roots()
             return jsonify({'code': 0, 'data': {
                 'entries': [
                     {'name': '项目根目录', 'path': _project_root(), 'is_dir': True, 'root': True},
@@ -186,7 +185,7 @@ def register(ctx):
             if os.path.getsize(abs_path) > MAX_READ_BYTES:
                 return jsonify({'code': 400,
                                 'msg': f'文件超过 {MAX_READ_BYTES // 1024 // 1024}MB，不支持在线预览'}), 400
-            with open(abs_path, 'r', encoding='utf-8', errors='replace') as f:
+            with open(abs_path, encoding='utf-8', errors='replace') as f:
                 content = f.read()
             # 扩展名不可靠（无后缀的二进制、被改名的图片）：读到 NUL 就直接拒绝预览
             if '\x00' in content:

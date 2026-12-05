@@ -118,7 +118,7 @@ def register(ctx):
                 future.result(timeout=30)
             except Exception as e:
                 logger.warning('[webchat] 注入处理链失败: %s', e)
-                return jsonify({'code': 200, 'msg': '已记录，但注入处理链失败: %s' % e})
+                return jsonify({'code': 200, 'msg': f'已记录，但注入处理链失败: {e}'})
         else:
             return jsonify({'code': 200, 'msg': '已记录；框架事件循环不可用，未注入处理链'})
         return jsonify({'code': 0, 'msg': '已发送'})

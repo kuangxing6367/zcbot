@@ -77,9 +77,9 @@ async def run():
     check(any(s['type'] == 'tool' and s['name'] == 'echo' for s in spans),
           '存在 tool(echo) span')
     check(res.trace['total_ms'] >= 0, 'total_ms >= 0')
-    ms = [s for s in spans if s['type'] == 'model'][0]
+    ms = next(s for s in spans if s['type'] == 'model')
     check(all(k in ms for k in ('duration_ms', 'error', 'usage')), 'model span 字段完整')
-    ts = [s for s in spans if s['type'] == 'tool'][0]
+    ts = next(s for s in spans if s['type'] == 'tool')
     check(ts['error'] is None, 'echo 成功时 error=None')
     check(len([s for s in spans if s['type'] == 'model']) == 2, '两轮各一次模型调用')
 

@@ -26,7 +26,7 @@ def do_plugin(args, working_dir):
         print("集市插件检索（本地已发现）：")
         return _list(working_dir)
     if action == "store":
-        print("打开插件集市: %s" % MARKET_URL)
+        print(f"打开插件集市: {MARKET_URL}")
         try:
             webbrowser.open(MARKET_URL)
         except Exception as _exc:
@@ -38,7 +38,7 @@ def do_plugin(args, working_dir):
         return _enable(args.id, working_dir, False)
     if action == "check":
         return _check(args.path, args.json, args.strict)
-    print("未知 plugin 子命令: %s" % action)
+    print(f"未知 plugin 子命令: {action}")
     return 2
 
 
@@ -50,7 +50,7 @@ def _check(path, as_json, strict):
     main_path = os.path.join(plugin_dir, 'main.py')
     if not os.path.isdir(plugin_dir) or not os.path.isfile(main_path):
         name = os.path.basename(os.path.normpath(plugin_dir))
-        detail = '不是插件目录（缺少 main.py）: %s' % plugin_dir
+        detail = f'不是插件目录（缺少 main.py）: {plugin_dir}'
         if as_json:
             print(json.dumps({
                 'ok': False, 'name': name, 'path': plugin_dir,
@@ -58,7 +58,7 @@ def _check(path, as_json, strict):
                 'schema_violations': [],
             }, ensure_ascii=False))
         else:
-            print("错误：%s" % detail)
+            print(f"错误：{detail}")
         return 2
 
     result = check_plugin(plugin_dir)
@@ -72,12 +72,12 @@ def _check(path, as_json, strict):
 
 
 def _print_check_summary(result, strict):
-    print("插件自检: %s" % result.name)
-    print("路径: %s" % result.path)
+    print(f"插件自检: {result.name}")
+    print(f"路径: {result.path}")
     if result.handlers:
         print("注册的 handler:")
         for method in sorted(result.handlers):
-            print("  %s: %s" % (method, ', '.join(result.handlers[method])))
+            print("  {}: {}".format(method, ', '.join(result.handlers[method])))
     else:
         print("注册的 handler: （无）")
     print("errors: %s" % ('；'.join(result.errors) if result.errors else '（无）'))
@@ -91,11 +91,10 @@ def _print_check_summary(result, strict):
 def _list(working_dir):
     plugins = discover_plugins(working_dir)
     if not plugins:
-        print("未找到任何插件（已检查内核目录 %s 与当前目录下的 plugins/ 、core_plugins/）"
-              % _plugin_roots_desc())
+        print(f"未找到任何插件（已检查内核目录 {_plugin_roots_desc()} 与当前目录下的 plugins/ 、core_plugins/）")
         return 0
     rows = []
-    for pid, path, meta, kind in plugins:
+    for pid, _path, meta, kind in plugins:
         enabled = plugin_enabled_state(working_dir, pid, kind)
         rows.append([
             pid,
@@ -125,7 +124,7 @@ def _enable(plugin_id, working_dir, enabled):
     plugins = {pid: (path, kind) for pid, path, meta, kind in discover_plugins(working_dir)}
     disabled_path = os.path.join(working_dir, "plugins_disabled", plugin_id)
     if plugin_id not in plugins and not os.path.isdir(disabled_path):
-        print("错误：未找到插件: %s（先用 `%s plugin list` 查看）" % (plugin_id, PROG))
+        print(f"错误：未找到插件: {plugin_id}（先用 `{PROG} plugin list` 查看）")
         return 1
     if plugin_id in plugins:
         _path, kind = plugins[plugin_id]
@@ -139,8 +138,8 @@ def _enable(plugin_id, working_dir, enabled):
     else:
         ok, detail = enable_user_plugin(working_dir, plugin_id, enabled)
     if not ok:
-        print("失败：%s" % detail)
+        print(f"失败：{detail}")
         return 1
-    print("插件 %s: %s" % (plugin_id, "启用" if enabled else "禁用"))
-    print("  %s" % detail)
+    print("插件 {}: {}".format(plugin_id, "启用" if enabled else "禁用"))
+    print(f"  {detail}")
     return 0

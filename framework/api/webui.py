@@ -16,7 +16,7 @@ def _read_web_section(framework, project_root) -> dict:
     path = getattr(framework, 'config_path', None) or resolve_config_path()
     try:
         if os.path.isfile(path):
-            with open(path, 'r', encoding='utf-8') as f:
+            with open(path, encoding='utf-8') as f:
                 doc = yaml.safe_load(f) or {}
             web = doc.get('web')
             return web if isinstance(web, dict) else {}

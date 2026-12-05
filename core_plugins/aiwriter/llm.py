@@ -55,16 +55,16 @@ def _sse_stream(cfg, messages, tools):
         url, data=data, method="POST",
         headers={
             "Content-Type": "application/json",
-            "Authorization": "Bearer %s" % cfg["api_key"],
+            "Authorization": "Bearer {}".format(cfg["api_key"]),
         },
     )
     try:
         resp = urllib.request.urlopen(req, timeout=cfg.get("timeout", 120))
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:400]
-        raise LLMError("HTTP %s: %s" % (e.code, body))
+        raise LLMError(f"HTTP {e.code}: {body}") from e
     except Exception as e:  # 网络层
-        raise LLMError("请求失败: %s" % e)
+        raise LLMError(f"请求失败: {e}") from e
 
     tool_acc = {}  # index -> {name, arguments}
     for raw in resp:

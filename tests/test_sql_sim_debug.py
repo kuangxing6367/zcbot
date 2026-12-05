@@ -57,7 +57,6 @@ def test_create_storage_selects_debug(tmp_path):
 
 def test_create_storage_sqlite(monkeypatch):
     # sqlite → Database（真实库；构造后行为断言由既有 Database 测试覆盖）
-    from framework.database.db import Database
     monkeypatch.setattr(db_module, 'Database', _FakeDatabase)
     with pytest.raises(NotImplementedError):  # 兜底防呆：确认返回对象非仿真引擎
         create_storage({'type': 'sqlite'})
@@ -211,7 +210,7 @@ def test_sim_order_by_multi_column(tmp_path):
     eng.execute("CREATE TABLE c (id INT, plugin_name VARCHAR(20), priority INT)")
     # 同 plugin 内 priority 乱序、跨 plugin 交错
     data = [('b', 2), ('a', 5), ('b', 1), ('a', 1), ('b', 3)]
-    for i, (p, pri) in enumerate(data):
+    for _i, (p, pri) in enumerate(data):
         eng.execute("INSERT INTO c (plugin_name, priority) VALUES (%s, %s)", (p, pri))
     rows = eng.query(
         "SELECT plugin_name, priority FROM c ORDER BY plugin_name ASC, priority ASC")
@@ -258,7 +257,7 @@ def test_sim_memory_buffer_close_flushes_and_default_on(tmp_path):
     eng.execute("CREATE TABLE t (id INT, name VARCHAR(20))")
     eng.execute("INSERT INTO t VALUES (1, 'a')")
     eng.close()  # close 兜底全量落盘
-    with open(os.path.join(str(tmp_path), 'sql', 't.json'), 'r', encoding='utf-8') as f:
+    with open(os.path.join(str(tmp_path), 'sql', 't.json'), encoding='utf-8') as f:
         assert json.load(f)['rows'][0]['name'] == 'a'
 
 
@@ -280,7 +279,7 @@ def test_sim_external_file_edit_reloads(tmp_path):
     eng.flush()
     # 外部直改文件（模拟另一进程/手工编辑）
     p = os.path.join(str(tmp_path), 'sql', 't.json')
-    with open(p, 'r', encoding='utf-8') as f:
+    with open(p, encoding='utf-8') as f:
         raw = json.load(f)
     raw['rows'][0]['name'] = 'edited'
     with open(p, 'w', encoding='utf-8') as f:
@@ -315,7 +314,7 @@ def test_sim_persistence_reload(tmp_path):
     assert eng2.count("SELECT COUNT(*) FROM t") == 1
     sx = os.path.join(str(tmp_path), 'sql', 't.json')
     assert os.path.isfile(sx)
-    with open(sx, 'r', encoding='utf-8') as f:
+    with open(sx, encoding='utf-8') as f:
         raw = json.load(f)
     assert raw['rows'][0]['name'] == 'a'
     # 自增 id 续接
@@ -368,7 +367,6 @@ def test_init_db_debug_returns_sql_sim(tmp_path, monkeypatch):
     """database.type: debug → init_db 返回 SqlSimEngine，不触发真实建表"""
     import framework.database.init_db as init_db_mod
     called = []
-    real_auto = init_db_mod.auto_init_database
     monkeypatch.setattr(init_db_mod, 'auto_init_database',
                         lambda *a, **k: called.append(True))
     db = db_module.init_db({'type': 'debug', 'fallback_dir': str(tmp_path)})

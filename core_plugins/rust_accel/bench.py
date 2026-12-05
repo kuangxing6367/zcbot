@@ -95,7 +95,7 @@ async def main():
             # ── B2. 串行 acall 延迟采样（100 次） ──
             et = asyncio.create_task(echo_loop(100))
             delays = []
-            for i in range(100):
+            for _ in range(100):
                 t0 = time.perf_counter()
                 r = await svc.acall('send_group_msg', group_id=1, message='d')
                 delays.append((time.perf_counter() - t0) * 1e6)

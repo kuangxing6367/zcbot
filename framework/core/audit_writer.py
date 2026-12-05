@@ -244,12 +244,12 @@ class AuditWriter:
             except asyncio.CancelledError:
                 self._write_failures += 1
                 self._requeue_rows(rows)
-                raise cancel_exc
+                raise
             except Exception as e:
                 self._write_failures += 1
                 self._requeue_rows(rows)
                 self._warn_slow(f'审计写入失败（{len(rows)} 条）: {e!r}')
-                raise cancel_exc
+                raise cancel_exc from e
             self._written += int(written) if written is not None else len(rows)
             raise cancel_exc
         except Exception as e:

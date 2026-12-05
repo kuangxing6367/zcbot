@@ -31,7 +31,7 @@ def test_sanitize_log_text_neutralizes_lone_surrogate():
     for cp in (0xD800, 0xDC00, 0xDFFF):
         safe = sanitize_log_text(chr(cp))
         assert chr(cp) not in safe
-        assert '<U+%04X>' % cp in safe
+        assert f'<U+{cp:04X}>' in safe
         # framework/api/logs.py 用 ensure_ascii=False 序列化后交给 Werkzeug 编码
         json.dumps({'message': safe}, ensure_ascii=False).encode('utf-8')
 
@@ -50,7 +50,7 @@ class _Headers:
 
     def get_all(self, key, default=None):
         values = [v for k, v in self._pairs if k.lower() == key.lower()]
-        return values if values else ([] if default is None else default)
+        return values or ([] if default is None else default)
 
 
 class _Handler:

@@ -122,7 +122,7 @@ class JsonRpcConnection:
             raise
         try:
             return await asyncio.wait_for(fut, timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             self._pending.pop(msg_id, None)
             raise IpcClosed(f"RPC 超时: {method}") from None
         except asyncio.CancelledError:

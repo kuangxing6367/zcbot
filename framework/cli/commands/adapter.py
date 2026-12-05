@@ -28,7 +28,7 @@ def do_adapter(args, working_dir):
         print("集市适配器检索（本地已发现）：")
         return _list(working_dir)
     if action == "store":
-        print("打开适配器集市: %s" % MARKET_URL)
+        print(f"打开适配器集市: {MARKET_URL}")
         try:
             webbrowser.open(MARKET_URL)
         except Exception as _exc:
@@ -38,7 +38,7 @@ def do_adapter(args, working_dir):
         return _enable(args.id, working_dir, True)
     if action == "uninstall":
         return _enable(args.id, working_dir, False)
-    print("未知 adapter 子命令: %s" % action)
+    print(f"未知 adapter 子命令: {action}")
     return 2
 
 
@@ -48,7 +48,7 @@ def _list(working_dir):
         print("未找到任何适配器（core_plugins/ 下无 main.py）")
         return 0
     rows = []
-    for pid, path, meta, kind in adapters:
+    for pid, _path, meta, kind in adapters:
         enabled = plugin_enabled_state(working_dir, pid, kind)
         rows.append([
             pid,
@@ -64,15 +64,15 @@ def _list(working_dir):
 def _enable(adapter_id, working_dir, enabled):
     adapters = {pid: path for pid, path, meta, kind in discover_adapters(working_dir)}
     if adapter_id not in adapters:
-        print("错误：未找到适配器: %s（先用 `%s adapter list` 查看）" % (adapter_id, PROG))
+        print(f"错误：未找到适配器: {adapter_id}（先用 `{PROG} adapter list` 查看）")
         return 1
     _data_yaml = os.path.join(working_dir, "data", "core_plugins.yaml")
     _yaml = _data_yaml if os.path.isfile(_data_yaml) \
         else os.path.join(working_dir, "core_plugins.yaml")
     ok, detail = set_core_plugin_enabled(_yaml, adapter_id, enabled)
     if not ok:
-        print("失败：%s" % detail)
+        print(f"失败：{detail}")
         return 1
-    print("适配器 %s: %s" % (adapter_id, "启用" if enabled else "禁用"))
-    print("  %s" % detail)
+    print("适配器 {}: {}".format(adapter_id, "启用" if enabled else "禁用"))
+    print(f"  {detail}")
     return 0

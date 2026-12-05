@@ -123,7 +123,7 @@ def test_retry_no_running_loop_no_crash_and_stops_after_closing(
     """loop 未就绪时重试不抛错；_closing 后不再起新定时器（原实现静默死掉/无限重试）。"""
     import importlib
     mod = importlib.import_module(f'core_plugins.{mod_name}.main')
-    inst = _make_adapter_instance(mod)
+    inst = _make_adapter_instance(mod, mod_name)
 
     started = []
     real_timer = threading.Timer
@@ -160,9 +160,13 @@ _ADAPTER_CLASSES = {
 }
 
 
-def _make_adapter_instance(mod):
-    """按模块构造只带重试路径所需属性的裸适配器实例。"""
-    key = mod.__name__.split('.')[-2]
+def _make_adapter_instance(mod, key):
+    """按模块构造只带重试路径所需属性的裸适配器实例。
+
+    key 由调用方显式传入（参数化的 mod_name），不再从 mod.__name__ 推导：
+    实现迁到 adapt/ 后旧路径是模块别名，__name__ 变成 adapt.<dir>.main，
+    推导出的 key 会和 core_plugins 下的插件名不一致。
+    """
     cls_name, task_attr = _ADAPTER_CLASSES[key]
     cls = getattr(mod, cls_name)
     inst = object.__new__(cls)
@@ -181,7 +185,7 @@ def test_start_without_loop_uses_daemon_retry(mod_name, method_name, monkeypatch
     """start() 在 loop 未就绪时同样走守护定时器重试，不抛、不卡进程。"""
     import importlib
     mod = importlib.import_module(f'core_plugins.{mod_name}.main')
-    inst = _make_adapter_instance(mod)
+    inst = _make_adapter_instance(mod, mod_name)
 
     started = []
     real_timer = threading.Timer

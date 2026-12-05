@@ -15,8 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-import framework.loader.lifecycle as lifecycle
-import framework.loader.ui as ui
+from framework.loader import lifecycle, ui
 from framework.loader.runtime import _estimate_module_size
 
 # ── P0：阻塞的 on_unload 不得卡死调用方（心跳线程） ──────────────────────
@@ -231,7 +230,7 @@ def test_extensions_batch_ids_are_capped():
     """批量接口对 ids 长度设上限，超限请求不触发任何 handler 调用。"""
     from flask import Flask
 
-    import framework.api.dashboard as dashboard
+    from framework.api import dashboard
 
     calls = []
     app = Flask(__name__)

@@ -28,7 +28,7 @@ import shutil
 import subprocess
 import threading
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from framework.security.hardening import (
     InputRejected,
@@ -167,7 +167,7 @@ class RustAccelService:
                 ra[k] = v
         if _as_bool(self.cfg.get('inherit_onebot')):
             one = self.framework.config.get('onebot', {}) or {}
-            for ra_k, one_k in zip(_RA_CONFIG_KEYS[:6], _ONE_AC):
+            for ra_k, one_k in zip(_RA_CONFIG_KEYS[:6], _ONE_AC, strict=False):
                 if self.cfg.get(ra_k) is None and one.get(one_k) is not None:
                     ra[ra_k] = one[one_k]
         # 缺省对齐 rust 侧缺省值，避免 None 注入 RA_CONFIG
@@ -358,7 +358,7 @@ class RustAccelService:
                     asyncio.get_running_loop().run_in_executor(None, proc.wait),
                     _SHUTDOWN_GRACE)
                 logger.info("[rust_accel] 子进程已优雅退出")
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 logger.warning("[rust_accel] shutdown 超时，强制终止子进程")
                 try:
                     proc.kill()
@@ -520,7 +520,7 @@ class RustAccelService:
                 return {'status': 'failed', 'retcode': -3, 'msg': f'发送失败: {e}'}
             try:
                 return await asyncio.wait_for(fut, timeout=_CALL_PY_TIMEOUT)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 return {'status': 'failed', 'retcode': -2, 'msg': '请求超时'}
         finally:
             self._pending.pop(str(rid), None)

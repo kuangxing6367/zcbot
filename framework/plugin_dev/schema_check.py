@@ -47,10 +47,10 @@ _JSON_TYPES = {
 def load_schema(path=None) -> dict:
     """读取 JSON Schema；``path=None`` 时读仓库根的 ``plugin.schema.json``。"""
     target = Path(path) if path is not None else _SCHEMA_FILE
-    with open(target, 'r', encoding='utf-8') as f:
+    with open(target, encoding='utf-8') as f:
         schema = json.load(f)
     if not isinstance(schema, dict):
-        raise ValueError('schema 顶层必须是对象: %s' % target)
+        raise ValueError(f'schema 顶层必须是对象: {target}')
     return schema
 
 
@@ -86,7 +86,7 @@ def _type_name(value):
 def _check_schema(schema, path):
     """校验 schema 自身的 keyword 集合，不支持的显式报错。"""
     if not isinstance(schema, dict):
-        raise ValueError('%s: schema 必须是对象，实际为 %s' % (path, _type_name(schema)))
+        raise ValueError(f'{path}: schema 必须是对象，实际为 {_type_name(schema)}')
 
     supported = ', '.join(sorted(_VALIDATOR_KEYWORDS))
     for key, value in schema.items():
@@ -94,8 +94,7 @@ def _check_schema(schema, path):
             continue
         if key not in _VALIDATOR_KEYWORDS:
             raise ValueError(
-                '不支持的 schema keyword %r（位置 %s）；支持的 keyword: %s'
-                % (key, path, supported)
+                f'不支持的 schema keyword {key!r}（位置 {path}）；支持的 keyword: {supported}'
             )
 
         if key == 'type':
@@ -103,41 +102,41 @@ def _check_schema(schema, path):
             if not isinstance(names, list) or not all(
                 isinstance(name, str) and name in _JSON_TYPES for name in names
             ):
-                raise ValueError('%s.type: 必须是已知的 JSON 类型名' % path)
+                raise ValueError(f'{path}.type: 必须是已知的 JSON 类型名')
         elif key == 'required':
             if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
-                raise ValueError('%s.required: 必须是字符串数组' % path)
+                raise ValueError(f'{path}.required: 必须是字符串数组')
         elif key == 'properties':
             if not isinstance(value, dict):
-                raise ValueError('%s.properties: 必须是对象' % path)
+                raise ValueError(f'{path}.properties: 必须是对象')
             for name, sub in value.items():
-                _check_schema(sub, '%s.properties.%s' % (path, name))
+                _check_schema(sub, f'{path}.properties.{name}')
         elif key == 'additionalProperties':
             if not isinstance(value, bool):
                 raise ValueError(
-                    '%s.additionalProperties: 只支持 bool 形式（位置 %s）' % (path, path)
+                    f'{path}.additionalProperties: 只支持 bool 形式（位置 {path}）'
                 )
         elif key == 'enum':
             if not isinstance(value, list):
-                raise ValueError('%s.enum: 必须是数组' % path)
+                raise ValueError(f'{path}.enum: 必须是数组')
         elif key == 'pattern':
             if not isinstance(value, str):
-                raise ValueError('%s.pattern: 必须是字符串' % path)
+                raise ValueError(f'{path}.pattern: 必须是字符串')
             try:
                 re.compile(value)
             except re.error as exc:
-                raise ValueError('%s.pattern: 非法正则 %r (%s)' % (path, value, exc)) from exc
+                raise ValueError(f'{path}.pattern: 非法正则 {value!r} ({exc})') from exc
         elif key == 'items':
-            _check_schema(value, '%s.items' % path)
+            _check_schema(value, f'{path}.items')
         elif key in ('minLength', 'maxLength'):
             if not isinstance(value, int) or isinstance(value, bool) or value < 0:
-                raise ValueError('%s.%s: 必须是非负整数' % (path, key))
+                raise ValueError(f'{path}.{key}: 必须是非负整数')
         elif key in ('minimum', 'maximum'):
             if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise ValueError('%s.%s: 必须是数字' % (path, key))
+                raise ValueError(f'{path}.{key}: 必须是数字')
         elif key in ('oneOf', 'anyOf'):
             if not isinstance(value, list) or not value:
-                raise ValueError('%s.%s: 必须是非空数组' % (path, key))
+                raise ValueError(f'{path}.{key}: 必须是非空数组')
             for index, sub in enumerate(value):
                 _check_schema(sub, '%s.%s[%d]' % (path, key, index))
 
@@ -148,28 +147,26 @@ def _validate(value, schema, path, errors):
     if expected is not None:
         names = [expected] if isinstance(expected, str) else expected
         if not any(_is_json_type(value, name) for name in names):
-            errors.append('%s: 类型应为 %s，实际为 %s'
-                          % (path, ' 或 '.join(names), _type_name(value)))
+            errors.append('{}: 类型应为 {}，实际为 {}'.format(path, ' 或 '.join(names), _type_name(value)))
             # 类型都不对时后续 keyword 只会产生误导性的次级报错。
             return
 
     if 'enum' in schema and value not in schema['enum']:
-        errors.append('%s: 取值必须是 %s，实际为 %r' % (path, schema['enum'], value))
+        errors.append('{}: 取值必须是 {}，实际为 {!r}'.format(path, schema['enum'], value))
 
     if isinstance(value, dict):
         properties = schema.get('properties', {})
         for name in schema.get('required', []):
             if name not in value:
-                errors.append('%s: 缺少必填字段 %r' % (path, name))
+                errors.append(f'{path}: 缺少必填字段 {name!r}')
         for name, sub in properties.items():
             if name in value:
-                _validate(value[name], sub, '%s.%s' % (path, name), errors)
+                _validate(value[name], sub, f'{path}.{name}', errors)
         if schema.get('additionalProperties') is False:
             allowed = ', '.join(sorted(properties)) or '（无）'
             for name in value:
                 if name not in properties:
-                    errors.append('%s: 出现未声明字段 %r（允许的字段: %s）'
-                                  % (path, name, allowed))
+                    errors.append(f'{path}: 出现未声明字段 {name!r}（允许的字段: {allowed}）')
 
     if isinstance(value, str):
         if 'minLength' in schema and len(value) < schema['minLength']:
@@ -179,14 +176,13 @@ def _validate(value, schema, path, errors):
             errors.append('%s: 长度不能大于 %d，实际为 %d'
                           % (path, schema['maxLength'], len(value)))
         if 'pattern' in schema and re.search(schema['pattern'], value) is None:
-            errors.append('%s: 不匹配规则 %s（实际为 %r）'
-                          % (path, schema['pattern'], value))
+            errors.append('{}: 不匹配规则 {}（实际为 {!r}）'.format(path, schema['pattern'], value))
 
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         if 'minimum' in schema and value < schema['minimum']:
-            errors.append('%s: 不能小于 %s，实际为 %s' % (path, schema['minimum'], value))
+            errors.append('{}: 不能小于 {}，实际为 {}'.format(path, schema['minimum'], value))
         if 'maximum' in schema and value > schema['maximum']:
-            errors.append('%s: 不能大于 %s，实际为 %s' % (path, schema['maximum'], value))
+            errors.append('{}: 不能大于 {}，实际为 {}'.format(path, schema['maximum'], value))
 
     if isinstance(value, list) and 'items' in schema:
         for index, item in enumerate(value):
@@ -204,7 +200,7 @@ def _validate(value, schema, path, errors):
         if keyword == 'oneOf' and matched != 1:
             errors.append('%s: 必须恰好满足 oneOf 的一个方案，实际满足 %d 个' % (path, matched))
         elif keyword == 'anyOf' and matched == 0:
-            errors.append('%s: 必须满足 anyOf 的至少一个方案' % path)
+            errors.append(f'{path}: 必须满足 anyOf 的至少一个方案')
 
 
 def validate_plugin_yaml(data: dict, schema: dict | None = None) -> list[str]:

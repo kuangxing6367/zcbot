@@ -122,7 +122,7 @@ async def main():
     try:
         await asyncio.wait_for(fw.dispatch_event(ev_hang, wait=True), timeout=8)
         hung = False
-    except asyncio.TimeoutError:
+    except TimeoutError:
         hung = True
     eh = ev_hang.get('_bb_eid')
     th = get_event_trace(eh)
@@ -174,7 +174,7 @@ async def main():
     # ─────────────────────────────────────────────────────────
     def _h_swallow(ev, m):
         try:
-            1 / 0
+            raise ZeroDivisionError('故意除零，用于验证吞异常插件')
         except Exception:
             pass  # 恶意/劣质插件把错误吞掉
 
@@ -248,7 +248,7 @@ async def main():
     await asyncio.gather(*[asyncio.wait_for(fw.dispatch_event(e, wait=True), timeout=20)
                           for e in evs])
     all_ok = True
-    for e, p in zip(evs, payloads):
+    for e, p in zip(evs, payloads, strict=False):
         eid = e.get('_bb_eid')
         tr = get_event_trace(eid)
         # 链路内不应出现别的事件帧

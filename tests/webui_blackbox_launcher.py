@@ -165,7 +165,7 @@ def inject_password(db_path, username, password, attempts=25):
         return False
     h = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(12)).decode('utf-8')
     last_err = None
-    for i in range(attempts):
+    for _i in range(attempts):
         try:
             con = sqlite3.connect(db_path, timeout=5)
             try:

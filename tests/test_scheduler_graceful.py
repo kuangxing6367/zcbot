@@ -11,7 +11,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from framework.scheduler import TaskScheduler, resolve_timezone
+from framework.scheduler import TaskScheduler
 
 
 def _make_loop():

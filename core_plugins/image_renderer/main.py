@@ -101,7 +101,7 @@ def _linux_native_subdirs(arch: str) -> list:
     """按 platform.machine() 排出优先尝试的平台目录（精确架构在前）"""
     ordered = []
     # 龙芯 LoongArch（platform.machine() = loongarch64 / loong64）
-    if 'loongarch' in arch or arch in ('loong64',):
+    if 'loongarch' in arch or arch == 'loong64':
         ordered.append('linux-loongarch64')
     # ARMv7 32 位（armv7l / armv8l 向下兼容，armhf 为软硬浮点别名）
     if arch.startswith('armv7') or arch in ('armv8l', 'armhf'):
@@ -488,7 +488,7 @@ def _font_tier_charset(charset_path):
     cs = None
     try:
         if os.path.isfile(charset_path):
-            with io.open(charset_path, encoding='utf-8') as f:
+            with open(charset_path, encoding='utf-8') as f:
                 cs = set(f.read())
     except Exception as _exc:
         logger.debug('[_font_tier_charset] 捕获异常后按降级路径继续: %s', _exc)
@@ -786,7 +786,7 @@ def _parse_color(c, default=None):
         raise ValueError(f"颜色格式非法: {c}")
     seq = tuple(int(x) for x in c)
     if len(seq) == 3:
-        return seq + (255,)
+        return (*seq, 255)
     if len(seq) == 4:
         return seq
     raise ValueError("颜色序列长度必须为 3 或 4")
@@ -795,7 +795,7 @@ def _parse_color(c, default=None):
 def _gradient_row(top, bottom, y, height):
     """渐变第 y 行的颜色（与原生版 lerp 一致）"""
     t = y / max(1, height - 1)
-    return tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)) + (255,)
+    return (*tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3)), 255)
 
 
 def _render_card_image(title, content, width=600, padding=30, options=None):
@@ -1121,7 +1121,7 @@ def _render_list_image_pil(title, items, width=600, padding=30, options=None):
             if row['highlight']:
                 draw.rectangle([x0, y_off, x1, y_off + row_h], fill=highlight_bg)
 
-            baseline = y_off + item_size  # 与原生版 baseline 近似
+            y_off + item_size  # 与原生版 baseline 近似
             # 序号（右对齐到序号区）
             if row['rank']:
                 draw.text((x0 + rank_w - item_font.getlength(row['rank']), y_off),
@@ -1207,7 +1207,7 @@ class _NativeCanvasProxy:
             int(x), int(y), str(text),
             font_size=int(font_size),
             color=color,
-            align=align if align else "left",
+            align=align or "left",
             wrap_width=int(wrap_width or 0),
         )
         return self
@@ -1287,12 +1287,12 @@ class _CanvasPIL:
         if direction == "horizontal":
             for x in range(max(0, x0), min(self._width, x1)):
                 t = (x - x0) / max(1, w - 1)
-                c = tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3)) + (255,)
+                c = (*tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3)), 255)
                 self._draw.line([(x, y0), (x, y1)], fill=c)
         else:
             for y in range(max(0, y0), min(self._height, y1)):
                 t = (y - y0) / max(1, h - 1)
-                c = tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3)) + (255,)
+                c = (*tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3)), 255)
                 self._draw.line([(x0, y), (x1, y)], fill=c)
         return self
 
@@ -1301,7 +1301,6 @@ class _CanvasPIL:
         c = _parse_color(color, (40, 40, 60, 255))
         lines = []
         if wrap_width > 0:
-            from PIL import ImageFont
             avg = font.getlength("中")
             chars = max(1, int(wrap_width / max(1, avg)))
             for para in str(text).split("\n"):

@@ -7,7 +7,6 @@
 - Telegram/Discord 的附件必须变成消息段，不能只剩一串文本
 - 接入端契约自检要能点名不合规的实现
 """
-import asyncio
 import os
 import sys
 

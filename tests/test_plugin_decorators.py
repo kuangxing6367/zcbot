@@ -63,7 +63,7 @@ def _build_module(name):
 
 
 def test_decorators_flush_to_ctx():
-    mod = _build_module('fake_plugin_deco_test')
+    _build_module('fake_plugin_deco_test')
     ctx = types.SimpleNamespace(
         command=lambda *a, **k: ctx._log.append(('command', k)),
         on=lambda *a, **k: ctx._log.append(('on', k)),
@@ -77,7 +77,7 @@ def test_decorators_flush_to_ctx():
     )
     flush('fake_plugin_deco_test', ctx)
 
-    calls = dict(ctx._log)
+    dict(ctx._log)
     # 命令：两条，pattern 与 handler 透传；description 按传入原样转发（无传入时为 None，
     # 真正从 docstring 提取是 ctx.command 在 flush 时的职责，本测试只验证装饰器转发语义）
     cmds = [k for k in ctx._log if k[0] == 'command']
@@ -97,11 +97,11 @@ def test_decorators_flush_to_ctx():
         hits = [k for k in ctx._log if k[0] == kind]
         assert len(hits) == 1, (kind, hits)
     # hook 透传 priority
-    assert [k for k in ctx._log if k[0] == 'hook'][0][1]['priority'] == 10
+    assert next(k for k in ctx._log if k[0] == 'hook')[1]['priority'] == 10
     # api 透传 methods
-    assert [k for k in ctx._log if k[0] == 'register_api'][0][1]['methods'] == ['GET', 'POST']
+    assert next(k for k in ctx._log if k[0] == 'register_api')[1]['methods'] == ['GET', 'POST']
     # webui 透传 sidebar
-    assert [k for k in ctx._log if k[0] == 'webui'][0][1]['sidebar'] is True
+    assert next(k for k in ctx._log if k[0] == 'webui')[1]['sidebar'] is True
 
 
 def test_flush_is_noop_for_undecorated_module():

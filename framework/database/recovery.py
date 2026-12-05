@@ -30,7 +30,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from framework.config import get_config
 from framework.paths import home_dir, state_dir
@@ -145,12 +145,12 @@ def write_crash_report(report: dict, home=None, log_dir=None) -> str:
         headline = '数据库损坏：应急恢复未能完成，框架将停止服务，请勿无脑重启。'
     detail = '\n'.join([
         headline,
-        '  - 恢复结果：%s' % status,
-        '  - 备份位置：%s' % backup,
-        '  - %s' % DATA_WARNING,
-        '  - 处置：核对上面这份备份 -> 确认数据是否需要回滚 -> 删除本 error.log 及'
+        f'  - 恢复结果：{status}',
+        f'  - 备份位置：{backup}',
+        f'  - {DATA_WARNING}',
+        ('  - 处置：核对上面这份备份 -> 确认数据是否需要回滚 -> 删除本 error.log 及'
         '其 .1/.2... 轮转副本后再启动；连续崩溃达到上限时框架会进入安全模式'
-        '（进程挂着但不做事），这是刻意设计，不是卡死。',
+        '（进程挂着但不做事），这是刻意设计，不是卡死。'),
         '  - 说明：这是框架检测到数据库损坏后主动留的排障记录，不是普通的程序异常。',
     ])
     try:
@@ -270,7 +270,7 @@ def _append_error_log(report: dict, home=None, log_dir=None) -> str:
     os.makedirs(directory, exist_ok=True)
     path = os.path.join(directory, ERROR_LOG_NAME)
     line = {
-        'at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+        'at': datetime.now(UTC).isoformat(timespec='seconds'),
         'status': report.get('status'),
         'ok': report.get('ok'),
         'db_path': report.get('db_path'),
@@ -307,11 +307,11 @@ def _verify(path: str) -> dict:
         return {'ok': False, 'kind': 'quick_check', 'note': value[:512]}
     except Exception as e:
         return {'ok': False, 'kind': 'exception',
-                'note': '%s: %s' % (type(e).__name__, e)}
+                'note': f'{type(e).__name__}: {e}'}
 
 
 def _fresh_path(workdir: str, tag: str) -> str:
-    fd, path = tempfile.mkstemp(prefix='recover-%s-' % tag, suffix='.db',
+    fd, path = tempfile.mkstemp(prefix=f'recover-{tag}-', suffix='.db',
                                 dir=workdir)
     os.close(fd)
     os.remove(path)
@@ -331,7 +331,7 @@ def attempt(method: str, db_path: str, workdir: str) -> dict:
                 con.close()
             result.update(ok=True, path=db_path, note='REINDEX 完成')
         except Exception as e:
-            result['note'] = '%s: %s' % (type(e).__name__, e)
+            result['note'] = f'{type(e).__name__}: {e}'
         return result
 
     if method == 'vacuum_into':
@@ -340,12 +340,12 @@ def attempt(method: str, db_path: str, workdir: str) -> dict:
             literal = target.replace("'", "''")
             con = sqlite3.connect(db_path)
             try:
-                con.execute("VACUUM INTO '%s'" % literal)
+                con.execute(f"VACUUM INTO '{literal}'")
             finally:
                 con.close()
             result.update(ok=True, path=target, note='VACUUM INTO 完成')
         except Exception as e:
-            result['note'] = '%s: %s' % (type(e).__name__, e)
+            result['note'] = f'{type(e).__name__}: {e}'
             if os.path.exists(target):
                 os.remove(target)
         return result
@@ -353,9 +353,9 @@ def attempt(method: str, db_path: str, workdir: str) -> dict:
     if method == 'recover_cli':
         cli = _find_cli()
         if not cli:
-            result['note'] = '未找到 sqlite3 命令行，设置 %s 指定路径' % CLI_ENV
+            result['note'] = f'未找到 sqlite3 命令行，设置 {CLI_ENV} 指定路径'
             return result
-        sql_path = os.path.join(workdir, 'recover-%s.sql' % int(time.time() * 1000))
+        sql_path = os.path.join(workdir, f'recover-{int(time.time() * 1000)}.sql')
         target = _fresh_path(workdir, 'cli')
         try:
             with open(sql_path, 'wb') as out:
@@ -376,7 +376,7 @@ def attempt(method: str, db_path: str, workdir: str) -> dict:
                                       built.stderr.decode('utf-8', 'ignore')[:512]))
             result.update(ok=True, path=target, note='.recover 导出并重建完成')
         except Exception as e:
-            result['note'] = '%s: %s' % (type(e).__name__, e)
+            result['note'] = f'{type(e).__name__}: {e}'
             if os.path.exists(target):
                 os.remove(target)
         finally:
@@ -387,7 +387,7 @@ def attempt(method: str, db_path: str, workdir: str) -> dict:
                 pass
         return result
 
-    result['note'] = '未知手段: %s' % method
+    result['note'] = f'未知手段: {method}'
     return result
 
 
@@ -438,7 +438,7 @@ def _backup_before_repair(db_path: str, home=None, backup_fn=None) -> dict:
             result = backup_fn(db_path)
         except Exception as e:
             return {'status': 'failed', 'ok': False, 'path': '',
-                    'note': '%s: %s' % (type(e).__name__, e)}
+                    'note': f'{type(e).__name__}: {e}'}
         if isinstance(result, str):
             return {'status': 'ok', 'ok': True, 'path': result}
         if isinstance(result, dict):
@@ -452,7 +452,7 @@ def _backup_before_repair(db_path: str, home=None, backup_fn=None) -> dict:
             _SnapshotTarget(db_path), _backup_config(), reason='recovery'))
     except Exception as e:
         return {'status': 'failed', 'ok': False, 'path': '',
-                'note': '%s: %s' % (type(e).__name__, e)}
+                'note': f'{type(e).__name__}: {e}'}
     report.setdefault('ok', str(report.get('status', 'failed')) == 'ok')
     report.setdefault('path', '')
     if report.get('ok'):
@@ -485,7 +485,7 @@ def run_recovery(db_path: str, home=None, workdir=None,
         return report
 
     if not os.path.isfile(db_path):
-        return finish('failed', False, '库文件不存在: %s' % db_path)
+        return finish('failed', False, f'库文件不存在: {db_path}')
 
     backup = _backup_before_repair(db_path, home=home, backup_fn=backup_fn)
     report['backup'] = backup
@@ -502,10 +502,9 @@ def run_recovery(db_path: str, home=None, workdir=None,
     try:
         os.makedirs(tmp_root, exist_ok=True)
     except OSError as e:
-        return finish('failed', False, '临时目录不可用: %s' % e)
+        return finish('failed', False, f'临时目录不可用: {e}')
 
-    combos = _combinations() if methods is None else [
-        tuple(methods)] if isinstance(methods, str) else [tuple(methods)]
+    combos = _combinations() if methods is None else [tuple(methods)]
     working = tmp_root
     try:
         with tempfile.TemporaryDirectory(prefix='zc-recover-', dir=working) as td:
@@ -525,17 +524,16 @@ def run_recovery(db_path: str, home=None, workdir=None,
                                  'verify': check})
                             # 坏库留档不删除，成功产物原子替换到原位置
                             corrupt = db_path + '.corrupt-' + datetime.now(
-                                timezone.utc).strftime('%Y%m%d%H%M%S')
+                                UTC).strftime('%Y%m%d%H%M%S')
                             try:
                                 shutil.copy2(db_path, corrupt)
                                 os.replace(current, db_path)
                             except OSError as e:
                                 return finish('failed', False,
-                                              '恢复成功但替换原库失败: %s' % e,
+                                              f'恢复成功但替换原库失败: {e}',
                                               attempts=report['attempts'])
                             return finish('ok', True,
-                                          '组合 %s 恢复成功（%s）。%s'
-                                          % ('+'.join(combo), check['note'],
+                                          '组合 {} 恢复成功（{}）。{}'.format('+'.join(combo), check['note'],
                                              DATA_WARNING),
                                           attempts=report['attempts'],
                                           corrupt_path=corrupt)
@@ -543,10 +541,10 @@ def run_recovery(db_path: str, home=None, workdir=None,
                                            'steps': steps,
                                            'verify': _verify(current)})
             return finish('failed', False,
-                          '全部组合均未恢复成功。已保留原始库与备份。%s' % DATA_WARNING,
+                          f'全部组合均未恢复成功。已保留原始库与备份。{DATA_WARNING}',
                           attempts=report['attempts'])
     except Exception as e:
-        return finish('failed', False, '恢复流程异常（%s: %s）' % (type(e).__name__, e),
+        return finish('failed', False, f'恢复流程异常（{type(e).__name__}: {e}）',
                       attempts=report['attempts'])
 
 

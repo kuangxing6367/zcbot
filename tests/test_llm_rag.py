@@ -2,7 +2,6 @@
 
 不依赖网络与原生扩展：用确定性假 embedding + memory 后端，CI 也能跑。
 """
-import asyncio
 import os
 import sys
 import tempfile

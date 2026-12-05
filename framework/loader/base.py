@@ -11,23 +11,15 @@ framework/deps/，经 PluginDepsMixin 混入本类；公开函数继续从本模
 import logging
 import os
 import threading
-from typing import Dict
 
 import yaml
 
 from framework.deps import (
     PluginDepsMixin,
-    _check_version_compatible,
-    _parse_requirements_file,
-    _parse_ver,
-    _parse_version_spec,
-    pip_install_all,
-    pip_install_requirements,
-    pip_install_with_mirror,
 )
 from framework.loader.config import _CONFIG_FILE_EXTS, PluginConfigMixin
 from framework.loader.graph import PluginGraphMixin
-from framework.loader.lifecycle import PluginLifecycleMixin, _PluginSourceLoader
+from framework.loader.lifecycle import PluginLifecycleMixin
 from framework.loader.runtime import PluginRuntimeMixin
 from framework.loader.ui import (
     PluginGroupSettingsMixin,
@@ -275,7 +267,7 @@ class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, P
         yaml_path = os.path.join(self.plugins_dat_dir, plugin_name, 'plugin.yaml')
         if os.path.isfile(yaml_path):
             try:
-                with open(yaml_path, 'r', encoding='utf-8') as f:
+                with open(yaml_path, encoding='utf-8') as f:
                     return yaml.safe_load(f) or {}
             except Exception as e:
                 logger.warning(f"[{plugin_name}] 读取 plugins_dat/plugin.yaml 失败: {e}，回退到代码目录")
@@ -284,7 +276,7 @@ class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, P
         yaml_path = os.path.join(self.plugins_dir, plugin_name, 'plugin.yaml')
         if os.path.isfile(yaml_path):
             try:
-                with open(yaml_path, 'r', encoding='utf-8') as f:
+                with open(yaml_path, encoding='utf-8') as f:
                     return yaml.safe_load(f) or {}
             except Exception as e:
                 logger.warning(f"[{plugin_name}] 读取代码目录 plugin.yaml 失败: {e}")
@@ -299,7 +291,7 @@ class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, P
         fpath = os.path.join(self.plugins_dat_dir, plugin_name, filename)
         if not os.path.isfile(fpath):
             raise FileNotFoundError(f'文件不存在: {filename}')
-        with open(fpath, 'r', encoding='utf-8') as f:
+        with open(fpath, encoding='utf-8') as f:
             return f.read()
 
     def _upsert_plugin_db(self, plugin_name: str, meta: dict):
@@ -382,7 +374,7 @@ class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, P
             try:
                 register_func(ctx)
             except Exception as e:
-                logger.error(f"[{plugin_name}] register(ctx) 执行异常: {e}", exc_info=True)
+                logger.exception(f"[{plugin_name}] register(ctx) 执行异常: {e}")
                 # 自修复：记录失败时刻的文件快照，供心跳检测到文件修复后自动重试
                 self._failed_mtimes[plugin_name] = self._snapshot_mtime(plugin_name)
                 return False
@@ -567,8 +559,8 @@ class PluginLoader(PluginDepsMixin, PluginUiExtensionsMixin, PluginWebuiMixin, P
                         f"ON DUPLICATE KEY UPDATE {base_upd}, "
                         "require_perm = VALUES(require_perm)"
                     )
-                    params = [p + ((c.get('require_perm') or ''),)
-                              for p, c in zip(params, commands)]
+                    params = [(*p, c.get('require_perm') or '')
+                              for p, c in zip(params, commands, strict=False)]
                 else:
                     sql = (
                         f"INSERT INTO commands ({base_cols}) "

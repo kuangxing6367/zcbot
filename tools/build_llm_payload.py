@@ -60,7 +60,7 @@ def _md5(data: bytes) -> str:
 def _read_version() -> str:
     """从 main.py 静态解析 __version__（不执行插件代码）"""
     path = os.path.join(_SRC_ROOT, 'main.py')
-    with open(path, 'r', encoding='utf-8') as f:
+    with open(path, encoding='utf-8') as f:
         tree = ast.parse(f.read(), filename=path)
     for node in tree.body:
         if isinstance(node, ast.Assign):

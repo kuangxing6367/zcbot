@@ -16,7 +16,6 @@ from framework.messaging.segments import (
     media_segments,
     normalize_message,
     pick,
-    segments_to_text,
 )
 from framework.messaging.segments import (
     first as first_seg,

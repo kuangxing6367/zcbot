@@ -396,7 +396,6 @@ def test_api_request_11244_refreshes_token_and_retries():
 
 
 def test_send_group_error_hint_11255():
-    import asyncio as _aio
     e = main._ApiError('POST', '/x', {'code': 11255, 'err_code': 11255,
                                       'message': 'removed'})
     hint = main.QQOfficialAdapter._group_error_hint(e)

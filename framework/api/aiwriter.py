@@ -224,7 +224,7 @@ def register(ctx):
             return jsonify({'code': 0, 'data': svc.config()})
         except Exception as e:
             logger.error('[aiwriter] 读配置失败: %s', e)
-            return jsonify({'code': 500, 'msg': '读取配置失败: %s' % e}), 500
+            return jsonify({'code': 500, 'msg': f'读取配置失败: {e}'}), 500
 
     @app.route('/api/aiwriter/config', methods=['PUT'])
     @require_super
@@ -285,7 +285,7 @@ def register(ctx):
                           text[:120], {'ok': False, 'err': str(e)[:200]})
             except Exception as _exc:
                 logger.debug('[aiwriter] 审计写入失败: %s', _exc)
-            return jsonify({'code': 500, 'msg': '智能体执行失败: %s' % e}), 500
+            return jsonify({'code': 500, 'msg': f'智能体执行失败: {e}'}), 500
 
         try:
             audit_log(admin['id'], admin['username'], 'aiwriter_chat', 'aiwriter',
@@ -312,7 +312,7 @@ def register(ctx):
                     'workspace': svc.workspace()}
         except Exception as e:
             logger.error('[aiwriter] 列会话失败: %s', e)
-            return jsonify({'code': 500, 'msg': '读取会话失败: %s' % e}), 500
+            return jsonify({'code': 500, 'msg': f'读取会话失败: {e}'}), 500
         return jsonify({'code': 0, 'data': data})
 
     @app.route('/api/aiwriter/sessions', methods=['POST'])
@@ -344,7 +344,7 @@ def register(ctx):
             msgs = svc.history(key) or []
         except Exception as e:
             logger.error('[aiwriter] 读取会话历史失败 %s: %s', key, e)
-            return jsonify({'code': 500, 'msg': '读取会话历史失败: %s' % e}), 500
+            return jsonify({'code': 500, 'msg': f'读取会话历史失败: {e}'}), 500
         return jsonify({'code': 0, 'data': {
             'key': key,
             'messages': [{'role': m.get('role'), 'content': m.get('content')} for m in msgs],
@@ -425,7 +425,7 @@ def register(ctx):
             return jsonify({'code': 0, 'data': svc.changes(limit=limit)})
         except Exception as e:
             logger.error('[aiwriter] 列改动失败: %s', e)
-            return jsonify({'code': 500, 'msg': '读取改动记录失败: %s' % e}), 500
+            return jsonify({'code': 500, 'msg': f'读取改动记录失败: {e}'}), 500
 
     @app.route('/api/aiwriter/changes/<change_id>', methods=['GET'])
     @require_super

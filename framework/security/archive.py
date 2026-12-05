@@ -19,7 +19,6 @@ containment 复核（纵深防御），重点补的是**资源配额与命名可
 import os
 import re
 import unicodedata
-import zipfile
 
 __all__ = [
     'DEFAULT_LIMITS',
@@ -73,15 +72,15 @@ def _check_name(name, lim):
     if not isinstance(name, str) or not name:
         raise SafeArchiveError('empty archive member name')
     if len(name.encode('utf-8', 'surrogatepass')) > 255 or len(name) > lim['max_name_len']:
-        raise SafeArchiveError('archive member name too long: %r' % name[:80])
+        raise SafeArchiveError(f'archive member name too long: {name[:80]!r}')
     if '\x00' in name or any(ord(c) < 32 for c in name):
         raise SafeArchiveError('control character in archive member name')
     if '\\' in name:
-        raise SafeArchiveError('backslash in archive member name: %r' % name[:80])
+        raise SafeArchiveError(f'backslash in archive member name: {name[:80]!r}')
     if name.startswith('/'):
-        raise SafeArchiveError('absolute archive member path: %r' % name[:80])
+        raise SafeArchiveError(f'absolute archive member path: {name[:80]!r}')
     if re.match(r'^[A-Za-z]:', name):
-        raise SafeArchiveError('drive-qualified archive member path: %r' % name[:80])
+        raise SafeArchiveError(f'drive-qualified archive member path: {name[:80]!r}')
     parts = [p for p in name.split('/') if p not in ('', '.')]
     if not parts:
         return
@@ -89,14 +88,14 @@ def _check_name(name, lim):
         raise SafeArchiveError('archive member path too deep')
     for part in parts:
         if part == '..':
-            raise SafeArchiveError('path traversal segment in %r' % name[:80])
+            raise SafeArchiveError(f'path traversal segment in {name[:80]!r}')
         if ':' in part:
-            raise SafeArchiveError('NTFS alternate data stream / colon in %r' % part[:80])
+            raise SafeArchiveError(f'NTFS alternate data stream / colon in {part[:80]!r}')
         if part != part.strip() or part.endswith('.'):
-            raise SafeArchiveError('trailing dot/space in %r' % part[:80])
+            raise SafeArchiveError(f'trailing dot/space in {part[:80]!r}')
         stem = part.rsplit('.', 1)[0].upper()
         if stem in _WINDOWS_RESERVED:
-            raise SafeArchiveError('Windows reserved device name %r' % part[:80])
+            raise SafeArchiveError(f'Windows reserved device name {part[:80]!r}')
 
 
 def validate_zip(zf, limits=None):
@@ -120,12 +119,12 @@ def validate_zip(zf, limits=None):
         # 大小写 / NFC 归一化后重名：Windows / macOS 默认文件系统会静默覆盖
         key = unicodedata.normalize('NFC', name).casefold()
         if key in seen:
-            raise SafeArchiveError('case/normalization collision: %r' % name[:80])
+            raise SafeArchiveError(f'case/normalization collision: {name[:80]!r}')
         seen.add(key)
 
         mode = (info.external_attr >> 16) & 0xFFFF
         if (mode & 0xF000) in _FORBIDDEN_FILE_TYPES:
-            raise SafeArchiveError('special file type (symlink/device/FIFO): %r' % name[:80])
+            raise SafeArchiveError(f'special file type (symlink/device/FIFO): {name[:80]!r}')
 
         size = int(info.file_size or 0)
         csize = int(info.compress_size or 0)
@@ -164,7 +163,7 @@ def safe_extract_zip(zf, dest, limits=None, prevalidated=False):
         except ValueError:
             contained = False
         if not contained:
-            raise SafeArchiveError('member escapes destination: %r' % info.filename[:80])
+            raise SafeArchiveError(f'member escapes destination: {info.filename[:80]!r}')
     zf.extractall(dest_real)
     if stats is None:
         stats = validate_zip(zf, limits)

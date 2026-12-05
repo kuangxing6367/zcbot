@@ -47,7 +47,7 @@ class Session:
         self._expires = time.time() + t
         try:
             return await asyncio.wait_for(self._future, t)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return None
 
     async def ask(self, prompt: str, timeout: float = None) -> dict:
@@ -111,7 +111,7 @@ class SessionManager:
 
         try:
             return await asyncio.wait_for(fut, timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             with self._lock:
                 self._sessions.pop(key, None)
             return None

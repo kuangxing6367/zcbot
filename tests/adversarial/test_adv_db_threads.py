@@ -2,7 +2,6 @@
 
 用例说明见同目录 FINDINGS.md。
 """
-import os
 import threading
 
 from framework.database.db import Database
@@ -82,7 +81,6 @@ def test_shutdown_then_query_self_heals_sqlite(tmp_path):
 
 def test_mysql_shutdown_then_query_rebuilds_pool():
     """C2：MySQL 池被误关后查询应惰性重建，而不是让全框架查询挂死。"""
-    import types
 
     from framework.database.db_conn import DatabaseConnMixin
 

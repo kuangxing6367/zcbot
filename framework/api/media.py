@@ -76,7 +76,7 @@ def register(ctx):
         try:
             rows = db.query(
                 "SELECT id, seg_type, user_id, group_id, detail, created_at "
-                "FROM media_messages %s ORDER BY id DESC LIMIT %%s" % where, params)
+                f"FROM media_messages {where} ORDER BY id DESC LIMIT %s", params)
             return jsonify({'code': 0, 'data': rows, 'known_types': sorted(ALL_TYPES)})
         except Exception as e:
             logger.error('[media] 查询失败: %s', e)

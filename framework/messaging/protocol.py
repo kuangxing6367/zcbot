@@ -9,7 +9,7 @@ import asyncio
 import logging
 import threading
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Optional
+from typing import Any
 
 from framework.hooks import HookPoints
 from framework.messaging.contract import (
@@ -461,8 +461,8 @@ class ServiceRegistry:
         try:
             handle['callback'](service)
         except Exception as e:
-            logger.error(
-                f"服务 [{handle.get('name')}] 就绪回调异常: {e}", exc_info=True)
+            logger.exception(
+                f"服务 [{handle.get('name')}] 就绪回调异常: {e}")
 
     def protocol_adapters(self) -> dict[str, ProtocolAdapter]:
         """全部已注册协议适配器 {adapter_id: adapter}（连接页/状态聚合用）"""

@@ -107,11 +107,11 @@ def _evict_stale_gzip_cache():
             packed = _gzip_cache.pop(key, None)
             if packed is not None:
                 _gzip_cache_bytes -= len(packed)
-        if _gzip_cache_bytes < 0:
-            _gzip_cache_bytes = 0
+        _gzip_cache_bytes = max(_gzip_cache_bytes, 0)
 
 
-def _serve_file(directory: str, filename: str, *, cache_ttl: int | None = None):
+def _serve_file(directory: str, filename: str, *, cache_ttl: int | None = None,
+                mime: str | None = None):
     """安全地返回静态文件，带条件请求、长缓存与按需 gzip。
 
     走 safe_join 而不是 os.path.join：filename 来自 URL，直接拼接等于把
@@ -136,17 +136,16 @@ def _serve_file(directory: str, filename: str, *, cache_ttl: int | None = None):
         return resp
 
     ext = os.path.splitext(path)[1].lower()
-    mime = mimetypes.guess_type(path)[0] or 'application/octet-stream'
+    mime = mime or mimetypes.guess_type(path)[0] or 'application/octet-stream'
 
     if cache_ttl is None:
         cache_ttl = _TTL_HASHED if _HASHED_NAME.match(os.path.basename(path)) else _TTL_PLAIN
 
     body = None
-    encoding = None
     if ext in _GZIP_EXT and st.st_size >= _GZIP_MIN_BYTES and _accepts_gzip():
         body = _gzip_bytes(path, st)
         if body is not None:
-            encoding = 'gzip'
+            pass
 
     if body is None:
         # 未压缩：交给 Flask 以文件流形式返回，大文件不占内存
@@ -180,6 +179,11 @@ def register(ctx):
         """WebUI 构建产物目录：统一走 framework.paths（支持内核内嵌插件布局）"""
         from framework.paths import webui_web_dir
         return webui_web_dir()
+
+    def _flutter_root_dir():
+        """Flutter WebUI 产物目录（/flutter/ 挂载点）。"""
+        from framework.paths import webui_flutter_dir
+        return webui_flutter_dir()
 
     def _override_entry_url() -> str:
         """
@@ -231,6 +235,32 @@ def register(ctx):
             return _serve_file(web_static, f'{page}.html', cache_ttl=_TTL_HTML)
         return jsonify({'code': 404, 'msg': '页面不存在'}), 404
 
+    @app.route('/flutter/')
+    def serve_flutter_index():
+        """Flutter WebUI 入口（与默认 Vue 面板并存，互不覆盖）。
+
+        产物必须用 `--base-href /flutter/` 构建，否则资源会打到根路径。
+        目录不存在时 404，不影响默认面板。
+        """
+        root = _flutter_root_dir()
+        if not os.path.isfile(os.path.join(root, 'index.html')):
+            return Response('Not Found', status=404, mimetype='text/plain')
+        return _serve_file(root, 'index.html', cache_ttl=_TTL_HTML)
+
+    @app.route('/flutter/<path:filename>')
+    def serve_flutter_asset(filename):
+        """Flutter 产物静态资源（bootstrap / main.dart.js / canvaskit / assets）。
+
+        与默认面板一样走 safe_join，只允许读该目录内的文件。
+        """
+        root = _flutter_root_dir()
+        ext = os.path.splitext(filename)[1].lower()
+        # wasm / 字体等 Python mimetypes 未必认识，显式兜底，避免 nosniff 下被拒
+        if ext == '.wasm':
+            return _serve_file(root, filename, cache_ttl=_TTL_PLAIN,
+                               mime='application/wasm')
+        return _serve_file(root, filename)
+
     @app.route('/')
     def serve_index():
         """根路径：若插件接管了前端则 redirect 到插件入口，否则返回框架默认 index.html
@@ -248,7 +278,7 @@ def register(ctx):
 
         # 需要注入配置脚本：读模板后在 </head> 前插入同源外部脚本（CSP 允许）
         try:
-            with open(os.path.join(web_static, 'index.html'), 'r', encoding='utf-8') as f:
+            with open(os.path.join(web_static, 'index.html'), encoding='utf-8') as f:
                 html = f.read()
         except Exception as _exc:
             logger.debug('[serve_index] 捕获异常后按降级路径继续: %s', _exc)

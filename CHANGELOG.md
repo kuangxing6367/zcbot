@@ -26,6 +26,30 @@
 
 ---
 
+## [1.28.22] - 2026-12-06
+
+> 主题：接入端实现迁入 `adapt/`（旧路径保留兼容壳），新增适配器实例管理 API、面板背景图代理与 WebSocket 交互终端，并修掉一批停机与启动期问题。默认 Web 面板仍为原有 Vue 3 前端。
+
+### 变更
+
+- 官方接入端实现由 `core_plugins/<name>/main.py` 迁到 `adapt/<name>/main.py`；`core_plugins/<name>/main.py` 保留为兼容壳（`sys.modules[__name__]` 指向实现模块），插件发现契约、`__plugin_meta__` 静态解析与运维脚本的模块属性赋值行为不变
+- `import zcbot` 与 `import framework` 共享同一模块实例，`zcbot.*` 解析到对应 `framework.*`，不产生第二份模块实例
+
+### 新增
+
+- 适配器实例管理 API `GET/POST/PUT/DELETE /api/adapters`：一条记录对应一个实例，支持新增、按 `manifest.config_schema` 渲染表单、热重载与删除；实例增删改限超管
+- 面板背景图解析代理 `/api/background`：后端代请求用户填写的随机图片 API 并解析真实图片 URL，协议收窄到 http/https，避免浏览器端 CORS 与 HTML 响应问题
+- WebSocket 交互终端服务（真 PTY）：独立端口提供服务，前端先用超管令牌换取一次性票据再连接，绕开 waitress 不支持 WebSocket upgrade 的限制
+- 框架版本检查调度器：启动时与每 12 小时只读拉取 GitHub 最新 Release 与本地 VERSION 比对，仅写日志与 stdout，不下载、不覆盖、不重启
+- 新增适配器目录、实例管理、QQ 官方兼容壳、版本检查与 Web 服务停机的回归测试
+
+### 修复
+
+- Web 服务器停机竞态：按 waitress 安全顺序先停 `task_dispatcher` 并等待 handler 线程退出再 `close()`，修掉停机时的 `OSError: [Errno 9] Bad file descriptor` 与端口残留
+- `web.api_port or web.port` 取代冗余三元判断，纯 API 模式监听端口判定更直接
+- 面板 CSP 放行背景图第三方图片域名（只放行 `img-src`，不放行 `script-src`/`connect-src`）
+- 数据库备份/恢复、schema 校验、插件加载与 CLI 若干健壮性修补
+
 ## [1.28.21] - 2026-12-02
 
 > 主题：修复官方插件 WebUI 注册与静态资源交付，恢复 WebUI 黑匣子入口并放行官方 bundle 所需 CSP。

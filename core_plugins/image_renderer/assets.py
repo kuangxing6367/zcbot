@@ -43,7 +43,6 @@
 这种不一致比直接失败更难查。
 """
 import hashlib
-import io
 import json
 import logging
 import os
@@ -80,7 +79,7 @@ def platform_key():
     if not sys.platform.startswith('linux'):
         return None
     arch = (platform.machine() or '').lower()
-    if 'loongarch' in arch or arch in ('loong64',):
+    if 'loongarch' in arch or arch == 'loong64':
         return 'linux-loongarch64'
     if arch.startswith('armv7') or arch in ('armv8l', 'armhf'):
         return 'linux-armv7'
@@ -294,7 +293,7 @@ class AssetManager:
         except OSError:
             return None
         if free < need_bytes:
-            raise IOError(
+            raise OSError(
                 f'磁盘空间不足：需要约 {need_bytes / 1048576.0:.0f}MB，{path} 所在卷只剩 {free / 1048576.0:.0f}MB')
         return free
 
@@ -491,8 +490,8 @@ class AssetManager:
             return st
 
         if not ok:
-            st.error = reason + '。可在 WebUI 把 data 目录改到可写位置，或手动放置资源到 ' \
-                                '插件目录（见下方提示）'
+            st.error = (reason + '。可在 WebUI 把 data 目录改到可写位置，或手动放置资源到 '
+                        + '插件目录（见下方提示）')
             st.manual_hint = self.manual_hint_text()
             self._state = st
             _log('渲染资源无法获取：' + st.error, 'error')
@@ -517,7 +516,7 @@ class AssetManager:
             # 2) 提交。这一步才碰正式目录，之前的失败都不会污染已有资源。
             err = self._commit(self.version_dir + '.part', self.version_dir)
             if err:
-                raise IOError(err)
+                raise OSError(err)
             try:
                 os.replace(tmp_zip, os.path.join(
                     os.path.dirname(tmp_zip), 'assets.zip'))
@@ -594,9 +593,9 @@ class AssetManager:
             except OSError as e:
                 # ENOSPC / EACCES：区分「网络断了」和「盘写不下」，
                 # 否则用户看到 ConnectionReset 会去查网络，方向完全错。
-                raise IOError(f'写入临时文件失败（磁盘满 / 目录只读 / 配额耗尽）：{e}')
+                raise OSError(f'写入临时文件失败（磁盘满 / 目录只读 / 配额耗尽）：{e}') from e
             if total and int(total) != got:
-                raise IOError(f'下载不完整：期望 {total} 字节，实际 {got}')
+                raise OSError(f'下载不完整：期望 {total} 字节，实际 {got}')
 
     def _extract(self, zip_path):
         """安全解压（防路径穿越）+ 逐条校验，返回包内 manifest.json 的 dict。
@@ -622,7 +621,7 @@ class AssetManager:
                 # 路径穿越防护：规范化后必须仍在目标目录内
                 dest = os.path.normpath(os.path.join(tmp_target, name))
                 if not dest.startswith(os.path.abspath(tmp_target) + os.sep):
-                    raise IOError(f'资源包内包含非法路径: {name}')
+                    raise OSError(f'资源包内包含非法路径: {name}')
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
                 with zf.open(info) as src, open(dest, 'wb') as out:
                     shutil.copyfileobj(src, out)
@@ -637,7 +636,7 @@ class AssetManager:
         bad = self._verify_extracted(tmp_target, manifest)
         if bad:
             shutil.rmtree(tmp_target, ignore_errors=True)
-            raise IOError('资源包校验失败: ' + '；'.join(bad[:5]))
+            raise OSError('资源包校验失败: ' + '；'.join(bad[:5]))
 
         # 注意：这里**不**动正式目录。解压与校验全部发生在 .part 里，
         # 提交交给 download 的 _commit()——它要处理「正式目录只读/删不掉」的情形，

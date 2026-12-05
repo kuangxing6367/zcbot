@@ -105,33 +105,45 @@ def test_adapters_use_backoff():
         try:
             mod = importlib.import_module(mod_path)
         except Exception as e:
-            print('跳过 %s（导入失败：%s）' % (label, e))
+            print(f'跳过 {label}（导入失败：{e}）')
             continue
         cls = getattr(mod, cls_name, None)
         if cls is None:
             candidates = [n for n in dir(mod) if n.endswith('Adapter')]
-            check('%s：找到适配器类' % label, bool(candidates), str(candidates))
+            check(f'{label}：找到适配器类', bool(candidates), str(candidates))
             cls = getattr(mod, candidates[0])
         try:
             inst = cls(_stub_framework(), **kwargs)
         except Exception as e:
-            check('%s：构造函数可无副作用创建' % label, False, str(e))
-        check('%s：持有统一退避实例' % label,
+            check(f'{label}：构造函数可无副作用创建', False, str(e))
+        check(f'{label}：持有统一退避实例',
               isinstance(getattr(inst, '_backoff', None), Backoff), cls_name)
 
 
 def test_no_fixed_interval_sleep_left():
-    """源码级守卫：WS 适配器的 supervise 循环不得再按固定间隔 sleep。"""
+    """源码级守卫：WS 适配器的 supervise 循环不得再按固定间隔 sleep。
+
+    实现已迁到 adapt/，旧 core_plugins 路径只剩兼容壳；守卫跟随实现位置，
+    任一路径命中退避写法即通过（迁移前后都能跑）。
+    """
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    for rel in ('core_plugins/ws_client/main.py', 'core_plugins/discord/main.py',
-                'core_plugins/qq_official/main.py'):
-        path = os.path.join(root, rel)
-        with open(path, encoding='utf-8') as f:
-            src = f.read()
-        check('%s：重连等待走退避' % rel,
-              '_backoff.next_delay' in src, '未发现 _backoff.next_delay')
-        check('%s：不再固定间隔重连' % rel,
-              'asyncio.sleep(self.reconnect_interval)' not in src, '仍有固定间隔')
+    pairs = (
+        ('core_plugins/ws_client/main.py', 'adapt/wsclient/main.py'),
+        ('core_plugins/discord/main.py', 'adapt/discord/main.py'),
+        ('core_plugins/qq_official/main.py', 'adapt/qqofficial/main.py'),
+    )
+    for old, new in pairs:
+        srcs = []
+        for rel in (new, old):
+            path = os.path.join(root, rel)
+            if os.path.isfile(path):
+                with open(path, encoding='utf-8') as f:
+                    srcs.append(f.read())
+        joined = '\n'.join(srcs)
+        check(f'{new}：重连等待走退避',
+              '_backoff.next_delay' in joined, '未发现 _backoff.next_delay')
+        check(f'{new}：不再固定间隔重连',
+              'asyncio.sleep(self.reconnect_interval)' not in joined, '仍有固定间隔')
 
 
 def run_all():

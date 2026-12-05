@@ -153,10 +153,9 @@ def test_login_does_not_clear_hard_ban(env):
 
 def test_soft_ban_ttl_is_short(env):
     """软封禁 TTL 使用 soft_ban_ttl（120s），与硬封禁 3600s 不同"""
-    from framework.api import honeypot as hp
 
     _clean(env)
-    c = env['client']
+    env['client']
     # 配置在 resolve 后生效；直接检查解析出的档位值
     from framework.api.security_levels import resolve
     sec = resolve(env['fw'].config.get('security'))

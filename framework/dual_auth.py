@@ -25,7 +25,6 @@ import secrets
 import string
 import threading
 import time
-from typing import Optional, Tuple
 
 logger = logging.getLogger('zcbot')
 
@@ -63,9 +62,9 @@ def is_internal_ip(ip: str) -> bool:
     if ip in ('localhost', '::1', '127.0.0.1'):
         return True
     # IPv6 内网前缀
-    if ip.startswith('fc') or ip.startswith('fd') or ip.startswith('fe80'):
+    if ip.startswith(('fc', 'fd', 'fe80')):
         return True
-    if ip.startswith('127.') or ip.startswith('192.168.'):
+    if ip.startswith(('127.', '192.168.')):
         return True
     if ip.startswith('172.'):
         try:

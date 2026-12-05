@@ -101,7 +101,7 @@ def _index_columns(db, table):
 def test_all_required_tables_created(schema_db):
     """init.sql 声明的核心表必须全部建出来（不是「建了大部分」）。"""
     have = _tables(schema_db)
-    missing = sorted(set(t.lower() for t in _REQUIRED_TABLES) - have)
+    missing = sorted({t.lower() for t in _REQUIRED_TABLES} - have)
     assert not missing, f"缺少核心表: {missing}"
 
 

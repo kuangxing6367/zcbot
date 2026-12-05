@@ -85,8 +85,8 @@ def main():
           security_levels.resolve({'level': 'low', 'honeypot': {'tarpit_ms': 0}})
           ['honeypot']['tarpit_ms'] == 0)
     check('档位递减：tarpit 随等级单调增',
-          [security_levels.resolve({'level': l})['honeypot']['tarpit_ms']
-           for l in ('off', 'low', 'medium', 'high', 'paranoid')] == [0, 200, 600, 1500, 3000])
+          [security_levels.resolve({'level': lvl})['honeypot']['tarpit_ms']
+           for lvl in ('off', 'low', 'medium', 'high', 'paranoid')] == [0, 200, 600, 1500, 3000])
 
     # ==================================================================
     # 二、蜜罐诱饵（medium = 全量诱饵集）

@@ -22,10 +22,9 @@ def test_commit_persists(db, tx_table):
 
 
 def test_rollback_discards(db, tx_table):
-    with pytest.raises(RuntimeError):
-        with db.transaction():
-            db.insert(f'INSERT INTO `{tx_table}` (v) VALUES (%s)', (2,))
-            raise RuntimeError('boom')
+    with pytest.raises(RuntimeError), db.transaction():
+        db.insert(f'INSERT INTO `{tx_table}` (v) VALUES (%s)', (2,))
+        raise RuntimeError('boom')
     assert db.count(f'SELECT COUNT(*) AS n FROM `{tx_table}`') == 0, '回滚后仍有数据'
 
 
@@ -65,7 +64,7 @@ def test_close_inside_transaction_does_not_kill_pinned_connection(db, tx_table):
 def test_transaction_uses_same_connection(db, tx_table):
     """事务内两次插入必须落在同一连接上，否则「一起成功/一起失败」不成立。"""
     ids = []
-    with db.transaction() as conn:
+    with db.transaction():
         cid = db.scalar('SELECT CONNECTION_ID()')
         db.insert(f'INSERT INTO `{tx_table}` (v) VALUES (%s)', (30,))
         ids.append(db.scalar('SELECT CONNECTION_ID()'))

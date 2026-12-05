@@ -250,8 +250,8 @@ def _announce(cfg, password, path, username=None):
     lines = [
         '[WebUI 应急管理员] 已生成应急登录凭据（明文仅显示这一次，请立即离线保存）：',
         '  用户名: %s' % (username or cfg.get('username')),
-        '  密码:   %s' % password,
-        '  配置:   %s（权限 0600，文件内只有 bcrypt 哈希）' % path,
+        f'  密码:   {password}',
+        f'  配置:   {path}（权限 0600，文件内只有 bcrypt 哈希）',
         '  忘记密码可执行: python -m framework.api.emergency_admin --reset',
     ]
     banner = '\n'.join(lines)
@@ -435,15 +435,15 @@ def _main():
     args = parser.parse_args()
     if args.list:
         for item in list_admins(args.base):
-            print('%s\t%s' % (item['username'], item['role']))
+            print('{}\t{}'.format(item['username'], item['role']))
         return
     if args.remove:
         remove_admin(args.remove, args.base)
-        print('已删除应急管理员: %s' % args.remove)
+        print(f'已删除应急管理员: {args.remove}')
         return
     if args.username and args.password:
         add_admin(args.username, args.password, base=args.base)
-        print('应急管理员已更新: %s' % args.username)
+        print(f'应急管理员已更新: {args.username}')
         return
     if args.reset:
         reset_password(args.base, username=args.username)

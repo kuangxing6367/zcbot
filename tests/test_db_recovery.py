@@ -19,7 +19,7 @@ from framework.database import recovery as rc
 @pytest.fixture(autouse=True)
 def _isolated_config(monkeypatch):
     """恢复流程读配置时只拿默认值，避免本机 config.yaml 干扰断言。"""
-    monkeypatch.setattr(rc, 'get_config', lambda: {})
+    monkeypatch.setattr(rc, 'get_config', dict)
 
 
 @pytest.fixture()

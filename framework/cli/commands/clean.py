@@ -20,7 +20,7 @@ def do_clean(args, working_dir):
                 dirs[:] = []
                 continue
             for fn in files:
-                if fn.endswith(".pyc") or fn.endswith(".pyo"):
+                if fn.endswith((".pyc", ".pyo")):
                     try:
                         os.remove(os.path.join(dirpath, fn))
                         removed += 1

@@ -125,7 +125,7 @@ class SettingsScreen(ModalScreen):
             with VerticalScroll(id='fields'):
                 for name, label, _typ in _SETTINGS_FIELDS:
                     val = cfg.get(name, '')
-                    yield Label('%s' % label)
+                    yield Label(f'{label}')
                     yield Input(value=str(val if val is not None else ''), id='f-' + name)
             with Horizontal(id='btns'):
                 yield Button('取消', id='cancel')
@@ -157,7 +157,7 @@ class SettingsScreen(ModalScreen):
                 else:
                     cfg[name] = raw
             except ValueError:
-                self.notify('值非法：%s = %r' % (name, raw), severity='error')
+                self.notify(f'值非法：{name} = {raw!r}', severity='error')
                 return
         try:
             self.plugin._rebuild_tools(cfg)
@@ -165,7 +165,7 @@ class SettingsScreen(ModalScreen):
             self.plugin._persist_cfg(self.plugin._FW, cfg)
         except Exception as e:
             logger.debug('[_save] 捕获异常后按降级路径继续: %s', e)
-            self.notify('保存失败：%s' % e, severity='error')
+            self.notify(f'保存失败：{e}', severity='error')
             return
         self.dismiss(True)
 
@@ -223,9 +223,9 @@ class SessionScreen(ModalScreen):
             ts = datetime.datetime.fromtimestamp(s['updated']).strftime('%m-%d %H:%M') \
                 if s.get('updated') else '—'
             mark = '● ' if s['key'] == cur else '○ '
-            extra = '  [%s]' % s['model'] if s.get('model') else ''
+            extra = '  [{}]'.format(s['model']) if s.get('model') else ''
             if s.get('mode'):
-                extra += ' [%s]' % s['mode']
+                extra += ' [{}]'.format(s['mode'])
             label = '%s%s  ·  %d 轮 / %d 字  ·  %s%s' % (
                 mark, s['name'], s['turns'], s['chars'], ts, extra)
             lv.append(ListItem(Label(label)))
@@ -461,7 +461,7 @@ class AgentScreen(ModalScreen):
             return
         ok, _msg = self.plugin._del_agent(name)
         if not ok:
-            self.notify('没有这个人格：%s' % name, severity='error')
+            self.notify(f'没有这个人格：{name}', severity='error')
             return
         self.dismiss(True)
 
@@ -526,8 +526,7 @@ class AgentApp(App):
         log = self.query_one('#log', RichLog)
         cfg = self.plugin._CFG
         log.write(Text('ZCBOT code · AI 智能体', style='bold cyan'))
-        log.write(Text('当前模式：%s —— %s（按 Tab 循环切换）'
-                       % (cfg.get('mode', 'workspace'),
+        log.write(Text('当前模式：{} —— {}（按 Tab 循环切换）'.format(cfg.get('mode', 'workspace'),
                           _MODE_DESC.get(cfg.get('mode'), '')), style='yellow'))
         log.write(Text(_HELP, style='dim'))
         if not cfg.get('api_key'):
@@ -545,7 +544,7 @@ class AgentApp(App):
     def _refresh_top(self):
         cfg = self.plugin._CFG
         busy = '  · 执行中…' if self._busy else ''
-        self.top_text = 'ZCBOT code  %s · %s · %s%s' % (
+        self.top_text = 'ZCBOT code  {} · {} · {}{}'.format(
             self.plugin._active_agent()['name'], cfg.get('model', '-'),
             cfg.get('mode', '-'), busy)
         self.query_one('#top', Static).update(Text(self.top_text, style='bold'))
@@ -654,23 +653,22 @@ class AgentApp(App):
                 cfg['model'] = arg
                 self.plugin._persist_cfg(self.plugin._FW, cfg)
                 self._refresh_top()
-                self._sys('模型已切换：%s' % arg)
+                self._sys(f'模型已切换：{arg}')
             else:
-                self._sys('当前模型：%s（用法 /model <名>）' % cfg.get('model'))
+                self._sys('当前模型：{}（用法 /model <名>）'.format(cfg.get('model')))
         elif cmd == 'mode':
             if arg in ('readonly', 'workspace', 'full'):
                 cfg['mode'] = arg
                 self.plugin._rebuild_tools(cfg)
                 self.plugin._persist_cfg(self.plugin._FW, cfg)
                 self._refresh_top()
-                self._sys('模式已切换：%s' % arg)
+                self._sys(f'模式已切换：{arg}')
             else:
                 self._err('用法 /mode readonly|workspace|full')
         elif cmd == 'context':
             usage = self.plugin._STORE.context_usage(self.plugin._session_key())
             self._sys(
-                '上下文: %s/%s tokens（%.1f%%）· %s 字符 · %s 条消息 · 压缩阈值 %s 字符'
-                % (usage['tokens'], usage['limit'], usage['ratio'] * 100,
+                '上下文: {}/{} tokens（{:.1f}%）· {} 字符 · {} 条消息 · 压缩阈值 {} 字符'.format(usage['tokens'], usage['limit'], usage['ratio'] * 100,
                    usage['chars'], usage['turns'], usage['threshold_chars']))
         elif cmd == 'compact':
             key = self.plugin._session_key()
@@ -678,7 +676,7 @@ class AgentApp(App):
             self.plugin._STORE.compact(key, self.plugin._summarize)
             self.plugin._STORE.save()
             after = len(self.plugin._STORE.history(key))
-            self._sys('上下文压缩完成：%s → %s 条消息' % (before, after))
+            self._sys(f'上下文压缩完成：{before} → {after} 条消息')
         elif cmd in ('new', 'clear', 'reset'):
             self.plugin._STORE.clear(self.plugin._session_key())
             self.plugin._STORE.save()
@@ -686,7 +684,7 @@ class AgentApp(App):
             self._sys('已开始新会话')
         elif cmd in ('plugins', 'pluginlist'):
             for name in self.plugin._list_plugins(self.plugin._FW):
-                self._sys('  · %s' % name)
+                self._sys(f'  · {name}')
         elif cmd == 'plugin':
             if not arg:
                 self._err('用法 /plugin <名字>（在工作区生成插件骨架）')
@@ -709,7 +707,7 @@ class AgentApp(App):
         elif cmd == 'detail':
             self._toggle_cmd(arg, 'tool_detail', '展开工具细节/思考全文')
         else:
-            self._err('未知命令：/%s（/help 查看）' % cmd)
+            self._err(f'未知命令：/{cmd}（/help 查看）')
 
     def _memory_cmd(self, arg):
         """/memory [add <文本> | clear]：长期记忆（跨会话注入系统提示）。"""
@@ -724,7 +722,7 @@ class AgentApp(App):
             ok, msg = p._clear_memory()
             (self._sys if ok else self._err)(msg)
             return
-        self._log(Text('长期记忆（%s）' % p._memory_path(), style='bold'))
+        self._log(Text(f'长期记忆（{p._memory_path()}）', style='bold'))
         self._log(Text(p._load_memory() or '（空）'))
         self._sys('用法：/memory · /memory add <文本> · /memory clear')
 
@@ -736,15 +734,15 @@ class AgentApp(App):
             n = 10
         rows = self.plugin._read_history(n)
         if not rows:
-            self._sys('暂无历史归档（每轮对话会写入 %s）' % self.plugin._history_path())
+            self._sys(f'暂无历史归档（每轮对话会写入 {self.plugin._history_path()}）')
             return
         import datetime
         for r in rows:
             ts = datetime.datetime.fromtimestamp(r.get('ts', 0)).strftime('%m-%d %H:%M')
             u = (r.get('user') or '').replace('\n', ' ')[:70]
             a = (r.get('assistant') or '').replace('\n', ' ')[:70]
-            self._log(Text('[%s] > %s' % (ts, u), style='bold cyan'))
-            self._log(Text('        %s' % a, style='dim'))
+            self._log(Text(f'[{ts}] > {u}', style='bold cyan'))
+            self._log(Text(f'        {a}', style='dim'))
         self._sys('共 %d 条（新 → 旧）' % len(rows))
 
     def _agent_cmd(self, arg):
@@ -755,7 +753,7 @@ class AgentApp(App):
         if not arg or sub in ('list', 'ls'):
             active = p._active_agent()['name']
             for a in p._agents():
-                self._sys('%s%s%s' % ('● ' if a['name'] == active else '○ ',
+                self._sys('{}{}{}'.format('● ' if a['name'] == active else '○ ',
                                       a['name'], ('  ' + a['desc']) if a['desc'] else ''))
             self._sys('用法：/agent · 切换 <名> · new [名] 弹窗新建 · edit [名] 弹窗编辑 · '
                       'prompt <名> <文本> 快速设提示 · del <名> 删除')
@@ -790,7 +788,7 @@ class AgentApp(App):
         low = sub.lower()
         if low == 'new':
             ok, key = p._new_session(parts[1] if len(parts) > 1 else None)
-            self._after_session_change('已新建并进入会话：%s' % key)
+            self._after_session_change(f'已新建并进入会话：{key}')
         elif low in ('del', 'rm', 'delete'):
             if len(parts) < 2:
                 self._err('用法：/session del <会话名>')
@@ -807,14 +805,14 @@ class AgentApp(App):
             self._refresh_side()
         elif low in ('model', 'mode'):
             if len(parts) < 3:
-                self._err('用法：/session %s <会话名> <值>' % low)
+                self._err(f'用法：/session {low} <会话名> <值>')
                 return
             kw = {low: parts[2]}
             ok, msg = p._configure_session(parts[1], **kw)
             (self._sys if ok else self._err)(msg)
         else:
             ok, key = p._set_session(arg.strip())
-            self._after_session_change('已进入会话：%s' % key)
+            self._after_session_change(f'已进入会话：{key}')
 
     def _after_session_change(self, msg):
         self._sys(msg)
@@ -827,13 +825,13 @@ class AgentApp(App):
             self._log(Text('—— 以下为该会话最近记录 ——', style='dim'))
             for m in hist[-6:]:
                 who = '>' if m['role'] == 'user' else ' '
-                self._log(Text('%s %s' % (who, (m.get('content') or '')[:200]), style='dim'))
+                self._log(Text('{} {}'.format(who, (m.get('content') or '')[:200]), style='dim'))
 
     def action_sessions(self):
         """打开会话管理弹窗（列举 / 进入 / 新建 / 重命名 / 配置 / 删除）。"""
         def _after(changed):
             if changed:
-                self._after_session_change('当前会话：%s' % self.plugin._session_key())
+                self._after_session_change(f'当前会话：{self.plugin._session_key()}')
         self.push_screen(SessionScreen(self.plugin), _after)
 
     def _open_agent_editor(self, name=None):
@@ -858,7 +856,7 @@ class AgentApp(App):
             cfg['mode'] = a['mode']
             self.plugin._rebuild_tools(cfg)
         self.plugin._persist_cfg(self.plugin._FW, cfg)
-        self._sys('已切换人格：%s%s' % (name, ('  ' + a['desc']) if a.get('desc') else ''))
+        self._sys('已切换人格：{}{}'.format(name, ('  ' + a['desc']) if a.get('desc') else ''))
         self._after_agent_change()
 
     def _after_agent_change(self):
@@ -884,7 +882,7 @@ class AgentApp(App):
         self.plugin._rebuild_tools(cfg)
         self.plugin._persist_cfg(self.plugin._FW, cfg)
         names = [s['name'] for s in self.plugin._TOOLS.specs()]
-        self._sys('模式 → %s：%s' % (nxt, _MODE_DESC[nxt]))
+        self._sys(f'模式 → {nxt}：{_MODE_DESC[nxt]}')
         self._sys('   已开放工具（%d）：%s' % (len(names), ', '.join(names)))
         self._refresh_top()
         self._refresh_side()
@@ -935,7 +933,7 @@ class AgentApp(App):
             new = not bool(cfg.get(key, False))
         cfg[key] = new
         self.plugin._persist_cfg(self.plugin._FW, cfg)
-        self._sys('%s：%s' % (label, '开' if new else '关'))
+        self._sys('{}：{}'.format(label, '开' if new else '关'))
         self._refresh_side()
 
     def _update_placeholder(self):
@@ -943,7 +941,7 @@ class AgentApp(App):
         mode = self.plugin._CFG.get('mode', 'workspace')
         try:
             self.query_one('#prompt', Input).placeholder = (
-                '[%s] 描述你的需求，回车交给智能体…（Tab 切模式 · /help 命令）' % mode)
+                f'[{mode}] 描述你的需求，回车交给智能体…（Tab 切模式 · /help 命令）')
         except Exception as _exc:
             logger.debug('[_update_placeholder] 捕获异常后按降级路径继续: %s', _exc)
 
@@ -975,7 +973,7 @@ class AgentApp(App):
             self.call_from_thread(self._on_event, 'error', {'message': str(e)})
         except Exception as e:
             logger.debug('[_agent_job] 捕获异常后按降级路径继续: %s', e)
-            self.call_from_thread(self._on_event, 'error', {'message': '执行异常：%s' % e})
+            self.call_from_thread(self._on_event, 'error', {'message': f'执行异常：{e}'})
         finally:
             self.call_from_thread(self._on_done)
 
@@ -994,10 +992,9 @@ class AgentApp(App):
                 return
             name = payload.get('name')
             if cfg.get('tool_detail'):
-                self._log(Text.from_markup('[dim cyan]⚙ %s(%s)[/dim cyan]'
-                                           % (name, _brief(payload.get('args')))))
+                self._log(Text.from_markup('[dim cyan]⚙ {}({})[/dim cyan]'.format(name, _brief(payload.get('args')))))
             else:
-                self._log(Text('⚙ %s' % name, style='dim cyan'))
+                self._log(Text(f'⚙ {name}', style='dim cyan'))
         elif kind == 'tool_end':
             self._flush_reason()
             self._flush_partial()
@@ -1005,14 +1002,14 @@ class AgentApp(App):
                 return
             ok = payload.get('ok')
             if cfg.get('tool_detail'):
-                self._log(Text('  %s %s' % ('✔' if ok else '✘', _brief(payload.get('result'))),
+                self._log(Text('  {} {}'.format('✔' if ok else '✘', _brief(payload.get('result'))),
                                style='dim' if ok else 'red'))
             else:
                 self._log(Text('  %s' % ('✔' if ok else '✘ 失败'), style='dim' if ok else 'red'))
         elif kind == 'error':
             self._flush_reason()
             self._flush_partial()
-            self._err('[!] %s' % payload.get('message'))
+            self._err('[!] {}'.format(payload.get('message')))
 
     def _on_done(self):
         self._flush_reason()

@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import multiprocessing.connection as mpc
 
-from framework.ipc.protocol import IpcClosed, JsonRpcConnection
+from framework.ipc.protocol import JsonRpcConnection
 
 
 def _pair():

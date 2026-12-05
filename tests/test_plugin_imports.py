@@ -140,9 +140,7 @@ try:
     # ------------------------------------------------------------------
     print("== 3. purge 清理 + 热重载拿新代码 ==")
     loader._purge_plugin_modules("chatroom", pdir)
-    gone = [k for k in sys.modules if k == "plugin_chatroom"
-            or k.startswith("plugin_chatroom.")
-            or k.startswith("plugin_chatroom_")]
+    gone = [k for k in sys.modules if k == "plugin_chatroom" or k.startswith(("plugin_chatroom.", "plugin_chatroom_"))]
     chk("purge 后点分层级/下划线名全部移除", gone == [], gone)
     # 短名 draw 现属于插件2，purge 插件1 不应误删
     chk("purge 不误伤其他插件的短名", "draw" in sys.modules)

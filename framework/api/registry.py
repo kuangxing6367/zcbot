@@ -230,7 +230,7 @@ def mount_all(app=None, require_auth=None):
     if app is None:
         return 0
     mounted = 0
-    for route in list(_plugin_routes):
+    for route in _plugin_routes:
         # 已挂载（同 endpoint 已在 view_functions）则跳过
         if route['endpoint'] in app.view_functions:
             continue

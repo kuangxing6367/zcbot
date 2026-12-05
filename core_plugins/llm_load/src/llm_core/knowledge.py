@@ -18,7 +18,7 @@ import logging
 import sqlite3
 import struct
 import time
-from typing import Callable, Dict, List, Optional
+from collections.abc import Callable
 
 logger = logging.getLogger('zcbot.llm_core')
 
@@ -81,7 +81,7 @@ def _cosine(a: list[float], b: list[float]) -> float:
         b = np.asarray(b, dtype=np.float32)
         denom = float(np.linalg.norm(a)) * float(np.linalg.norm(b))
         return 0.0 if denom == 0 else float(np.dot(a, b) / denom)
-    dot = sum(x * y for x, y in zip(a, b))
+    dot = sum(x * y for x, y in zip(a, b, strict=False))
     na = sum(x * x for x in a) ** 0.5
     nb = sum(y * y for y in b) ** 0.5
     return 0.0 if (na == 0 or nb == 0) else dot / (na * nb)
@@ -192,7 +192,7 @@ class KnowledgeBase:
         cur = c.execute("INSERT INTO kb_docs(title, source, meta, created_at) VALUES(?,?,?,?)",
                         (title, source or '', json.dumps(meta or {}), now))
         doc_id = cur.lastrowid
-        for i, (ch, vec) in enumerate(zip(chunks, vecs)):
+        for i, (ch, vec) in enumerate(zip(chunks, vecs, strict=False)):
             cur = c.execute("INSERT INTO kb_chunks(doc_id, idx, text, created_at) VALUES(?,?,?,?)",
                             (doc_id, i, ch, now))
             cid = cur.lastrowid
@@ -206,7 +206,7 @@ class KnowledgeBase:
         return doc_id
 
     def add_file(self, path: str, title: str = None, source: str = None) -> int:
-        with open(path, 'r', encoding='utf-8', errors='ignore') as f:
+        with open(path, encoding='utf-8', errors='ignore') as f:
             text = f.read()
         return self.add_text(title or (source or path).split('/')[-1], text, source=source or path)
 

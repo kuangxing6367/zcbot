@@ -20,7 +20,7 @@ import mimetypes
 import os
 import time
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from framework.messaging.media_guard import (
     check_url,
@@ -216,7 +216,7 @@ class MediaCache:
     def __init__(self, ttl: int = 300, capacity: int = 200):
         self._ttl = ttl
         self._capacity = capacity
-        self._data: 'OrderedDict[tuple[str, str, str], tuple]' = _new_ordered()
+        self._data: OrderedDict[tuple[str, str, str], tuple] = _new_ordered()
 
     def put(self, source: str, group_id, user_id, images: list[dict[str, str]]) -> None:
         if not images:

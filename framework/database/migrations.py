@@ -43,9 +43,9 @@ import shutil
 import textwrap
 import threading
 import time
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
-from typing import Callable, Dict, List, Optional, Sequence
+from datetime import UTC, datetime
 
 logger = logging.getLogger('zcbot')
 
@@ -187,7 +187,7 @@ _PROCESS_LOCK = threading.Lock()
 
 def _now() -> str:
     """UTC ISO 8601（审计要可读、可比、无时区歧义）"""
-    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+    return datetime.now(UTC).isoformat(timespec='seconds')
 
 
 @dataclass(frozen=True)
@@ -639,14 +639,14 @@ def _write_record(database, migration: Migration, checksum: str, duration_ms: in
             "UPDATE schema_migrations SET name = %s, checksum = %s, checksum_algo = %s, "
             "applied_at = %s, duration_ms = %s, success = %s, origin = %s, note = %s, "
             "level = %s, operator = %s, ticket = %s, reason = %s WHERE version = %s",
-            vals + (migration.version,))
+            (*vals, migration.version))
     else:
         database.execute(
             "INSERT INTO schema_migrations "
             "(name, checksum, checksum_algo, applied_at, duration_ms, success, origin, "
             "note, level, operator, ticket, reason, version) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            vals + (migration.version,))
+            (*vals, migration.version))
 
 
 def _record_run(database, migration: Migration | None, context: MigrationContext,
@@ -730,7 +730,7 @@ def backup_snapshot(database, tag: str = '', keep: int = 5) -> dict:
     返回 ``{'ok', 'kind', 'path'|'position', 'note'}``。
     """
     db_type = getattr(database, 'db_type', '')
-    stamp = datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')
+    stamp = datetime.now(UTC).strftime('%Y%m%d-%H%M%S')
     if db_type == 'mysql':
         position = ''
         try:

@@ -210,7 +210,7 @@ def test_list_get_bindings_hold_store_lock():
     ):
         before = lock.enters
         call()
-        assert lock.enters > before, '%s 未持有 _lock' % label
+        assert lock.enters > before, f'{label} 未持有 _lock'
 
 
 def test_create_update_delete_mutate_db_under_lock():
@@ -219,17 +219,17 @@ def test_create_update_delete_mutate_db_under_lock():
 
     wid = store.create('原子写', [])
     assert db.exec_depths and all(d >= 1 for d in db.exec_depths), \
-        'create() 的 DB 写入不在锁内: %s' % db.exec_depths
+        f'create() 的 DB 写入不在锁内: {db.exec_depths}'
 
     db.exec_depths.clear()
     store.update(wid, '原子写2', [])
     assert db.exec_depths and all(d >= 1 for d in db.exec_depths), \
-        'update() 的 DB 写入不在锁内: %s' % db.exec_depths
+        f'update() 的 DB 写入不在锁内: {db.exec_depths}'
 
     db.exec_depths.clear()
     store.delete(wid)
     assert db.exec_depths and all(d >= 1 for d in db.exec_depths), \
-        'delete() 的 DB 写入不在锁内: %s' % db.exec_depths
+        f'delete() 的 DB 写入不在锁内: {db.exec_depths}'
 
 
 def test_set_bindings_delete_insert_all_under_lock():
@@ -242,7 +242,7 @@ def test_set_bindings_delete_insert_all_under_lock():
 
     assert len(db.exec_depths) == 3, db.exec_depths  # 1 DELETE + 2 INSERT
     assert all(d >= 1 for d in db.exec_depths), \
-        'set_bindings() 的 DELETE/INSERT 不在锁内: %s' % db.exec_depths
+        f'set_bindings() 的 DELETE/INSERT 不在锁内: {db.exec_depths}'
 
 
 if __name__ == '__main__':

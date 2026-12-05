@@ -431,6 +431,16 @@ scheduler:
 # 集中管理此前散落或写死的基础约定，统一在此可调；WebUI 也通过本段编辑。
 framework:
   startup_info: true          # 启动时打印运行环境（Python/虚拟环境/容器/特权身份）
+  # ── 版本拉取检查（只读，不更新代码）──
+  # 开机延迟拉一次 + 每 interval_hours 小时拉一次；结果写日志+控制台，有新版本打 ★。
+  # 只检查不落地：真要更新仍走超管的 /api/framework/update 手动触发。
+  version_check:
+    enabled: true             # 总开关
+    repo: kuangxing6367/zcbot
+    interval_hours: 12        # 拉取周期（小时）
+    startup_delay: 5          # 开机延迟秒数，避免拖慢启动；0=立即
+    star_on_update: true      # 有新版本时打 ★ 标记（勾星）
+    # announce_hours: [8, 23] # 只在 8:00-23:00 打印提醒；不配置=全天；跨午夜如 [22, 6]
   security:
     warn_if_root: true        # 以 root / 管理员身份运行时告警
   config:
@@ -583,9 +593,9 @@ def _env_replace(value):
                 return os.environ.get(var, default)
             return os.environ.get(expr, m.group(0))  # 未找到则不替换
         return re.sub(r'\$\{([^}]+)\}', replacer, value)
-    elif isinstance(value, dict):
+    if isinstance(value, dict):
         return {k: _env_replace(v) for k, v in value.items()}
-    elif isinstance(value, list):
+    if isinstance(value, list):
         return [_env_replace(v) for v in value]
     return value
 
@@ -963,6 +973,18 @@ _CONFIG_SCHEMA = {
                     'path': {'str': True},
                 },
             },
+            # 版本拉取检查：只读检查 GitHub Release，不下载/不覆盖代码。
+            'version_check': {
+                'type': dict,
+                'keys': {
+                    'enabled': {'bool': True},
+                    'repo': {'str': True},
+                    'interval_hours': {'float': True, 'min': 0.5, 'max': 8760},
+                    'startup_delay': {'float': True, 'min': 0},
+                    'star_on_update': {'bool': True},
+                    'announce_hours': {'list': True},
+                },
+            },
         },
     },
 }
@@ -1206,7 +1228,7 @@ def _best_effort_crash_config(path: str = None, root: str = None) -> dict:
     if not os.path.isfile(cp):
         return base
     try:
-        with open(cp, 'r', encoding='utf-8') as f:
+        with open(cp, encoding='utf-8') as f:
             raw = f.read()
     except OSError:
         return base
@@ -1256,16 +1278,15 @@ def _default_values_banner(config: dict) -> str:
     webui = config.get('webui') or {}
     plugins = config.get('plugin') or {}
     if str(db.get('type', '')).lower() == 'mysql':
-        db_text = ("mysql host=%s, database=%s" %
-                   (db.get('host') or '未检测到', db.get('database') or '未检测到'))
+        db_text = ("mysql host={}, database={}".format(db.get('host') or '未检测到', db.get('database') or '未检测到'))
     else:
         db_text = f"sqlite {db.get('path') or '未检测到'}"
     return '\n'.join([
         '[当前运行的不是你的配置文件] 配置解析失败，已按显式授权使用内置默认配置。',
         f"  database.type / path: {db_text}",
         f"  web.host / port: {web.get('host') or '未检测到'} / {web.get('port') or '未检测到'}",
-        f"  webui.host / port: {webui.get('host') or web.get('host') or '未检测到'} / "
-        f"{webui.get('port') or web.get('port') or '未检测到'}",
+        (f"  webui.host / port: {webui.get('host') or web.get('host') or '未检测到'} / "
+        f"{webui.get('port') or web.get('port') or '未检测到'}"),
         f"  access_token 是否为空: {'是' if not (config.get('access_token') or config.get('onebot', {}).get('access_token')) else '否'}",
         f"  framework.log_level: {(config.get('log') or {}).get('level') or '未检测到'}",
         f"  插件目录: {plugins.get('dir') or '状态目录下的 plugins（默认）'}",
@@ -1341,8 +1362,7 @@ _UNKNOWN_KEY_SECTIONS = frozenset(
 
 def _issue_level(path: str, strict: bool = True) -> str:
     root = path.split('.', 1)[0]
-    if (path.startswith('framework.security') or path.startswith('framework.config')
-            or root in _SECURITY_SECTIONS):
+    if (path.startswith(('framework.security', 'framework.config')) or root in _SECURITY_SECTIONS):
         return 'error' if strict else 'warning'
     return 'warning'
 
@@ -1576,7 +1596,7 @@ def load_config(config_path: str = None) -> dict:
     # 只有显式 framework.config.on_error: default 或命令行
     # --allow-default-config（ZCBOT_ALLOW_DEFAULT_CONFIG=1）才允许降级到内置默认值。
     broken = False
-    with open(config_path, 'r', encoding='utf-8') as f:
+    with open(config_path, encoding='utf-8') as f:
         raw = f.read()
     try:
         config = yaml.safe_load(raw)
@@ -1590,7 +1610,7 @@ def load_config(config_path: str = None) -> dict:
         if not allow_default:
             exc = ConfigLoadError(config_path, line_no, col_no, raw, e)
             exc.copy_path = _make_broken_copy(config_path)
-            raise exc
+            raise exc from e
         config = yaml.safe_load(_DEFAULT_CONFIG) or {}
         _get_logger().critical(_default_values_banner(config))
     if config is None:
@@ -1873,7 +1893,7 @@ def _autoload_core_plugins(config: dict) -> dict:
     data = {}
     if os.path.isfile(yaml_path):
         try:
-            with open(yaml_path, 'r', encoding='utf-8') as f:
+            with open(yaml_path, encoding='utf-8') as f:
                 data = yaml.safe_load(f) or {}
         except Exception as e:
             _get_logger().warning(f"读取 core_plugins.yaml 失败: {e}")
@@ -2003,7 +2023,7 @@ def list_core_plugins_state():
     cps = {}
     if os.path.isfile(yaml_path):
         try:
-            with open(yaml_path, 'r', encoding='utf-8') as f:
+            with open(yaml_path, encoding='utf-8') as f:
                 data = yaml.safe_load(f) or {}
             cps = data.get('core_plugins') if isinstance(data, dict) else {}
         except Exception as _exc:
@@ -2059,7 +2079,7 @@ def set_core_plugin_enabled(name: str, enabled: bool, config: dict = None):
     # 块此前不存在时，按行工具只补了 enabled 一行；这里补齐 schema 默认值，
     # 与 _autoload_core_plugins 的「发现即补块」口径一致，避免私有键缺失。
     try:
-        with open(yaml_path, 'r', encoding='utf-8') as f:
+        with open(yaml_path, encoding='utf-8') as f:
             data = yaml.safe_load(f) or {}
         cps = data.get('core_plugins') if isinstance(data, dict) else {}
         blk = cps.get(name) if isinstance(cps, dict) else None
@@ -2136,13 +2156,13 @@ def _patch_yaml_key(yaml_path: str, plugin_id: str, key: str, value) -> bool:
             if in_block:
                 # 上一个目标块结束，仍未找到 key：在块尾插入
                 if not placed:
-                    out.append("    %s: %s" % (key, rendered))
+                    out.append(f"    {key}: {rendered}")
                     placed = True
             in_block = (m.group(1) == plugin_id)
             out.append(line)
             i += 1
             continue
-        if in_block and re.match(r"^    %s\s*:" % re.escape(key), line):
+        if in_block and re.match(rf"^    {re.escape(key)}\s*:", line):
             out.append(line)  # 已存在，不动
             placed = True
             i += 1
@@ -2150,7 +2170,7 @@ def _patch_yaml_key(yaml_path: str, plugin_id: str, key: str, value) -> bool:
         out.append(line)
         i += 1
     if in_block and not placed:
-        out.append("    %s: %s" % (key, rendered))
+        out.append(f"    {key}: {rendered}")
         placed = True
     if not placed:
         return False
@@ -2169,7 +2189,7 @@ def _core_plugin_desc(name: str):
     from framework.paths import core_plugins_dir
     path = os.path.join(core_plugins_dir(), name, 'main.py')
     try:
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             txt = f.read()
         i = txt.find('__plugin_meta__')
         if i < 0:
@@ -2212,7 +2232,7 @@ def check_config(path: str = None) -> int:
         print(f'配置检查失败：文件不存在: {path}')
         return 2
     try:
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             config = yaml.safe_load(f)
     except yaml.YAMLError as e:
         mark = getattr(e, 'problem_mark', None)
@@ -2235,7 +2255,6 @@ def check_config(path: str = None) -> int:
 
 def _main():
     import argparse
-    import sys
 
     parser = argparse.ArgumentParser(description='ZCBOT 配置文件只读检查')
     parser.add_argument('--check', action='store_true',

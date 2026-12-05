@@ -122,7 +122,7 @@ def read_config_switch(config_path=None):
                 ['config.yaml 超过 2 MiB，未解析开关']
         text = raw.decode('utf-8-sig', errors='replace')
     except OSError as e:
-        return None, 'unreadable', '配置文件不可读 (%s)，按默认开启' % type(e).__name__, warnings
+        return None, 'unreadable', f'配置文件不可读 ({type(e).__name__})，按默认开启', warnings
 
     try:
         import yaml  # 可选依赖：启动自检之前可能还没装
@@ -139,14 +139,14 @@ def read_config_switch(config_path=None):
                 warnings.append('framework.auto_migrate 值非法，按默认开启')
                 return None, 'invalid', '开关值无法判定为布尔，按默认开启', warnings
             return None, 'absent', '配置未写开关，按默认开启', warnings
-        return value, 'yaml', '读取 %s' % CONFIG_KEY, warnings
+        return value, 'yaml', f'读取 {CONFIG_KEY}', warnings
     except ImportError:
         value = _scan_text(text)
         if value is None:
             return None, 'regex-absent', 'yaml 未安装且文本扫描未发现开关，按默认开启', warnings
         return value, 'regex', 'yaml 未安装，按文本扫描读取开关', warnings
     except Exception as e:  # yaml 解析失败不能变成「用户关了自动迁移」
-        warnings.append('config.yaml YAML 解析失败: %s' % type(e).__name__)
+        warnings.append(f'config.yaml YAML 解析失败: {type(e).__name__}')
         value = _scan_text(text)
         reason = 'YAML 解析失败，文本扫描%s' % ('读到开关' if value is not None else '未读到开关，按默认开启')
         return value, 'regex-fallback', reason, warnings
@@ -159,9 +159,9 @@ def auto_migrate_enabled(config_path=None) -> Decision:
     if env is not None:
         v = _coerce_bool(env)
         if v is not None:
-            return Decision(v, 'env', '%s=%r 覆盖配置' % (ENV_KEY, env), path)
+            return Decision(v, 'env', f'{ENV_KEY}={env!r} 覆盖配置', path)
         value, source, reason, warnings = read_config_switch(config_path)
-        warnings = list(warnings) + ['%s=%r 不是合法布尔值，已忽略' % (ENV_KEY, env)]
+        warnings = [*list(warnings), f'{ENV_KEY}={env!r} 不是合法布尔值，已忽略']
         return Decision(AUTO_MIGRATE_DEFAULT if value is None else value,
                         'config' if value is not None else 'default',
                         reason, path, tuple(warnings), source)

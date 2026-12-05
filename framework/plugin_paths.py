@@ -198,7 +198,7 @@ def purge_expired_cache(framework, ttl_hours: float,
     threshold = max(ttl * 3600.0, float(min_age_seconds))
     now = time.time()
 
-    for dirpath, dirnames, filenames in os.walk(root, topdown=False):
+    for dirpath, _dirnames, filenames in os.walk(root, topdown=False):
         for name in filenames:
             path = os.path.join(dirpath, name)
             try:

@@ -68,7 +68,7 @@ def _read_yaml(path):
     if not path or not os.path.isfile(path):
         return {}
     try:
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             data = yaml.safe_load(f) or {}
         cps = data.get('core_plugins') if isinstance(data, dict) else None
         return cps if isinstance(cps, dict) else {}
@@ -147,7 +147,7 @@ def sync_file_to_db(db, yaml_path, synced_at=None):
         # 全量覆写：先清表，再逐项插入，保证文件里删掉的配置项也从库里消失
         db.execute(f'DELETE FROM {TABLE}')
         ids = {}
-        for plugin, key, value in items:
+        for plugin, key, _value in items:
             stored = want[(plugin, key)]
             db.execute(
                 f'INSERT INTO {TABLE} (plugin_name, config_key, config_value, synced_at, source) '
@@ -186,7 +186,7 @@ def annotate_yaml(yaml_path, id_map, synced_at):
     if not yaml_path or not os.path.isfile(yaml_path):
         return 0
     try:
-        with open(yaml_path, 'r', encoding='utf-8') as f:
+        with open(yaml_path, encoding='utf-8') as f:
             lines = f.read().splitlines()
     except OSError as exc:
         logger.warning('读取 yaml 以写注释失败: %s', exc)
@@ -204,7 +204,7 @@ def annotate_yaml(yaml_path, id_map, synced_at):
             lines.pop(end)
         header_end = end
     else:
-        lines = _HEADER_LINES + [''] + lines
+        lines = [*_HEADER_LINES, '', *lines]
         header_end = len(_HEADER_LINES) + 1
     lines.insert(header_end, f'# synced_at: {int(synced_at)}')
 
@@ -350,7 +350,7 @@ def _patch_yaml_value(yaml_path, plugin, key, value):
     if not yaml_path or not os.path.isfile(yaml_path):
         return False
     try:
-        with open(yaml_path, 'r', encoding='utf-8') as f:
+        with open(yaml_path, encoding='utf-8') as f:
             lines = f.read().splitlines()
     except OSError:
         return False
@@ -377,11 +377,10 @@ def _patch_yaml_value(yaml_path, plugin, key, value):
                 val = json.dumps(value, ensure_ascii=False)
             elif isinstance(value, str):
                 val = yaml.safe_dump(value, default_flow_style=True, allow_unicode=True).strip()
-                if val.endswith('...\n'):
-                    val = val[:-4]
+                val = val.removesuffix('...\n')
             else:
                 val = str(value)
-            prefix = len(indent) - len(indent.lstrip(' '))
+            len(indent) - len(indent.lstrip(' '))
             lines[i] = f'{indent}{k}: {val}'
             break
     try:

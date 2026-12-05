@@ -217,7 +217,7 @@ def test_framework_wiring():
         log_path = os.path.join(tmp, 'test_json.log')
         check(os.path.isfile(log_path), f"日志文件已创建（{log_path}）")
         if os.path.isfile(log_path):
-            with open(log_path, 'r', encoding='utf-8') as f:
+            with open(log_path, encoding='utf-8') as f:
                 lines = [ln for ln in f.read().splitlines() if ln.strip()]
             target = [ln for ln in lines if '接线验证' in ln]
             check(bool(target), "文件里有目标日志行")

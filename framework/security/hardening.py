@@ -118,14 +118,14 @@ def read_request_body(handler, max_bytes=DEFAULT_MAX_BODY_BYTES,
 
 
 def _reject_constant(value):
-    raise InputRejected('non-standard JSON constant: %s' % value)
+    raise InputRejected(f'non-standard JSON constant: {value}')
 
 
 def _no_duplicate_keys(pairs):
     obj = {}
     for key, value in pairs:
         if key in obj:
-            raise InputRejected('duplicate JSON key: %s' % key)
+            raise InputRejected(f'duplicate JSON key: {key}')
         obj[key] = value
     return obj
 
@@ -160,7 +160,7 @@ def strict_json_object(raw, max_bytes=DEFAULT_MAX_BODY_BYTES):
         try:
             text = bytes(raw).decode('utf-8')
         except UnicodeDecodeError:
-            raise InputRejected('invalid UTF-8 body')
+            raise InputRejected('invalid UTF-8 body') from None
     else:
         raise InputRejected('body must be bytes or str')
     try:
@@ -169,7 +169,7 @@ def strict_json_object(raw, max_bytes=DEFAULT_MAX_BODY_BYTES):
     except InputRejected:
         raise
     except (ValueError, RecursionError) as e:
-        raise InputRejected('invalid JSON: %s' % type(e).__name__)
+        raise InputRejected(f'invalid JSON: {type(e).__name__}') from e
     if not isinstance(data, dict):
         raise InputRejected('JSON body must be an object')
     _reject_surrogates(data)
@@ -446,13 +446,13 @@ def sanitize_log_text(value, max_len=_MAX_LOG_VALUE_CHARS):
         elif ch == '\t':
             out.append('\\t')
         elif cp < 32 or 0x7F <= cp <= 0x9F:
-            out.append('\\x%02x' % cp)
+            out.append(f'\\x{cp:02x}')
         elif (0x202A <= cp <= 0x202E or 0x2066 <= cp <= 0x2069
               or cp in (0x200B, 0x200E, 0x200F, 0x2060, 0xFEFF, 0x180E)
               or 0xE0000 <= cp <= 0xE007F
               or 0xE0100 <= cp <= 0xE01EF
               or 0xD800 <= cp <= 0xDFFF):
-            out.append('<U+%04X>' % cp)
+            out.append(f'<U+{cp:04X}>')
         else:
             out.append(ch)
     text = ''.join(out)

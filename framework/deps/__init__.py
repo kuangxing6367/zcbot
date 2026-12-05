@@ -26,18 +26,28 @@ logger = logging.getLogger('zcbot')
 # ── 插件依赖 / 隔离 venv（混入 PluginLoader）─────────────────────
 
 from framework.deps.diagnose import (
-    classify_load_error,
-    diagnose_plugin_load_error,
+    classify_load_error as classify_load_error,
+)
+from framework.deps.diagnose import (
+    diagnose_plugin_load_error as diagnose_plugin_load_error,
 )
 from framework.deps.pip import (
     _check_version_compatible,
-    _get_host,
     _parse_requirements_file,
-    _parse_ver,
     _parse_version_spec,
-    pip_install_all,
-    pip_install_requirements,
     pip_install_with_mirror,
+)
+from framework.deps.pip import (
+    _get_host as _get_host,
+)
+from framework.deps.pip import (
+    _parse_ver as _parse_ver,
+)
+from framework.deps.pip import (
+    pip_install_all as pip_install_all,
+)
+from framework.deps.pip import (
+    pip_install_requirements as pip_install_requirements,
 )
 
 
@@ -106,7 +116,7 @@ class PluginDepsMixin:
         if os.path.isfile(code_yaml_path):
             try:
                 import yaml
-                with open(code_yaml_path, 'r', encoding='utf-8') as f:
+                with open(code_yaml_path, encoding='utf-8') as f:
                     code_yaml = yaml.safe_load(f) or {}
                 code_deps = code_yaml.get('dependencies', {}).get('python', []) if isinstance(code_yaml, dict) else []
                 for dep in code_deps:
@@ -315,10 +325,10 @@ class PluginDepsMixin:
 
         # 获取 venv 内的 pip/python
         if sys.platform == 'win32':
-            pip_path = os.path.join(venv_path, 'Scripts', 'pip.exe')
+            os.path.join(venv_path, 'Scripts', 'pip.exe')
             python_path = os.path.join(venv_path, 'Scripts', 'python.exe')
         else:
-            pip_path = os.path.join(venv_path, 'bin', 'pip')
+            os.path.join(venv_path, 'bin', 'pip')
             python_path = os.path.join(venv_path, 'bin', 'python')
 
         if not os.path.isfile(python_path):
@@ -395,7 +405,7 @@ class PluginDepsMixin:
 
             try:
                 size_bytes = 0
-                for root, dirs, files in os.walk(venv_path):
+                for root, _dirs, files in os.walk(venv_path):
                     for f in files:
                         fp = os.path.join(root, f)
                         try:

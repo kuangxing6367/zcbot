@@ -156,7 +156,7 @@ def inspect_image_bytes(data, *, max_bytes: int = MAX_IMAGE_BYTES,
         if marker in low_all:
             return _reject(
                 REJECT_ACTIVE_CONTENT,
-                '图片内嵌脚本/外部实体/活动载荷标记 %r，已拒绝' % marker.decode('latin1'),
+                '图片内嵌脚本/外部实体/活动载荷标记 {!r}，已拒绝'.format(marker.decode('latin1')),
                 kind=kind, mime=mime)
 
     try:
@@ -356,7 +356,7 @@ def check_redirect_chain(url: str, *, fetcher=None, resolver=None,
         if not checked['ok']:
             return _reject(REJECT_REDIRECT,
                            f'重定向目标被拒绝: {checked["msg"]}',
-                           hops=hops + [target])
+                           hops=[*hops, target])
         hops.append(target)
         current = target
     return _reject(REJECT_REDIRECT,

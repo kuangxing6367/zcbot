@@ -169,7 +169,7 @@ def _apply_init_sql(database, transform=None, label="建表", exec_fn=None,
                 "failed": [("*", f"未找到 sql/{sql_filename}")],
                 "no_file": True}
 
-    with open(sql_file, 'r', encoding='utf-8') as f:
+    with open(sql_file, encoding='utf-8') as f:
         sql_content = f.read()
 
     created, skipped, failed = [], 0, []
@@ -184,7 +184,7 @@ def _apply_init_sql(database, transform=None, label="建表", exec_fn=None,
         if not stmt:
             continue
         upper = stmt.upper()
-        if upper.startswith('CREATE DATABASE') or upper.startswith('USE '):
+        if upper.startswith(('CREATE DATABASE', 'USE ')):
             continue
 
         table = _ddl_table_name(stmt)
@@ -245,7 +245,7 @@ def _warn_if_no_admin(database) -> None:
     """初始化/补表后若 admin_users 为空，明确提示还有文件应急管理员可用。"""
     try:
         row = database.query_one("SELECT COUNT(*) AS n FROM admin_users")
-        count = int(list(row.values())[0]) if row else 0
+        count = int(next(iter(row.values()))) if row else 0
     except Exception:
         return
     if count:
@@ -451,15 +451,14 @@ def _get_charset_collation(ver: dict) -> tuple:
     if major < 5 or (major == 5 and minor < 5):
         # <5.5: 只能用 utf8
         return ('utf8', 'utf8_general_ci')
-    elif major == 5 and minor == 5:
+    if major == 5 and minor == 5:
         # 5.5.x: 支持 utf8mb4 但 collation 只有 general_ci
         return ('utf8mb4', 'utf8mb4_general_ci')
-    elif major == 5 and minor == 6:
+    if major == 5 and minor == 6:
         # 5.6.x: utf8mb4_unicode_ci 可能有问题，用 general_ci 更稳
         return ('utf8mb4', 'utf8mb4_general_ci')
-    else:
-        # 5.7+ / 8.0+: 完整支持 unicode_ci
-        return ('utf8mb4', 'utf8mb4_unicode_ci')
+    # 5.7+ / 8.0+: 完整支持 unicode_ci
+    return ('utf8mb4', 'utf8mb4_unicode_ci')
 
 
 def _adapt_ddl_for_mysql(ddl: str, ver: dict) -> str:
@@ -593,7 +592,7 @@ def _ensure_sqlite_indexes(database, sql_filename="init.sql") -> dict:
     if not sql_file:
         return {"created": 0, "failed": []}
 
-    with open(sql_file, 'r', encoding='utf-8') as f:
+    with open(sql_file, encoding='utf-8') as f:
         sql_content = f.read()
 
     indexes = extract_plain_indexes(sql_content)
@@ -634,7 +633,7 @@ def _ensure_postgres_indexes(database, sql_filename="init.sql") -> dict:
     sql_file = _find_sql_file(sql_filename)
     if not sql_file:
         return {"created": 0, "failed": []}
-    with open(sql_file, 'r', encoding='utf-8') as f:
+    with open(sql_file, encoding='utf-8') as f:
         indexes = extract_plain_indexes(f.read())
     if not indexes:
         return {"created": 0, "failed": []}

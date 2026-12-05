@@ -52,7 +52,7 @@ def _print_human(data: dict, is_inspect: bool) -> None:
     for a in data.get('actions', []):
         print('  %-13s %s -> %s%s' % (
             a['kind'], a['src'], a['dst'],
-            '' if a.get('ok', True) else '  ERROR: %s' % a.get('error', '')))
+            '' if a.get('ok', True) else '  ERROR: {}'.format(a.get('error', ''))))
     if data.get('ledger_path'):
         print('账本       :', data['ledger_path'])
 
@@ -81,7 +81,7 @@ def main(argv=None) -> int:
             is_inspect = False
     except Exception as e:
         logger.debug('[main] 捕获异常后按降级路径继续: %s', e)
-        data = {'status': 'error', 'detail': '%s: %s' % (type(e).__name__, e),
+        data = {'status': 'error', 'detail': f'{type(e).__name__}: {e}',
                 'actions': [], 'kernel_version': '', 'layout': '',
                 'detected_candidates': []}
         is_inspect = False

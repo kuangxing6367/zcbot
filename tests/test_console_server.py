@@ -45,7 +45,7 @@ class _FakeDb:
 
     def query(self, sql, params=None):
         cur = self.c.execute(self._t(sql), params or ())
-        return [dict(zip([d[0] for d in cur.description], r)) for r in cur.fetchall()]
+        return [dict(zip([d[0] for d in cur.description], r, strict=False)) for r in cur.fetchall()]
 
     def query_one(self, sql, params=None):
         rows = self.query(sql, params)
@@ -66,7 +66,7 @@ class _FakeAgent:
         if on_event:
             on_event('tool_start', {'name': 'read', 'args': {'path': 'a.txt'}})
             on_event('tool_end', {'name': 'read', 'ok': True, 'result': 'hi'})
-        return '答复：%s' % text
+        return f'答复：{text}'
 
 
 class _SessionAwareAgent:
@@ -77,7 +77,7 @@ class _SessionAwareAgent:
 
     def run(self, text, on_event=None, session=None):
         self.seen.append(session)
-        return '在 %s 里答复：%s' % (session, text)
+        return f'在 {session} 里答复：{text}'
 
 
 def test_agent_session_is_forwarded_only_when_supported():
@@ -134,7 +134,7 @@ def _mk_server(**kw):
 
 def test_console_roundtrip_and_persist():
     from framework.terminal import terminal_commands
-    terminal_commands.register('con_echo', lambda a: print('ARGS:%s' % a), 'test')
+    terminal_commands.register('con_echo', lambda a: print(f'ARGS:{a}'), 'test')
     fw, srv = _mk_server()
     try:
         assert srv.port > 0
@@ -207,7 +207,7 @@ def test_console_run_marks_remote_session():
     from framework.terminal import terminal_commands
     from framework.terminal.context import is_remote_session
     terminal_commands.register(
-        'con_remote', lambda a: print('REMOTE:%s' % is_remote_session()), 'test')
+        'con_remote', lambda a: print(f'REMOTE:{is_remote_session()}'), 'test')
     fw, srv = _mk_server()
     try:
         assert 'REMOTE:True' in srv.run_command('con_remote')
@@ -215,6 +215,39 @@ def test_console_run_marks_remote_session():
     finally:
         srv.stop()
         terminal_commands.remove('con_remote')
+
+
+def test_console_async_handler_is_awaited():
+    """async 终端命令（如 recv/send）必须 await；旧实现直接 handler(args)
+    返回 coroutine 从未执行，print 不发生，命令静默失效。"""
+    from framework.terminal import terminal_commands
+
+    async def cmd_async_echo(args):
+        print('ASYNC_ECHO:' + args)
+
+    terminal_commands.register('con_async_echo', cmd_async_echo, 'test')
+    fw, srv = _mk_server()
+    try:
+        assert 'ASYNC_ECHO:hi' in srv.run_command('con_async_echo hi')
+    finally:
+        srv.stop()
+        terminal_commands.remove('con_async_echo')
+
+
+def test_run_command_handler_sync_and_async():
+    """统一入口：同步 handler 直接跑；async 无 loop 时就地 run，不丢协程。"""
+    import asyncio
+
+    from framework.terminal.context import run_command_handler
+
+    def sync(args):
+        return 'sync:' + args
+
+    async def async_(args):
+        return 'async:' + args
+
+    assert run_command_handler(sync, 'a') == 'sync:a'
+    assert run_command_handler(async_, 'b') == 'async:b'
 
 
 def test_console_agent_channel():

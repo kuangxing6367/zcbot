@@ -100,7 +100,7 @@ class ChangeJournal:
         """绝对路径 → 相对工作区路径（越界直接抛错，不记账）。"""
         p = os.path.abspath(path)
         if p != self.root and not p.startswith(self.root + os.sep):
-            raise ChangeError('路径越界（超出工作区）：%s' % path)
+            raise ChangeError(f'路径越界（超出工作区）：{path}')
         return os.path.relpath(p, self.root).replace(os.sep, '/')
 
     def abs_path(self, rel):
@@ -108,7 +108,7 @@ class ChangeJournal:
         rel = str(rel or '').replace('\\', '/')
         p = os.path.abspath(os.path.join(self.root, rel))
         if p != self.root and not p.startswith(self.root + os.sep):
-            raise ChangeError('改动记录里的路径越界：%s' % rel)
+            raise ChangeError(f'改动记录里的路径越界：{rel}')
         return p
 
     # ── 记账 ───────────────────────────────────────────────────────────
@@ -196,14 +196,14 @@ def _load_raw(changes_dir, cid):
     cid = _safe_id(cid)
     path = os.path.join(os.path.abspath(changes_dir), cid + '.json')
     if not os.path.isfile(path):
-        raise ChangeError('改动记录不存在：%s' % cid)
+        raise ChangeError(f'改动记录不存在：{cid}')
     try:
         with open(path, encoding='utf-8') as f:
             rec = json.load(f)
     except Exception as e:
-        raise ChangeError('改动记录损坏：%s' % e)
+        raise ChangeError(f'改动记录损坏：{e}') from e
     if not isinstance(rec, dict) or not isinstance(rec.get('entries'), list):
-        raise ChangeError('改动记录格式不对：%s' % cid)
+        raise ChangeError(f'改动记录格式不对：{cid}')
     return rec
 
 
@@ -255,7 +255,7 @@ def entry_diff(entry):
     add = sum(1 for ln in lines if ln.startswith('+') and not ln.startswith('+++'))
     dele = sum(1 for ln in lines if ln.startswith('-') and not ln.startswith('---'))
     if len(lines) > MAX_DIFF_LINES:
-        lines = lines[:MAX_DIFF_LINES] + ['…（diff 过长，已截断，共 %d 行）' % len(lines)]
+        lines = [*lines[:MAX_DIFF_LINES], '…（diff 过长，已截断，共 %d 行）' % len(lines)]
     return '\n'.join(lines), add, dele
 
 
@@ -304,7 +304,7 @@ def rollback(changes_dir, cid):
     cid = _safe_id(cid)
     rec = _load_raw(changes_dir, cid)
     if rec.get('status') == STATUS_ROLLED_BACK:
-        raise ChangeError('这条改动已经回滚过了：%s' % cid)
+        raise ChangeError(f'这条改动已经回滚过了：{cid}')
     journal = ChangeJournal(changes_dir, root=rec.get('root') or os.getcwd(),
                             session=rec.get('session', ''))
 
@@ -326,7 +326,7 @@ def rollback(changes_dir, cid):
                 with open(target, encoding='utf-8') as f:
                     current = f.read()
             except (OSError, UnicodeDecodeError) as e:
-                skipped.append({'path': rel, 'reason': '当前文件读不出来：%s' % e})
+                skipped.append({'path': rel, 'reason': f'当前文件读不出来：{e}'})
                 continue
         if _sha(current) != entry.get('after_sha', ''):
             skipped.append({'path': rel, 'reason': '文件在改动之后又被修改过，跳过以免覆盖'})
@@ -345,7 +345,7 @@ def rollback(changes_dir, cid):
                     f.write(before)
                 restored.append({'path': rel, 'action': 'restored'})
         except OSError as e:
-            skipped.append({'path': rel, 'reason': '写回失败：%s' % e})
+            skipped.append({'path': rel, 'reason': f'写回失败：{e}'})
 
     status = STATUS_ROLLED_BACK if not skipped else STATUS_PARTIAL
     rec['status'] = status
@@ -379,14 +379,14 @@ def read_text(path, limit=MAX_FILE_BYTES):
     try:
         size = os.path.getsize(path)
     except OSError as e:
-        return None, '读不到文件信息：%s' % e
+        return None, f'读不到文件信息：{e}'
     if size > limit:
         return None, '文件超过 %d KB，只记录不存正文' % (limit // 1024)
     try:
         with open(path, 'rb') as f:
             raw = f.read()
     except OSError as e:
-        return None, '读取失败：%s' % e
+        return None, f'读取失败：{e}'
     try:
         return raw.decode('utf-8'), None
     except UnicodeDecodeError:

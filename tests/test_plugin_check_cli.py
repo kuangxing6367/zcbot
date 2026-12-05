@@ -24,7 +24,7 @@ def _run(*args):
     env = dict(os.environ)
     env['PYTHONIOENCODING'] = 'utf-8'
     return subprocess.run(
-        [sys.executable, '-m', 'framework.cli'] + list(args),
+        [sys.executable, '-m', 'framework.cli', *list(args)],
         cwd=REPO_ROOT,
         env=env,
         capture_output=True,

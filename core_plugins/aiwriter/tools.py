@@ -108,7 +108,7 @@ class ToolRegistry:
         raw = path or ''
         p = os.path.abspath(os.path.join(self.root, raw))
         if p != self.root and not p.startswith(self.root + os.sep):
-            raise ToolError("路径越界（超出工作区）: %s" % path)
+            raise ToolError(f"路径越界（超出工作区）: {path}")
         return p
 
     # ── 工具清单（给模型的 JSON Schema）────────────────────────────────
@@ -269,7 +269,7 @@ class ToolRegistry:
     def call(self, name, args):
         fn = getattr(self, '_t_' + name, None)
         if fn is None:
-            raise ToolError("未知工具：%s" % name)
+            raise ToolError(f"未知工具：{name}")
         if not self.can(name):
             raise PermissionDenied(self._denied_hint(name))
         return fn(args or {})
@@ -282,13 +282,12 @@ class ToolRegistry:
         """
         standalone = bool(getattr(self.host, 'standalone', False))
         if name == 'db_execute' and standalone:
-            return ("独立模式以只读方式打开业务库，不能写库（%s 不可用）。"
-                    "要改数据请在框架宿主模式下运行 aiwriter，或用 sqlite3 / 管理工具直接操作。" % name)
+            return (f"独立模式以只读方式打开业务库，不能写库（{name} 不可用）。"
+                    "要改数据请在框架宿主模式下运行 aiwriter，或用 sqlite3 / 管理工具直接操作。")
         if name == 'db_execute':
-            return ("%s 需要写库权限：当前模式（mode=%s, allow_exec=%s）未开放。"
-                    "请在配置里开启 allow_exec，或在框架宿主模式下运行。" % (name, self.mode, self.allow_exec))
-        return ("工具 [%s] 在当前模式（mode=%s, allow_exec=%s）下不可用"
-                % (name, self.mode, self.allow_exec))
+            return (f"{name} 需要写库权限：当前模式（mode={self.mode}, allow_exec={self.allow_exec}）未开放。"
+                    "请在配置里开启 allow_exec，或在框架宿主模式下运行。")
+        return (f"工具 [{name}] 在当前模式（mode={self.mode}, allow_exec={self.allow_exec}）下不可用")
 
     def _clip(self, text: str) -> str:
         text = text or ''
@@ -306,7 +305,7 @@ class ToolRegistry:
         if os.path.isdir(p):
             return self._t_list({'path': a['path']})
         if not os.path.isfile(p):
-            raise ToolError("文件不存在：%s" % a['path'])
+            raise ToolError("文件不存在：{}".format(a['path']))
         offset = max(1, int(a.get('offset', 1) or 1))
         limit = int(a.get('limit', 400) or 400)
         with open(p, encoding='utf-8', errors='replace') as f:
@@ -328,7 +327,7 @@ class ToolRegistry:
             rel = os.path.relpath(root, self.root)
             out.append("%s/" % ('.' if rel == '.' else rel))
             for fn in sorted(files)[:100]:
-                out.append("  %s" % fn)
+                out.append(f"  {fn}")
         return "\n".join(out) if out else "（空）"
 
     def _t_glob(self, a):
@@ -355,7 +354,7 @@ class ToolRegistry:
         try:
             rx = re.compile(pattern)
         except re.error as e:
-            raise ToolError("正则非法：%s" % e)
+            raise ToolError(f"正则非法：{e}") from e
         include = a.get('include')
         base = self._resolve(a.get('path') or '.')
         hits = []
@@ -425,7 +424,7 @@ class ToolRegistry:
             raise ToolError("oldString 与 newString 必须不同")
         p = self._resolve(path)
         if not os.path.isfile(p):
-            raise ToolError("文件不存在：%s" % path)
+            raise ToolError(f"文件不存在：{path}")
         _cached, why = self._snapshot(p)
         with open(p, encoding='utf-8', errors='replace') as f:
             content = f.read()
@@ -462,9 +461,9 @@ class ToolRegistry:
                                   text=True, encoding='utf-8', errors='replace',
                                   timeout=self.shell_timeout)
         except subprocess.TimeoutExpired:
-            return "命令超时（>%ss），已终止" % self.shell_timeout
+            return f"命令超时（>{self.shell_timeout}s），已终止"
         except Exception as e:
-            raise ToolError("执行异常：%s" % e)
+            raise ToolError(f"执行异常：{e}") from e
         out = (proc.stdout or '') + (proc.stderr or '')
         prefix = "[退出码 %d]\n" % proc.returncode if proc.returncode else ""
         return prefix + (self._clip(out) if out.strip() else "（无输出）")
@@ -480,9 +479,9 @@ class ToolRegistry:
                                   encoding='utf-8', errors='replace',
                                   timeout=self.python_timeout)
         except subprocess.TimeoutExpired:
-            return "执行超时（>%ss），已终止" % self.python_timeout
+            return f"执行超时（>{self.python_timeout}s），已终止"
         except Exception as e:
-            raise ToolError("执行异常：%s" % e)
+            raise ToolError(f"执行异常：{e}") from e
         out = (proc.stdout or '') + (proc.stderr or '')
         prefix = "[退出码 %d]\n" % proc.returncode if proc.returncode else ""
         return prefix + (self._clip(out) if out.strip() else "（无输出）")
@@ -508,7 +507,7 @@ class ToolRegistry:
                 charset = resp.headers.get_content_charset() or 'utf-8'
                 ctype = (resp.headers.get_content_type() or '').lower()
         except Exception as e:
-            raise ToolError("抓取失败：%s" % e)
+            raise ToolError(f"抓取失败：{e}") from e
         try:
             text = raw.decode(charset, 'replace')
         except Exception as _exc:
@@ -559,7 +558,7 @@ class ToolRegistry:
             with urllib.request.urlopen(req, timeout=self.net_timeout) as resp:
                 data = resp.read(4 << 20).decode('utf-8', 'replace')
         except Exception as e:
-            raise ToolError("联网搜索失败：%s" % e)
+            raise ToolError(f"联网搜索失败：{e}") from e
         out, rest = [], data
         while len(out) < limit:
             i = rest.find('<li class="b_algo"')
@@ -621,7 +620,7 @@ class ToolRegistry:
         except ToolError:
             raise
         except Exception as e:
-            raise ToolError("查询失败：%s" % e)
+            raise ToolError(f"查询失败：{e}") from e
         limit = int(a.get('limit', 50) or 50)
         rows = list(rows or [])[:limit]
         if not rows:
@@ -637,8 +636,8 @@ class ToolRegistry:
         except ToolError:
             raise
         except Exception as e:
-            raise ToolError("执行失败：%s" % e)
-        return "已执行，影响 %s 行" % n
+            raise ToolError(f"执行失败：{e}") from e
+        return f"已执行，影响 {n} 行"
 
     def _t_plugin_list(self, a):
         names = self._host().plugins()
@@ -672,7 +671,7 @@ class ToolRegistry:
             user_id = int(a.get('user_id') or 10001)
             group_id = int(a.get('group_id') or 0)
         except (TypeError, ValueError):
-            raise ToolError("user_id / group_id 必须是整数")
+            raise ToolError("user_id / group_id 必须是整数") from None
         return self._host().simulate_message(text, user_id, group_id)
 
     def _t_remember(self, a):

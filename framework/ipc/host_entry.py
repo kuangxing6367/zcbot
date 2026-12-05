@@ -103,12 +103,14 @@ def host_entry(config_path, address, token, core_pid, config=None):
             except (NotImplementedError, RuntimeError):
                 pass
 
-        asyncio.create_task(_parent_watchdog())
+        # 持有引用：create_task 的返回值若无强引用，任务可能在运行中被 GC 回收
+        watchdog_task = asyncio.create_task(_parent_watchdog())
         try:
             await fw.start()
             # 阻塞等待停止信号 / 父进程退出，保持宿主常驻
             await stop_event.wait()
         finally:
+            watchdog_task.cancel()
             await fw.stop()
             # 停止宿主侧日志合并器后台 flush 线程（置信号 → 唤醒 → 有界等待退出）
             try:

@@ -16,4 +16,5 @@ __all__ = [
            'register_builtins',
            'remote_session',
            'terminal_commands',
+           'ws_terminal',
 ]

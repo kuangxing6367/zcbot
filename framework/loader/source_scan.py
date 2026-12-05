@@ -351,7 +351,7 @@ def _filter_issues(issues, cfg):
 def scan_file(path, config=None):
     """扫描单个源码文件，返回命中的 SourceIssue 列表。"""
     try:
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             source = f.read()
         tree = ast.parse(source, filename=str(path))
     except (OSError, SyntaxError, UnicodeError) as e:

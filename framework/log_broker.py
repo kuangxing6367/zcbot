@@ -10,7 +10,6 @@ import queue
 import threading
 import time
 from collections import deque
-from typing import Optional
 
 # 第 6 轮：所有进入日志缓存 / SSE 推送的文本先做输出净化。
 # CWE-117 / CWE-93 / OWASP Logging Cheat Sheet：不可信文本里的 CR/LF
@@ -90,7 +89,7 @@ class LogBroker:
 
     def log_connection(self, bot_name: str, event: str, detail: dict = None):
         """记录 WebSocket 连接事件"""
-        level = 'INFO' if event in ('connect',) else 'WARN' if event == 'disconnect' else 'ERROR'
+        level = 'INFO' if event == 'connect' else 'WARN' if event == 'disconnect' else 'ERROR'
         self.log('connection', level,
                  f"[{bot_name}] WebSocket {event}",
                  {'bot': bot_name, 'event': event, **(detail or {})})

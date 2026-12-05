@@ -104,7 +104,7 @@ def _cmp_pre(a: tuple, b: tuple) -> int:
         return 1
     if not b:
         return -1
-    for x, y in zip(a, b):
+    for x, y in zip(a, b, strict=False):
         if x == y:
             continue
         xn, yn = x.isdigit(), y.isdigit()
@@ -140,7 +140,7 @@ def _read_version_file() -> tuple[str | None, str]:
             return None, 'VERSION 文件超过 256 字节'
         return raw.decode('utf-8-sig', errors='replace').strip() or None, 'VERSION'
     except OSError as e:
-        return None, 'VERSION 不可读: %s' % type(e).__name__
+        return None, f'VERSION 不可读: {type(e).__name__}'
 
 
 def _read_pyproject_version() -> tuple[str | None, str]:
@@ -153,7 +153,7 @@ def _read_pyproject_version() -> tuple[str | None, str]:
         m = _PYPROJECT_RE.search(raw.decode('utf-8-sig', errors='replace'))
         return (m.group(1).strip(), 'pyproject.toml') if m else (None, 'pyproject 无 version')
     except OSError as e:
-        return None, 'pyproject.toml 不可读: %s' % type(e).__name__
+        return None, f'pyproject.toml 不可读: {type(e).__name__}'
 
 
 def _read_installed_metadata() -> tuple[str | None, str]:
@@ -172,7 +172,7 @@ def _read_installed_metadata() -> tuple[str | None, str]:
         return metadata.version('zcbot'), 'installed metadata'
     except Exception as e:                  # PackageNotFoundError 及各种坏元数据
         logger.debug('[_read_installed_metadata] 捕获异常后按降级路径继续: %s', e)
-        return None, 'installed metadata 不可读: %s' % type(e).__name__
+        return None, f'installed metadata 不可读: {type(e).__name__}'
 
 
 def version_sources() -> dict:

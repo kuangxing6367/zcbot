@@ -85,8 +85,7 @@ def mgr(tmp_path):
     plugin_dir = tmp_path / 'plugin'
     plugin_dir.mkdir()
     data_dir = tmp_path / 'data'
-    m = assets.AssetManager(str(plugin_dir), str(data_dir))
-    return m
+    return assets.AssetManager(str(plugin_dir), str(data_dir))
 
 
 # ---------------------------------------------------------------- 平台判定
@@ -173,7 +172,7 @@ def test_corrupted_payload_rejected(mgr, tmp_path):
     """内容被改但 manifest 没改 → 必须拒绝，且不能留下半套文件。"""
     def corrupt(m):
         # 故意写一个错误的 sha256，模拟传输损坏/代理返回旧包
-        first = sorted(m['files'])[0]
+        first = min(m['files'])
         m['files'][first]['sha256'] = '0' * 64
 
     zip_path, _ = build_zip(tmp_path / 'assets.zip', mutate_manifest=corrupt)
@@ -188,7 +187,7 @@ def test_corrupted_payload_rejected(mgr, tmp_path):
 
 def test_size_mismatch_rejected(mgr, tmp_path):
     def wrong_size(m):
-        first = sorted(m['files'])[0]
+        first = min(m['files'])
         m['files'][first]['size'] = 999999
 
     zip_path, _ = build_zip(tmp_path / 'assets.zip', mutate_manifest=wrong_size)
@@ -254,7 +253,7 @@ def test_partial_download_is_cleaned(mgr, tmp_path):
 
 def test_platform_missing_in_package_is_reported(mgr, tmp_path):
     """包里没有当前平台的产物 → 下载成功但 ok=False，且错误里点名平台。"""
-    files = {k: v for k, v in _font_payloads().items()}
+    files = dict(_font_payloads().items())
     buf = io.BytesIO()
     manifest = {'version': '1', 'files': {}}
     for arc, data in files.items():
@@ -365,7 +364,7 @@ def test_readonly_target_degrades_to_inplace_overwrite(mgr, tmp_path, monkeypatc
         # 只拦「删除正式资源目录」这一下，模拟只读挂载
         if os.path.abspath(str(path)) == os.path.abspath(mgr.version_dir):
             if kw.get('ignore_errors'):
-                return
+                return None
             raise PermissionError('read-only file system')
         return real_rmtree(path, *a, **kw)
 
@@ -407,7 +406,7 @@ def test_readonly_target_and_unwritable_files_keeps_old_assets(mgr, tmp_path, mo
         assert os.path.isfile(os.path.join(st.fonts_dir, f))
     # 版本号必须仍是旧的：只要有文件没写进去，manifest 就不该被更新，
     # 否则会出现「显示 2.0、字体还是 1.0」的混合态。
-    assert st.version == '1.0.0', '部分覆盖时版本号不能提前跳版: %r' % st.version
+    assert st.version == '1.0.0', f'部分覆盖时版本号不能提前跳版: {st.version!r}'
 
 
 def test_update_failure_with_existing_assets_marks_stale(mgr, tmp_path):
@@ -415,7 +414,7 @@ def test_update_failure_with_existing_assets_marks_stale(mgr, tmp_path):
     _seed_cache(mgr)
 
     def corrupt(m):
-        first = sorted(m['files'])[0]
+        first = min(m['files'])
         m['files'][first]['sha256'] = '0' * 64
 
     zip_path, _ = build_zip(tmp_path / 'assets.zip', mutate_manifest=corrupt)
@@ -481,7 +480,7 @@ def isolated_core_plugin_config(monkeypatch):
     表现为「单独跑全绿、全量跑挂两条」。把配置源钉成空 dict，让用例真正只测目标分支。
     """
     import framework.config as _fcfg
-    monkeypatch.setattr(_fcfg, 'get_config', lambda: {})
+    monkeypatch.setattr(_fcfg, 'get_config', dict)
 
 
 def _load_main():
@@ -562,7 +561,7 @@ def test_read_cfg_uses_framework_config(monkeypatch):
 def test_read_cfg_falls_back_to_default(monkeypatch):
     import framework.config as fcfg
     main = _load_main()
-    monkeypatch.setattr(fcfg, 'get_config', lambda: {})
+    monkeypatch.setattr(fcfg, 'get_config', dict)
     assert main._read_cfg('backend', 'pil') == 'pil'
     monkeypatch.setattr(fcfg, 'get_config', lambda: {'image_renderer': {'backend': None}})
     assert main._read_cfg('backend', 'pil') == 'pil', 'None 必须回落，不能把 None 当配置值'

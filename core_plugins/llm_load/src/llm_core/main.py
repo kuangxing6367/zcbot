@@ -36,7 +36,7 @@ import logging
 import os
 import re
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from .agent import AgentResult, ToolLoopAgent
 from .embeddings import EmbeddingClient, EmbeddingError
@@ -437,7 +437,7 @@ class LLMCoreService:
                 **{k: v for k, v in kwargs.items()
                    if k in ('timeout', 'require_perm', 'enabled')},
             )
-            setattr(func, '__llm_tool__', tool)
+            func.__llm_tool__ = tool
             self.register_tool(tool)
             return func
         return deco
@@ -716,8 +716,8 @@ async def handle_status(event, match):
         f"提供商 {len(providers)} 个："
         + (', '.join(f"{p.label}({p.model})" for p in providers) or '无'),
         f"工具 {len(tools)}/{len(_Svc.list_tools())} 个启用",
-        f"会话 {stats['sessions']}/{stats['capacity']}，"
-        f"估算 {stats['estimated_tokens']} tokens",
+        (f"会话 {stats['sessions']}/{stats['capacity']}，"
+        f"估算 {stats['estimated_tokens']} tokens"),
     ]
     await ctx.asend_msg(user_id=event.user_id,
                         group_id=event.group_id if event.is_group else None,
@@ -836,8 +836,7 @@ def _view_trace():
         idx = int(str(_req_arg('index', 0) or 0))
     except (TypeError, ValueError):
         idx = 0
-    if idx < 0:
-        idx = 0
+    idx = max(idx, 0)
     data = _TRACE_HISTORY[idx] if idx < len(_TRACE_HISTORY) else {}
     history = [{
         'index': i,
@@ -1158,7 +1157,7 @@ def _arg_keys():
         keys = [k for k in keys.split(',') if k.strip()]
     single = str(_req_arg('key') or '')
     if single:
-        keys = list(keys) + [single]
+        keys = [*list(keys), single]
     return [str(k).strip() for k in keys if str(k).strip()]
 
 
@@ -1255,7 +1254,7 @@ def register(plugin_ctx):
         try:
             return providers.require()
         except ProviderError as e:
-            raise ProviderError(str(e))
+            raise ProviderError(str(e)) from e
 
     _Agent = ToolLoopAgent(
         registry=registry,

@@ -367,7 +367,7 @@ class TerminalPanel:
                     key = self._poll_key(self.refresh)
                 except KeyboardInterrupt:
                     break
-                if key == 'quit' or key is None and self._stop:
+                if key == 'quit' or (key is None and self._stop):
                     break
                 self._dispatch(key)
         except KeyboardInterrupt:
@@ -522,8 +522,9 @@ class TerminalPanel:
             return f"命令 [{name}] 未注册"
         buf = io.StringIO()
         try:
+            from framework.terminal.context import run_command_handler
             with contextlib.redirect_stdout(buf):
-                handler(args)
+                run_command_handler(handler, args, self.fw, buf)
         except Exception as e:
             buf.write(f"执行异常: {e}")
         return buf.getvalue().rstrip() or '（无输出）'
@@ -615,7 +616,6 @@ class TerminalPanel:
         # 菜单类页面（menu / ops / plugins）：可选中条目
         if self.mode == 'plugins':
             head = ['', f" {_BOLD}已加载插件{_RESET} {_DIM}（↑↓ 选中，Enter 重载，Esc 返回）{_RESET}", '']
-            names = self._plugin_names
             self._items = self._build_items()
             lines = list(head)
             self.sel = min(self.sel, max(0, len(self._items) - 1))
@@ -677,13 +677,13 @@ class TerminalPanel:
         warn = _YELLOW if s['rss'] and isinstance(s['mem_limit'], (int, float)) \
             and s['rss'] > s['mem_limit'] * 0.8 else _GREEN
         return [
-            f" {_DIM}uptime {_RESET}{s['uptime']} {_DIM}| PID {_RESET}{s['pid']} "
+            (f" {_DIM}uptime {_RESET}{s['uptime']} {_DIM}| PID {_RESET}{s['pid']} "
             f"{_DIM}| RSS {_RESET}{warn}{rss}{_RESET} "
-            f"{_DIM}| 存储 {_RESET}{s['storage_mode']}",
-            f" {_DIM}事件缓冲 {_RESET}L1 {b.get('l1_items', '-')}/{_fmt_bytes(b.get('l1_bytes'))} "
+            f"{_DIM}| 存储 {_RESET}{s['storage_mode']}"),
+            (f" {_DIM}事件缓冲 {_RESET}L1 {b.get('l1_items', '-')}/{_fmt_bytes(b.get('l1_bytes'))} "
             f"{_DIM}| L2 {_RESET}{b.get('l2_pending', '-')} {_DIM}| 溢出 {_RESET}"
             f"{b.get('overflow_to_sqlite', '-')} {_DIM}| 丢弃 {_RESET}{b.get('dropped', 0)} "
-            f"{_DIM}| 插件 {_RESET}{len(s['plugins'])}",
+            f"{_DIM}| 插件 {_RESET}{len(s['plugins'])}"),
         ]
 
     # ── 数据快照（防御式只读）────────────────────────────
@@ -777,7 +777,7 @@ class TerminalPanel:
         tc = min(max(_dwidth(txt), 1), width - 4)
         txt = ' ' * max(0, tc - _dwidth(txt)) + txt[:tc]
         fill_area = max(1, width - tc)
-        filled = int(round(pct * fill_area))
+        filled = round(pct * fill_area)
         color = _GREEN if pct < 0.6 else (_YELLOW if pct < 0.85 else _RED)
         bar = (color + '|' * filled + _RESET + _DIM + '|' * (fill_area - filled)
                + _RESET + _BOLD + _CYAN + txt + _RESET)
@@ -846,7 +846,7 @@ class TerminalPanel:
         name_w = max(20, min(44, cols - 22))
         lines.append(_GREEN_BG + _BLACK + ' ' +
                      _pad('线程名', name_w) + _pad('守护', 5) + '类别 ' + _RESET)
-        for rank, name, daemon, kind in self._thread_rows(table_h - 1):
+        for _rank, name, daemon, kind in self._thread_rows(table_h - 1):
             color = _CYAN if kind == '事件' else (_DIM if kind == '一般' else '')
             lines.append(f' {color}{_clip(name, name_w, name_w)}{_RESET} '
                          f'{_pad(daemon, 5)}{kind}')
@@ -862,19 +862,19 @@ class TerminalPanel:
             and s['rss'] > limit * 0.8 else _GREEN
         return [
             '',
-            f" {_CYAN}运行{_RESET}    uptime {s['uptime']} | 角色 {s['role']} "
-            f"| PID {s['pid']} | RSS {warn}{rss_txt}{_RESET}",
-            f" {_CYAN}存储{_RESET}    mode={s['storage_mode']} | {s['db_repr']}"
-            f"{'（调试模拟）' if s['db_debug'] else ''}",
-            f" {_CYAN}事件{_RESET}    workers={s['workers']}"
+            (f" {_CYAN}运行{_RESET}    uptime {s['uptime']} | 角色 {s['role']} "
+            f"| PID {s['pid']} | RSS {warn}{rss_txt}{_RESET}"),
+            (f" {_CYAN}存储{_RESET}    mode={s['storage_mode']} | {s['db_repr']}"
+            f"{'（调试模拟）' if s['db_debug'] else ''}"),
+            (f" {_CYAN}事件{_RESET}    workers={s['workers']}"
             f"{'（会话分片并行）' if s['shard'] else ''} | "
             f"L1 {b.get('l1_items', '-')}/{_fmt_bytes(b.get('l1_bytes'))} | "
             f"L4 {b.get('l4_items', '-')} | L3 {b.get('l3_items', '-')} | "
             f"L2 待处理 {b.get('l2_pending', '-')} | 溢出 {b.get('overflow_to_sqlite', '-')} | "
-            f"丢弃 {(b.get('dropped') or 0)}",
-            f" {_CYAN}统计{_RESET}    注册队列 {s['reg_q']} | "
+            f"丢弃 {(b.get('dropped') or 0)}"),
+            (f" {_CYAN}统计{_RESET}    注册队列 {s['reg_q']} | "
             f"命中待写 命令 {s['cmd_hits']} / 关键词 {s['kw_hits']} | "
-            f"群成员同步队列 {s['member_q']}",
+            f"群成员同步队列 {s['member_q']}"),
             f" {_CYAN}插件{_RESET}    已加载 {len(s['plugins'])} | 日志缓存 {s['log_cache_n']} 条",
         ]
 

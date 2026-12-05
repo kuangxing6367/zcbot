@@ -13,7 +13,6 @@ ruff 与硬编码断言查清，不需要等远端 workflow 给结论。
 退出码 0 = 全部通过，1 = 至少一项失败。
 """
 import argparse
-import os
 import re
 import shutil
 import subprocess
@@ -26,8 +25,8 @@ RUFF_CHECKS = (
     ('F821 only', ['ruff', 'check', '--isolated', '--select', 'F821', '.']),
     ('CI gate', [
         'ruff', 'check', '--select',
-        'UP009,I001,UP032,F541,PIE790,RET501,PLR1711,RUF022,FURB167,'
-        'UP006,UP045,RUF100', '.',
+        ('UP009,I001,UP032,F541,PIE790,RET501,PLR1711,RUF022,FURB167,'
+        'UP006,UP045,RUF100'), '.',
     ]),
 )
 

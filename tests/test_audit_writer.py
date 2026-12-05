@@ -1,6 +1,5 @@
 """AuditWriter 回归测试（oc-loop round 05）。"""
 import asyncio
-from collections import deque
 
 from framework.core.audit_writer import AuditWriter
 

@@ -114,7 +114,7 @@ def probe(home=None) -> dict:
         else:
             present = _is_file(path)
         if present and os.path.islink(path) and _escapes_home(path, home):
-            warnings.append('%s 是指向 home 之外的符号链接，自动迁移将跳过此项' % name)
+            warnings.append(f'{name} 是指向 home 之外的符号链接，自动迁移将跳过此项')
         return present
 
     evidence = {
@@ -137,12 +137,12 @@ def probe(home=None) -> dict:
         m for m in _RUNTIME_MARKERS if os.path.exists(os.path.join(state, m)))
 
     # 畸形特征：本该是目录/文件的位置类型不对（空目录是合法状态，不算畸形）
-    for key, path, want in (
+    for key, path, _want in (
         ('root_plugins', os.path.join(home, STATE_PLUGINS), 'dir'),
         ('data_plugins', os.path.join(state, STATE_PLUGINS), 'dir'),
     ):
         if os.path.exists(path) and not os.path.isdir(path):
-            warnings.append('%s 存在但不是目录，已按缺失处理' % key)
+            warnings.append(f'{key} 存在但不是目录，已按缺失处理')
 
     root_state = any(evidence[k] for k in
                      ('root_config', 'root_core_plugins_yaml', 'root_plugins'))

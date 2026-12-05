@@ -15,9 +15,7 @@ def register(ctx):
     app = ctx.app
     framework = ctx.framework
     db = ctx.db
-    plugins_dir = ctx.plugins_dir
     require_auth = ctx.require_auth
-    require_super = ctx.require_super
     audit_log = ctx.audit_log
     _data_dir = ctx._data_dir
     _read_market_sources_custom = ctx._read_market_sources_custom
@@ -40,7 +38,7 @@ def register(ctx):
             return jsonify({'code': 404, 'msg': '该插件没有 README.md'}), 404
 
         try:
-            with open(readme_path, 'r', encoding='utf-8') as f:
+            with open(readme_path, encoding='utf-8') as f:
                 content = f.read()
             return jsonify({'code': 0, 'data': {'content': content, 'plugin_name': plugin_name}})
         except Exception as e:

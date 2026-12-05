@@ -7,7 +7,6 @@
 import base64
 import importlib.util
 import io
-import os
 import sys
 from pathlib import Path
 

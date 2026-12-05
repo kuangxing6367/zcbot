@@ -26,7 +26,7 @@ import logging
 import os
 import shutil
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from framework import paths
 
@@ -62,7 +62,7 @@ def _lock_path(home: str) -> str:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec='seconds')
+    return datetime.now(UTC).isoformat(timespec='seconds')
 
 
 def _checksum(data: dict) -> str:
@@ -92,7 +92,7 @@ def read_ledger(home=None):
         return data, 'ok'
     except Exception as e:  # 损坏账本不能被当成「已迁移」
         logger.debug('[read_ledger] 捕获异常后按降级路径继续: %s', e)
-        return None, '账本不可解析 (%s)，视为损坏' % type(e).__name__
+        return None, f'账本不可解析 ({type(e).__name__})，视为损坏'
 
 
 def _is_empty_dir(path: str) -> bool:
@@ -280,7 +280,7 @@ def migrate(home=None, dry_run=False, force=False, config_path=None) -> dict:
                 result['detail'] += '；已写入基线账本'
             except Exception as e:
                 logger.debug('[migrate] 捕获异常后按降级路径继续: %s', e)
-                result['detail'] += '；基线账本写入失败 (%s)' % type(e).__name__
+                result['detail'] += f'；基线账本写入失败 ({type(e).__name__})'
         return result
     if dry_run:
         result['status'] = 'dry-run'
@@ -308,7 +308,7 @@ def migrate(home=None, dry_run=False, force=False, config_path=None) -> dict:
                 record['actions'].append({**action, 'ok': True})
             except Exception as e:
                 record['actions'].append({**action, 'ok': False,
-                                          'error': '%s: %s' % (type(e).__name__, e)})
+                                          'error': f'{type(e).__name__}: {e}'})
                 record['status'] = 'partial'
                 _write_ledger(home, record)
                 result['status'] = 'partial'
@@ -346,5 +346,5 @@ def ensure_auto_migrated(config_path=None) -> dict:
         logger.warning('[migration] 自动迁移失败，回退到旧布局兼容运行: %s: %s',
                        type(e).__name__, e)
         return {'status': 'error', 'fatal': False,
-                'error': '%s: %s' % (type(e).__name__, e),
+                'error': f'{type(e).__name__}: {e}',
                 'detail': '迁移失败不阻断启动，framework.paths 仍兼容旧布局'}

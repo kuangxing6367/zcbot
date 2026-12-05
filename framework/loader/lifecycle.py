@@ -506,7 +506,7 @@ class PluginLifecycleMixin:
                         self._failed_mtimes[plugin_name] = self._snapshot_mtime(plugin_name)
                         return False
                 else:
-                    register_func = getattr(module, 'register')
+                    register_func = module.register
                     if not callable(register_func):
                         logger.error(f"[{plugin_name}] register 不可调用")
                         self._purge_plugin_modules(plugin_name, plugin_path)
@@ -576,7 +576,7 @@ class PluginLifecycleMixin:
                 if info['kind']:
                     logger.warning(
                         f"[{plugin_name}] 导入失败（第{attempt + 1}次）：{info['hint']}\n"
-                        f"  原始错误：{str(e)}"
+                        f"  原始错误：{e!s}"
                     )
                 else:
                     logger.warning(f"[{plugin_name}] 导入失败（第{attempt + 1}次）: {e}")
@@ -590,50 +590,23 @@ class PluginLifecycleMixin:
                     # （审计 D-08-2）
                     dep_result = dep_result2
                     continue
-                else:
-                    # 终态失败：优先给出平台化诊断（缺失模块 / 版本不兼容 / 原生扩展等）
-                    if info['kind']:
-                        logger.error(
-                            f"[{plugin_name}] 加载失败：{info['hint']}\n"
-                            f"  原始错误：{str(e)}"
-                        )
-                    else:
-                        logger.error(
-                            f"[{plugin_name}] 加载失败，依赖可能未正确安装\n"
-                            f"  请检查: {sys.executable} -m pip install "
-                            f"{' '.join(dep_result.get('missing', []))}\n"
-                            f"  或在 Web UI 插件管理页查看详情"
-                        )
-                    if dep_result.get('missing'):
-                        logger.error(
-                            f"[{plugin_name}] 依赖清单里缺失：{', '.join(dep_result['missing'])}"
-                        )
-                    # 回滚 sys.modules 中残留的合成包与子模块
-                    self._purge_plugin_modules(plugin_name, plugin_path)
-                    # 半初始化可能已登记 API 路由：失败终态一并回收，避免旧闭包驻留
-                    self._release_plugin_api_routes(plugin_name)
-                    # 更新 DB 状态为 error
-                    try:
-                        self.db.execute(
-                            "UPDATE plugins SET status='error', has_register=0 WHERE plugin_name=%s",
-                            (plugin_name,)
-                        )
-                    except Exception as _exc:
-                        logger.debug('[load_plugin] 捕获异常后按降级路径继续: %s', _exc)
-                    # 登记失败快照，供心跳检测到文件修复后自动重载
-                    self._failed_mtimes[plugin_name] = self._snapshot_mtime(plugin_name)
-                    return False
-
-            except Exception as e:
-                with self._lock:
-                    self._loaded_plugins.pop(plugin_name, None)
-                info = classify_load_error(e)
+                # 终态失败：优先给出平台化诊断（缺失模块 / 版本不兼容 / 原生扩展等）
                 if info['kind']:
                     logger.error(
                         f"[{plugin_name}] 加载失败：{info['hint']}\n"
-                        f"  原始错误：{str(e)}"
+                        f"  原始错误：{e!s}"
                     )
-                logger.error(f"[{plugin_name}] 加载失败: {e}", exc_info=True)
+                else:
+                    logger.error(
+                        f"[{plugin_name}] 加载失败，依赖可能未正确安装\n"
+                        f"  请检查: {sys.executable} -m pip install "
+                        f"{' '.join(dep_result.get('missing', []))}\n"
+                        f"  或在 Web UI 插件管理页查看详情"
+                    )
+                if dep_result.get('missing'):
+                    logger.error(
+                        f"[{plugin_name}] 依赖清单里缺失：{', '.join(dep_result['missing'])}"
+                    )
                 # 回滚 sys.modules 中残留的合成包与子模块
                 self._purge_plugin_modules(plugin_name, plugin_path)
                 # 半初始化可能已登记 API 路由：失败终态一并回收，避免旧闭包驻留
@@ -649,6 +622,33 @@ class PluginLifecycleMixin:
                 # 登记失败快照，供心跳检测到文件修复后自动重载
                 self._failed_mtimes[plugin_name] = self._snapshot_mtime(plugin_name)
                 return False
+
+            except Exception as e:
+                with self._lock:
+                    self._loaded_plugins.pop(plugin_name, None)
+                info = classify_load_error(e)
+                if info['kind']:
+                    logger.error(
+                        f"[{plugin_name}] 加载失败：{info['hint']}\n"
+                        f"  原始错误：{e!s}"
+                    )
+                logger.exception(f"[{plugin_name}] 加载失败: {e}")
+                # 回滚 sys.modules 中残留的合成包与子模块
+                self._purge_plugin_modules(plugin_name, plugin_path)
+                # 半初始化可能已登记 API 路由：失败终态一并回收，避免旧闭包驻留
+                self._release_plugin_api_routes(plugin_name)
+                # 更新 DB 状态为 error
+                try:
+                    self.db.execute(
+                        "UPDATE plugins SET status='error', has_register=0 WHERE plugin_name=%s",
+                        (plugin_name,)
+                    )
+                except Exception as _exc:
+                    logger.debug('[load_plugin] 捕获异常后按降级路径继续: %s', _exc)
+                # 登记失败快照，供心跳检测到文件修复后自动重载
+                self._failed_mtimes[plugin_name] = self._snapshot_mtime(plugin_name)
+                return False
+        return None
 
     def _snapshot_mtime(self, plugin_name: str) -> float:
         """计算插件目录下所有 .py 文件的最大修改时间，用于变更检测"""

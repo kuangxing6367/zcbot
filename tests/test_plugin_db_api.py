@@ -52,8 +52,7 @@ def test_ctx_db_async_proxy_methods():
 
     async def run():
         await ctx.db.execute_async('INSERT INTO t (v) VALUES (%s)', ('async',))
-        rows = await ctx.db.query_async('SELECT * FROM t')
-        return rows
+        return await ctx.db.query_async('SELECT * FROM t')
 
     rows = asyncio.run(run())
     assert rows[0]['v'] == 'async'

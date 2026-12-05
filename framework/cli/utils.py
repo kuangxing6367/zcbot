@@ -49,7 +49,7 @@ def _locked_update(path, timeout=10.0):
     同一个临界区。锁不可用时按项目既有风格退化为无锁写入，不阻塞 CLI。
     """
     fd = None
-    lock_path = "%s.lock" % path
+    lock_path = f"{path}.lock"
     try:
         os.makedirs(os.path.dirname(os.path.abspath(lock_path)), exist_ok=True)
         fd = open_lock_file(lock_path)
@@ -100,7 +100,7 @@ def read_version():
         logger.debug('[read_version] 捕获异常后按降级路径继续: %s', _exc)
         cand = os.path.join(REPO_ROOT, "VERSION")
         try:
-            with open(cand, "r", encoding="utf-8") as f:
+            with open(cand, encoding="utf-8") as f:
                 v = f.read().strip()
                 if v:
                     return v
@@ -111,7 +111,7 @@ def read_version():
 
 def read_file(path, default=""):
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return f.read()
     except Exception as _exc:
         logger.debug('[read_file] 捕获异常后按降级路径继续: %s', _exc)
@@ -243,7 +243,7 @@ def _yaml_get_enabled(yaml_path, top_key, plugin_id, default=None):
     while i < n:
         line = lines[i]
         if not in_top:
-            if re.match(r"^%s\s*:\s*$" % re.escape(top_key), line):
+            if re.match(rf"^{re.escape(top_key)}\s*:\s*$", line):
                 in_top = True
             i += 1
             continue
@@ -318,7 +318,7 @@ def set_core_plugin_enabled(yaml_path, plugin_id, enabled):
                             # 只认 # 前有空白的情况，避免误伤 token: 'a#b' 这类值内井号。
                             cm = re.search(r"\s+#.*$", bl)
                             comment = cm.group(0) if cm else ""
-                            out.append("    enabled: %s%s" % (
+                            out.append("    enabled: {}{}".format(
                                 "true" if enabled else "false", comment))
                             found = True
                         else:
@@ -337,17 +337,17 @@ def set_core_plugin_enabled(yaml_path, plugin_id, enabled):
             i += 1
         if not placed:
             # 插件条目不存在：在 core_plugins 块里追加
-            if not any(re.match(r"^core_plugins\s*:\s*$", l) for l in out):
+            if not any(re.match(r"^core_plugins\s*:\s*$", line) for line in out):
                 out.append("core_plugins:")
-            out.append("  %s:" % plugin_id)
+            out.append(f"  {plugin_id}:")
             out.append("    enabled: %s" % ("true" if enabled else "false"))
         new_text = "\n".join(out).rstrip() + "\n"
         try:
             _atomic_write_text(yaml_path, new_text)
         except Exception as e:
             logger.debug('[set_core_plugin_enabled] 捕获异常后按降级路径继续: %s', e)
-            return False, "写入失败: %s" % e
-    return True, "core_plugins.%s.enabled = %s" % (plugin_id, enabled)
+            return False, f"写入失败: {e}"
+    return True, f"core_plugins.{plugin_id}.enabled = {enabled}"
 
 
 def enable_user_plugin(working_dir, plugin_id, enabled):
@@ -366,21 +366,20 @@ def enable_user_plugin(working_dir, plugin_id, enabled):
                     return True, "已启用（从 plugins_disabled 移回 plugins）"
                 except Exception as e:
                     logger.debug('[enable_user_plugin] 捕获异常后按降级路径继续: %s', e)
-                    return False, "移回失败: %s" % e
+                    return False, f"移回失败: {e}"
             if os.path.isdir(src):
                 return True, "已启用"
-            return False, "未找到插件目录: plugins/%s" % plugin_id
-        else:
-            if os.path.isdir(src):
-                try:
-                    os.makedirs(os.path.dirname(dst), exist_ok=True)
-                    import shutil
-                    shutil.move(src, dst)
-                    return True, "已禁用（移入 plugins_disabled）"
-                except Exception as e:
-                    logger.debug('[enable_user_plugin] 捕获异常后按降级路径继续: %s', e)
-                    return False, "移出失败: %s" % e
-            return True, "已是禁用状态"
+            return False, f"未找到插件目录: plugins/{plugin_id}"
+        if os.path.isdir(src):
+            try:
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                import shutil
+                shutil.move(src, dst)
+                return True, "已禁用（移入 plugins_disabled）"
+            except Exception as e:
+                logger.debug('[enable_user_plugin] 捕获异常后按降级路径继续: %s', e)
+                return False, f"移出失败: {e}"
+        return True, "已是禁用状态"
 
 
 # --------------------------------------------------------------------------
@@ -406,6 +405,6 @@ def run_python(args, python_path=None):
     """起一个子进程跑 python，返回 (returncode, combined_output)。"""
     import subprocess
     py = python_path or sys.executable
-    proc = subprocess.run([py] + list(args), capture_output=True, text=True)
+    proc = subprocess.run([py, *list(args)], capture_output=True, text=True)
     out = (proc.stdout or "") + (proc.stderr or "")
     return proc.returncode, out

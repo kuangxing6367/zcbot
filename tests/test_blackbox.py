@@ -10,7 +10,6 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from framework.blackbox import (
     BlackBox,
-    blackbox,
     clear,
     configure,
     get_frames,
@@ -89,7 +88,7 @@ def test_since_param():
     bb = BlackBox()
     bb.configure(enabled=True, max_bytes=102400)
     bb.clear()
-    t0 = time.time()
+    time.time()
     time.sleep(0.01)
     bb.record('recv', event_id='before')
     time.sleep(0.01)

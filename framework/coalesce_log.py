@@ -57,7 +57,7 @@ class LogCoalescer(logging.Filter):
         self.max_buckets = int(max_buckets)
         self._lock = threading.Lock()
         # OrderedDict：超量时淘汰最旧桶，防止极端情况下内存增长
-        self._buckets: "OrderedDict[str, dict]" = OrderedDict()
+        self._buckets: OrderedDict[str, dict] = OrderedDict()
         self._root = logging.getLogger()
         self._stop = False
         # 停止唤醒事件：stop() 置位后立即唤醒 flush 线程，不必等完整个窗口周期

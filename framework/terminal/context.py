@@ -45,6 +45,41 @@ def is_remote_session() -> bool:
     return bool(getattr(_local, 'remote', False))
 
 
+def run_command_handler(handler, args, framework=None, buf=None, timeout=120):
+    """同步/异步终端命令统一执行入口。
+
+    终端 handler 有两种形态：`input.py` / `base.py` 会按 `iscoroutinefunction`
+    分流并 await；但 Web `/api/terminal/exec`、本地调试控制台、终端面板以前
+    一律直接 `handler(args)`——async handler 返回 coroutine 从未被 await，
+    print 也不执行，表现为「命令静默失效」（如 `recv`）。这里统一收口。
+
+    - 同步 handler 留在调用线程直接跑，stdout 走本线程 capture。
+    - 异步 handler 必须在框架事件循环上 await；print 发生在 loop 线程，
+      故先把目标 buffer 装进 loop 线程的 thread-local，跑完恢复。
+    """
+    import asyncio
+    import inspect
+    if not inspect.iscoroutinefunction(handler):
+        return handler(args)
+
+    loop = getattr(framework, 'loop', None) if framework is not None else None
+    if loop is None or not loop.is_running():
+        # 无运行中的 loop（未启动/测试态）：就地跑完，不静默丢协程。
+        return asyncio.run(handler(args))
+
+    async def _run():
+        prev = getattr(_local, 'capture', None)
+        if buf is not None:
+            _local.capture = buf
+        try:
+            return await handler(args)
+        finally:
+            _local.capture = prev
+
+    fut = asyncio.run_coroutine_threadsafe(_run(), loop)
+    return fut.result(timeout=timeout)
+
+
 class _StdoutRouter:
     """进程级 stdout 代理：按当前线程决定写入哪个缓冲区（或原 stdout）。"""
 

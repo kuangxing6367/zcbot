@@ -171,7 +171,7 @@ def test_clear_marker_allows_fresh_reinstall(tmp_path):
     db = make_db(tmp_path)
     boot(db)
     for table in _REQUIRED_TABLES:
-        db.execute("DROP TABLE %s" % table)
+        db.execute(f"DROP TABLE {table}")
     assert integrity.clear_marker(db) is True
 
     boot(db)

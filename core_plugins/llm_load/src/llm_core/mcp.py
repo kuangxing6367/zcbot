@@ -30,7 +30,7 @@ import os
 import subprocess
 import threading
 import time
-from typing import Any, Dict, List
+from typing import Any
 
 from .tools import FunctionTool
 
@@ -57,7 +57,7 @@ class _StdioTransport:
             merged_env[str(k)] = '' if v is None else str(v)
         try:
             self._proc = subprocess.Popen(
-                [command] + list(args or []),
+                [command, *list(args or [])],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
@@ -251,7 +251,7 @@ def bind_mcp_tools(registry, servers: list[dict]) -> dict[str, int]:
                     return client_ref.call_tool(tool_ref, kwargs)
                 return handler
 
-            handler = _make(client, tool_name)
+            _make(client, tool_name)
             registry.register(FunctionTool(
                 name=final_name,
                 description=spec.get('description') or f"MCP 工具 {tool_name}",

@@ -243,7 +243,7 @@ class SessionStore:
             rec['messages'] = keep
             return keep
         merged = [{'role': 'assistant',
-                   'content': '（较早对话的摘要）%s' % (summary or '').strip()}]
+                   'content': '（较早对话的摘要）{}'.format((summary or '').strip())}]
         rec['messages'] = merged + keep
         rec['updated'] = int(time.time())
         return rec['messages']

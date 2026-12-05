@@ -116,7 +116,7 @@ def version_of(ctx=None) -> str:
     try:
         path = os.path.join(os.path.dirname(os.path.dirname(
             os.path.dirname(os.path.abspath(__file__)))), 'VERSION')
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             return f.read().strip()
     except Exception as _exc:
         logger.debug('[version_of] 捕获异常后按降级路径继续: %s', _exc)

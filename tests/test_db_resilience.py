@@ -69,7 +69,7 @@ def test_partial_table_loss_alarms_without_rebuild(tmp_path, caplog):
 
     dropped = ["group_members", "plugin_configs", "system_config"]
     for t in dropped:
-        db.execute("DROP TABLE %s" % t)
+        db.execute(f"DROP TABLE {t}")
     assert set(missing_required_tables(db)) == set(dropped)
 
     caplog.set_level(logging.DEBUG, logger="zcbot")

@@ -13,7 +13,6 @@ import os
 import shutil
 import sys
 import tempfile
-import threading
 import time
 import types
 
@@ -162,7 +161,7 @@ def test_core_plugins_yaml_backup(tmp):
     bak = f"{yaml_path}.bak"
     check("损坏文件已备份为 .bak", os.path.isfile(bak))
     check("已自动重建合法 yaml", os.path.isfile(yaml_path))
-    with open(yaml_path, 'r', encoding='utf-8') as f:
+    with open(yaml_path, encoding='utf-8') as f:
         content = f.read()
     check("重建内容为合法 YAML（可被 safe_load）", bool(cfg_mod.yaml.safe_load(content)))
     check("重建后 http_api 配置块被补全并返回", 'http_api' in out)

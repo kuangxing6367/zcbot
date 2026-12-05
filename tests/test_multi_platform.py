@@ -42,20 +42,20 @@ def make_db():
     tmp = tempfile.mktemp(suffix=".db")
     db = Database({"type": "sqlite", "path": tmp})
     for sql in [
-        "CREATE TABLE drive (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        ("CREATE TABLE drive (id INTEGER PRIMARY KEY AUTOINCREMENT, "
         "adapter_key VARCHAR(64) NOT NULL, uuid VARCHAR(64) NOT NULL, "
         "kind VARCHAR(64) DEFAULT '', self_id VARCHAR(64) DEFAULT '', "
         "created_at VARCHAR(32) DEFAULT NULL, last_seen VARCHAR(32) DEFAULT NULL, "
-        "enabled INTEGER DEFAULT 1, UNIQUE(adapter_key))",
-        "CREATE TABLE users (user_id VARCHAR(64) NOT NULL PRIMARY KEY, "
+        "enabled INTEGER DEFAULT 1, UNIQUE(adapter_key))"),
+        ("CREATE TABLE users (user_id VARCHAR(64) NOT NULL PRIMARY KEY, "
         "nickname VARCHAR(100) DEFAULT NULL, is_blacklist INTEGER DEFAULT 0, "
-        "role VARCHAR(20) DEFAULT '', first_seen_at VARCHAR(32), last_active_at VARCHAR(32))",
-        "CREATE TABLE groups_info (group_id VARCHAR(64) NOT NULL PRIMARY KEY, "
-        "group_name VARCHAR(200) DEFAULT NULL, is_active INTEGER DEFAULT 1, join_at VARCHAR(32))",
-        "CREATE TABLE group_members (group_id VARCHAR(64) NOT NULL, user_id VARCHAR(64) NOT NULL, "
+        "role VARCHAR(20) DEFAULT '', first_seen_at VARCHAR(32), last_active_at VARCHAR(32))"),
+        ("CREATE TABLE groups_info (group_id VARCHAR(64) NOT NULL PRIMARY KEY, "
+        "group_name VARCHAR(200) DEFAULT NULL, is_active INTEGER DEFAULT 1, join_at VARCHAR(32))"),
+        ("CREATE TABLE group_members (group_id VARCHAR(64) NOT NULL, user_id VARCHAR(64) NOT NULL, "
         "card VARCHAR(100), role VARCHAR(20) DEFAULT 'member', title VARCHAR(100), "
         "message_count INTEGER DEFAULT 0, last_active_at VARCHAR(32), "
-        "PRIMARY KEY(group_id, user_id))",
+        "PRIMARY KEY(group_id, user_id))"),
     ]:
         db.execute(sql)
     return db
@@ -184,8 +184,8 @@ def main():
     check("开启时 user 键为 <uuid>@<id>", list(u_on.keys()) == [f"{u1}@12345"], repr(u_on))
     check("关闭时 group 键为裸号", list(g_off.keys()) == [999], repr(g_off))
     check("开启时 group 键为 <uuid>@<id>", list(g_on.keys()) == [f"{u1}@999"], repr(g_on))
-    mg_key_off = list(m_off.keys())[0]
-    mg_key_on = list(m_on.keys())[0]
+    mg_key_off = next(iter(m_off.keys()))
+    mg_key_on = next(iter(m_on.keys()))
     check("关闭时 member 键 (group,user) 裸号", mg_key_off == (999, 12345), repr(mg_key_off))
     check("开启时 member 键 (group,user) 命名空间",
           mg_key_on == (f"{u1}@999", f"{u1}@12345"), repr(mg_key_on))

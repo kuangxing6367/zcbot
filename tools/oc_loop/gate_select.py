@@ -33,8 +33,7 @@ def changed_files() -> list[str]:
                          capture_output=True, text=True).stdout
     untracked = subprocess.run(['git', 'ls-files', '-o', '--exclude-standard'],
                                capture_output=True, text=True).stdout
-    files = [ln.strip() for ln in (out + untracked).splitlines() if ln.strip()]
-    return files
+    return [ln.strip() for ln in (out + untracked).splitlines() if ln.strip()]
 
 
 def main() -> int:
@@ -42,10 +41,10 @@ def main() -> int:
     hit = set()
     unknown = False
     for f in files:
-        if f.startswith('tests/') or f.startswith('tools/'):
+        if f.startswith(('tests/', 'tools/')):
             continue
         for prefix, expr in RULES:
-            if f == prefix or f.startswith(prefix + '/') or f.startswith(prefix):
+            if f == prefix or f.startswith((prefix + '/', prefix)):
                 hit.add(expr)
                 break
         else:

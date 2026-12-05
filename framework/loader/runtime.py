@@ -285,12 +285,10 @@ class PluginRuntimeMixin:
                     logger.debug('热重载后使路由缓存失效失败: %s', _exc)
                 logger.info(f"[{plugin_name}] 热重载完成（代码已更新）")
                 return True
-            else:
-                logger.error(f"[{plugin_name}] 热重载注册阶段失败，已登记自愈")
-                return False
-        else:
-            logger.error(f"[{plugin_name}] 热重载加载失败，已登记自愈")
+            logger.error(f"[{plugin_name}] 热重载注册阶段失败，已登记自愈")
             return False
+        logger.error(f"[{plugin_name}] 热重载加载失败，已登记自愈")
+        return False
 
     def heartbeat_register(self):
         """

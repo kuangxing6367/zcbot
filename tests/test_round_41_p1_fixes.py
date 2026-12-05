@@ -55,8 +55,8 @@ def test_run_logs_draw_error_on_exception(capsys, monkeypatch):
     # 直接测试 _draw 异常被 except 捕获（不应向上传播）
     try:
         panel._draw()
-        assert False, "应该抛出 RuntimeError 被 except 捕获"
-    except RuntimeError as e:
+        raise AssertionError("应该抛出 RuntimeError 被 except 捕获")
+    except RuntimeError:
         # 异常被捕获了，符合预期
         pass
 
@@ -68,7 +68,6 @@ def test_run_logs_draw_error_on_exception(capsys, monkeypatch):
 # ── Test 3: cmd_status 显示错误 当 psutil 相关错误 ────────────────
 def test_cmd_status_except_has_print_and_as_e():
     """cmd_status 中的 except 分支必须使用 except Exception as e 并打印错误，而非 pass。"""
-    import framework.terminal.cmd_core as cmd_mod
 
     # cmd_status 是 register() 内的 nested 函数，通过 inspect.getsource 获取源码
     from framework.terminal import cmd_core
@@ -88,7 +87,6 @@ def test_cmd_status_except_has_print_and_as_e():
 # ── Test 4: cmd_restart _do_restart 打印错误并重新抛出 ─────────────
 def test_cmd_restart_do_restart_except_has_print_and_raise():
     """cmd_restart 的 _do_restart 内部 except 不应 silently pass，而应打印错误并重新抛出。"""
-    import framework.terminal.cmd_ops as cmd_mod
 
     # 获取 register 函数的源码，其中包含 cmd_restart 和 _do_restart
     from framework.terminal import cmd_ops

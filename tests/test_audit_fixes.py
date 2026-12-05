@@ -60,7 +60,7 @@ def test_register_api_accepts_single_method_string(monkeypatch):
         _remote_routes = fake_registry
 
     ctx = PluginContext('p', FW())
-    ctx.register_api('/api/x', lambda: {}, methods='POST')
+    ctx.register_api('/api/x', dict, methods='POST')
     assert seen['methods'] == ['POST'], seen
 
 
@@ -92,7 +92,7 @@ def test_sqlite_path_none_raises_clear_error(tmp_path):
 
     db = DB()
     db.config = {'path': {'bad': 'dict'}}
-    with pytest.raises(ValueError, match='database.path'):
+    with pytest.raises(ValueError, match=r'database\.path'):
         db._init_sqlite()
 
 
@@ -148,7 +148,6 @@ def test_register_user_drops_unhashable_adapter_key():
         pass
 
     # 不应把不可哈希对象放进队列
-    item = w.register_user if False else None  # 只验证收敛逻辑在 put 之前
     import inspect
     src = inspect.getsource(AsyncStatsWriter.register_user)
     assert 'adapter_key' in src and 'isinstance(adapter_key, str)' in src

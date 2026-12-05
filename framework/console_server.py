@@ -170,8 +170,7 @@ class ConsoleServer:
         """
         if self.port and self._is_our_console(self.port):
             raise RuntimeError(
-                "已有调试控制台在 %s:%s 上运行（保留原凭证，本实例不重复监听）"
-                % (self.host, self.port))
+                f"已有调试控制台在 {self.host}:{self.port} 上运行（保留原凭证，本实例不重复监听）")
         attempts = ([self.port] * 3 if self.port else []) + [0]
         last_err = None
         for cand in attempts:
@@ -306,20 +305,20 @@ class ConsoleServer:
             from framework.terminal import terminal_commands
         except Exception as e:
             logger.debug('[run_command] 捕获异常后按降级路径继续: %s', e)
-            return '终端命令不可用：%s' % e
+            return f'终端命令不可用：{e}'
         name = command.split()[0].lower()
         handler = terminal_commands.get(name)
         if handler is None:
-            return '未知命令: %s（输入 help 查看可用命令）' % name
+            return f'未知命令: {name}（输入 help 查看可用命令）'
         args = command[len(name):].strip()
         buf = io.StringIO()
         try:
-            from framework.terminal.context import remote_session
+            from framework.terminal.context import remote_session, run_command_handler
             with contextlib.redirect_stdout(buf), remote_session():
-                handler(args)
+                run_command_handler(handler, args, self.fw, buf)
         except Exception as e:
             logger.debug('[run_command] 捕获异常后按降级路径继续: %s', e)
-            buf.write('\n执行异常: %s' % e)
+            buf.write(f'\n执行异常: {e}')
         return buf.getvalue()
 
     @staticmethod
@@ -371,18 +370,17 @@ class ConsoleServer:
                                          lambda k, p: events.append((k, p)), session)
         except Exception as e:
             logger.debug('[run_agent] 捕获异常后按降级路径继续: %s', e)
-            return '[错误] %s' % e
+            return f'[错误] {e}'
         self.last_agent_change = getattr(svc, 'last_change_id', None)
         out = []
         for k, p in events:
             if k == 'tool_start':
-                out.append('[tool] %s(%s)' % (p.get('name'), _brief(p.get('args'))))
+                out.append('[tool] {}({})'.format(p.get('name'), _brief(p.get('args'))))
             elif k == 'tool_end':
-                out.append('  -> %s: %s' % ('ok' if p.get('ok') else 'fail',
+                out.append('  -> {}: {}'.format('ok' if p.get('ok') else 'fail',
                                             _brief(p.get('result'))))
             elif k == 'changes':
-                out.append('[changes] 本轮改动 %s 个文件（编号 %s）'
-                           % (p.get('files'), p.get('id')))
+                out.append('[changes] 本轮改动 {} 个文件（编号 {}）'.format(p.get('files'), p.get('id')))
         if final:
             out.append(final)
         return '\n'.join(out) or '（无输出）'
@@ -427,7 +425,7 @@ class ConsoleClient:
         self._send({'cmd': command})
         resp = self._recv()
         if not resp.get('ok'):
-            return '[错误] %s' % resp.get('error')
+            return '[错误] {}'.format(resp.get('error'))
         return resp.get('output', '')
 
     def run_agent(self, text: str) -> str:
@@ -435,7 +433,7 @@ class ConsoleClient:
         self._send({'agent': text})
         resp = self._recv()
         if not resp.get('ok'):
-            return '[错误] %s' % resp.get('error')
+            return '[错误] {}'.format(resp.get('error'))
         return resp.get('output', '')
 
     def close(self):
@@ -453,7 +451,7 @@ def load_credentials(db_path):
     """从 SQLite 读控制台凭证（客户端用）。返回 (port, token) 或 (None, None)。"""
     import sqlite3
     try:
-        con = sqlite3.connect('file:%s?mode=ro' % db_path.replace('\\', '/'), uri=True, timeout=5)
+        con = sqlite3.connect('file:{}?mode=ro'.format(db_path.replace('\\', '/')), uri=True, timeout=5)
     except Exception as _exc:
         logger.debug('只读方式打开数据库失败，回退到读写方式: %s', _exc)
         try:

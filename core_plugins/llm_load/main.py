@@ -297,7 +297,7 @@ def _restart_now(ctx, fw):
         logger.debug('[_restart_now] 捕获异常后按降级路径继续: %s', _exc)
     try:
         os.chdir(os.path.dirname(main_py))
-        os.execv(sys.executable, [sys.executable, main_py] + sys.argv[1:])
+        os.execv(sys.executable, [sys.executable, main_py, *sys.argv[1:]])
     except Exception as e:
         logger.error(f"[llm_load] 重启失败: {e}")
 

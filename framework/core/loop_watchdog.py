@@ -22,7 +22,6 @@
 - 恢复后统计累积到 `stats()`，接入 `/metrics` 提供趋势（偶发 vs 持续性）；
 - loop 未就绪时等待就绪，不在启动早期制造误报。
 """
-import asyncio
 import logging
 import os
 import sys

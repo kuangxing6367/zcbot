@@ -73,6 +73,6 @@ def test_reinit_failure_raises_clear_error():
     db._init_mysql = broken
     try:
         db._get_conn_mysql()
-        assert False, '重建失败应抛错'
+        raise AssertionError('重建失败应抛错')
     except RuntimeError as e:
         assert '重建失败' in str(e)

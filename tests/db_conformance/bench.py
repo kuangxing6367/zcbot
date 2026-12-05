@@ -16,7 +16,6 @@
 """
 import argparse
 import os
-import statistics
 import sys
 import threading
 import time
@@ -39,7 +38,7 @@ def _pct(values, p):
     if not values:
         return 0.0
     s = sorted(values)
-    k = max(0, min(len(s) - 1, int(round((p / 100.0) * (len(s) - 1)))))
+    k = max(0, min(len(s) - 1, round((p / 100.0) * (len(s) - 1))))
     return s[k]
 
 
@@ -82,7 +81,7 @@ def _runner(db, scenario, thread_id, deadline, rows, lat, lock, counters, run_ta
             elif scenario == 'range':
                 day = '%02d' % rnd.randint(1, 28)
                 db.query("SELECT COUNT(*) AS c FROM bench_users "
-                         "WHERE last_active_at < %s", ('2026-11-%s 00:00:00' % day,))
+                         "WHERE last_active_at < %s", (f'2026-11-{day} 00:00:00',))
             elif scenario == 'insert':
                 db.execute(
                     "INSERT INTO bench_users (user_id, nickname, last_active_at)"

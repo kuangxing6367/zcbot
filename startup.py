@@ -75,12 +75,17 @@ from framework.bootstrap.deps_check import (
 from framework.bootstrap.deps_check import (
     ensure_optional_driver as _ensure_optional_driver,
 )
+
+# 纯再导出：本文件不用，但 cli 子命令与 tests/test_main_selfcheck_config.py
+# 通过 startup / main 取这两个符号。下面用赋值「使用」一次，既保留再导出，
+# 又不会被 F401 当未用导入删掉（也不用 noqa，避免与 RUF100 冲突）。
 from framework.bootstrap.deps_check import (
-    read_self_check_allow_missing as _read_self_check_allow_missing,
+    read_self_check_allow_missing,
+    resolve_self_check_missing,
 )
-from framework.bootstrap.deps_check import (
-    resolve_self_check_missing as _resolve_self_check_missing,
-)
+
+_read_self_check_allow_missing = read_self_check_allow_missing
+_resolve_self_check_missing = resolve_self_check_missing
 
 
 def _config_syntax_ok(path):
@@ -104,11 +109,11 @@ def _run_auto_migration(config_path=None):
         from framework.migration import ensure_auto_migrated
         result = ensure_auto_migrated(config_path)
     except Exception as e:
-        print('[migration] 迁移模块不可用，按旧布局兼容运行: %s' % e)
+        print(f'[migration] 迁移模块不可用，按旧布局兼容运行: {e}')
         return
     if result.get('status') in ('applied', 'partial', 'manual-required',
                                 'locked-skip', 'error'):
-        print('[migration] %s: %s' % (result.get('status'), result.get('detail', '')))
+        print('[migration] {}: {}'.format(result.get('status'), result.get('detail', '')))
 
 
 def main():
@@ -122,9 +127,11 @@ def main():
 
     # 运行时下限：pyproject 声明 requires-python >= 3.12。绕过 pip 直接跑源码时
     # 给一条明确提示，免得后面在 asyncio / AST 上撞见难懂的报错。
+    # 注意：这条对「按 pyproject 装好的环境」恒为假，但直接 python startup.py
+    # 跑源码的人恰恰是漏装/旧解释器的场景，不能当死代码删掉（UP036 已 ignore）。
     if sys.version_info < (3, 12):
-        print('[startup] 本版本要求 Python 3.12 及以上，当前 %s；'
-              '请升级解释器，或改用支持旧解释器的发行包。' % sys.version.split()[0])
+        print(f'[startup] 本版本要求 Python 3.12 及以上，当前 {sys.version.split()[0]}；'
+              '请升级解释器，或改用支持旧解释器的发行包。')
 
     # 启动前依赖自检（移机自愈）
     _check_and_install_deps()
@@ -142,7 +149,7 @@ def main():
     # 同步回 sys.argv：amain() 等下游直接读 sys.argv[1] 取配置文件路径，
     # 不同步会把摘掉的语言选项误当成配置文件路径（历史坑的同类问题：
     # `python startup.py argparse` 曾会在根目录生成一个叫 argparse 的配置）
-    sys.argv = [sys.argv[0]] + argv
+    sys.argv = [sys.argv[0], *argv]
     # 配置只读检查：转发到 framework.config --check，不启动框架、不写文件。
     if '--check-config' in argv:
         from framework.config import check_config
@@ -179,7 +186,7 @@ def main():
         try:
             from framework.cli import main as _cli_main
         except Exception as e:
-            print('[cli] 无法加载 CLI 模块: %s' % e)
+            print(f'[cli] 无法加载 CLI 模块: {e}')
             sys.exit(1)
         sys.exit(_cli_main(argv))
 
@@ -194,12 +201,12 @@ def main():
     # 被当成配置文件路径并在根目录生成一个叫 argparse 的默认配置）
     unknown = [a for a in argv if a.startswith('-')]
     if unknown:
-        print('错误：未知选项 %s\n' % ' '.join(unknown))
+        print('错误：未知选项 {}\n'.format(' '.join(unknown)))
         _print_usage()
         sys.exit(2)
     positional = [a for a in argv if not a.startswith('-')]
     if len(positional) > 1:
-        print('错误：参数过多 %s\n' % ' '.join(positional))
+        print('错误：参数过多 {}\n'.format(' '.join(positional)))
         _print_usage()
         sys.exit(2)
     config_path = positional[0] if positional else None

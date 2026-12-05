@@ -63,7 +63,7 @@ class JsonFormatter(logging.Formatter):
             'msg': record.getMessage(),
             'pid': record.process,
             'thread': record.threadName or '',
-            'src': '%s:%s' % (record.filename, record.lineno),
+            'src': f'{record.filename}:{record.lineno}',
         }
         if self.service:
             payload['service'] = self.service

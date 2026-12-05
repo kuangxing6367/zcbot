@@ -2,7 +2,6 @@
 import threading
 
 import pytest
-from _dsn import db_config
 
 from framework.database.db import Database
 

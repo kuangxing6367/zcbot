@@ -1,0 +1,103 @@
+name: telegram
+display_name: Telegram
+description: Telegram 接入端：getUpdates 长轮询 + sendMessage/sendPhoto
+version: 1.0.0
+builtin: true
+
+entry: "main:create"
+
+connection_modes:
+  - id: default
+    label: 默认接入
+    description: Telegram 接入端：getUpdates 长轮询 + sendMessage/sendPhoto
+
+capabilities:
+  inbound: [text, image, voice, file, at]
+  outbound: [text, image, voice, file]
+  actions: []
+
+config_schema:
+  - key: url
+    label: url
+    type: string
+  - key: app_id
+    label: app_id
+    type: string
+  - key: app_secret
+    label: app_secret
+    type: password
+  - key: token
+    label: token
+    type: password
+  - key: access_token
+    label: access_token
+    type: password
+  - key: homeserver
+    label: homeserver
+    type: string
+  - key: user_id
+    label: user_id
+    type: string
+  - key: host
+    label: host
+    type: string
+  - key: port
+    label: port
+    type: number
+  - key: path
+    label: path
+    type: string
+  - key: bot_name
+    label: bot_name
+    type: string
+  - key: intents
+    label: intents
+    type: number
+  - key: reconnect_interval
+    label: reconnect_interval
+    type: number
+  - key: polling_timeout
+    label: polling_timeout
+    type: number
+  - key: sync_timeout
+    label: sync_timeout
+    type: number
+  - key: rooms
+    label: rooms
+    type: array
+  - key: max_queue
+    label: max_queue
+    type: number
+  - key: api_base
+    label: api_base
+    type: string
+  - key: gateway_url
+    label: gateway_url
+    type: string
+  - key: parse_mode
+    label: parse_mode
+    type: string
+  - key: cache_media
+    label: cache_media
+    type: boolean
+  - key: media_max_bytes
+    label: media_max_bytes
+    type: number
+  - key: max_body_bytes
+    label: max_body_bytes
+    type: number
+  - key: read_timeout
+    label: read_timeout
+    type: number
+  - key: reconnect_max_interval
+    label: reconnect_max_interval
+    type: number
+  - key: reconnect_jitter
+    label: reconnect_jitter
+    type: number
+  - key: auto_ack_interaction
+    label: auto_ack_interaction
+    type: boolean
+  - key: enable_notice_events
+    label: enable_notice_events
+    type: boolean

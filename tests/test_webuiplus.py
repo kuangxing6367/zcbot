@@ -207,9 +207,8 @@ def test_view_groups_merges_local_and_onebot(monkeypatch):
 def test_view_media_rejects_traversal():
     flask = pytest.importorskip('flask')
     app = flask.Flask(__name__)
-    with app.test_request_context('/'):
-        with pytest.raises(Exception):
-            wp.view_media('../../config.yaml')
+    with app.test_request_context('/'), pytest.raises(Exception):
+        wp.view_media('../../config.yaml')
 
 
 def test_frontend_assets_exist_and_no_emoji():

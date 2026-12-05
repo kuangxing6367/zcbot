@@ -9,7 +9,6 @@ llm_load 装载器测试（离线，不需要真实模型）
 
 运行：python tests/test_llm_load.py
 """
-import importlib.util
 import os
 import shutil
 import sys

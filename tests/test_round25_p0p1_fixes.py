@@ -33,7 +33,7 @@ def test_register_api_remote_failure_raises_instead_of_returning_pending_false(c
     ctx = PluginContext('plugin-a', _FW(remote_routes=FailingRegistry()))
 
     with caplog.at_level(logging.ERROR, logger='zcbot'):
-        with pytest.raises(RuntimeError, match='IPC route.register failed'):
+        with pytest.raises(RuntimeError, match=r'IPC route\.register failed'):
             ctx.register_api('/api/plugin-a/stats', lambda params: {},
                              methods=['GET'])
 

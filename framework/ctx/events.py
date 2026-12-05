@@ -1,7 +1,7 @@
 """PluginContext 命令 / 定时任务 / 事件订阅 / 扩展点 / 协议 API（自 ctx.py 剥离的 mixin）"""
 import asyncio
 import logging
-from typing import Callable
+from collections.abc import Callable
 
 from framework.hooks import HookPriority
 
@@ -175,7 +175,6 @@ class PluginEventsMixin:
         :param coro: 待执行的协程对象
         :return: concurrent.futures.Future（可在原线程阻塞 .result()，或忽略让其后台运行）
         """
-        import asyncio
 
         # 局部导入避开 base.py -> events.py 的模块级循环导入。
         from framework.ctx.base import _log_async_task_error
@@ -262,7 +261,8 @@ class PluginEventsMixin:
         allow = None
         if targets is not None:
             names = {targets} if isinstance(targets, str) else set(targets)
-            allow = lambda plugin_name: plugin_name in names
+            def allow(plugin_name):
+                return plugin_name in names
         self._framework.event_bus.emit(
             event_name, payload, parallel=parallel, allow=allow)
 
@@ -272,7 +272,8 @@ class PluginEventsMixin:
         allow = None
         if targets is not None:
             names = {targets} if isinstance(targets, str) else set(targets)
-            allow = lambda plugin_name: plugin_name in names
+            def allow(plugin_name):
+                return plugin_name in names
         return await self._framework.event_bus.aemit(
             event_name, payload, parallel=parallel, allow=allow)
 

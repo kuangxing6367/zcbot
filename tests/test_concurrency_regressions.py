@@ -22,8 +22,6 @@ import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
-import pytest
-
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 
@@ -101,16 +99,16 @@ def test_inbound_dedup_state_is_independent_and_throttled_event_not_recorded(
         allowed = [r for r in results if r[0]]
         blocked = [r for r in results if not r[0]]
         # user_per_min=1 且 check 全程持锁：并发下恰好 1 条放行，其余按 user 限流
-        assert len(allowed) == 1, ('并发下应恰好 1 条放行: %r' % results)
+        assert len(allowed) == 1, (f'并发下应恰好 1 条放行: {results!r}')
         assert all(r[1] == 'rate_limit:user' for r in blocked), str(blocked)
 
         # 只有放行的那条写进去重表：被限流的消息不得污染 _seen
-        assert len(g._seen) == 1, ('被限流消息写脏了去重表: %r' % sorted(g._seen))
+        assert len(g._seen) == 1, (f'被限流消息写脏了去重表: {sorted(g._seen)!r}')
         # 限流计数独立累计在 _hits，没有被去重记录反向污染
         user_buckets = [dq for k, dq in g._hits.items()
                         if len(k) == 3 and k[0] == 'A' and k[1] == 'user']
         assert len(user_buckets) == 1 and len(user_buckets[0]) == 1, (
-            '限流计数未独立累计: %r' % dict(g._hits))
+            f'限流计数未独立累计: {dict(g._hits)!r}')
 
         # 日志数据确实落在临时绝对路径
         assert os.path.isabs(str(log_path)) and log_path.exists()
@@ -212,12 +210,12 @@ def test_outbound_concurrent_plans_reserve_distinct_slots(monkeypatch):
                  [ex.submit(plan, i) for i in range(n)]]
 
     # 8 个并发请求的等待终点互不相同：0,10,20,...,70
-    assert len(set(waits)) == n, ('等待终点未错开（无预留槽位）: %r' % waits)
+    assert len(set(waits)) == n, (f'等待终点未错开（无预留槽位）: {waits!r}')
     assert max(waits) > min(waits)
 
     # 每个请求都在锁内占了槽位：1 个已发送 + (n-1) 个预约
     assert len(g._hits[('global',)]) == n, (
-        '预留槽位缺失: %r' % list(g._hits[('global',)]))
+        '预留槽位缺失: {!r}'.format(list(g._hits[('global',)])))
 
 
 def test_outbound_asyncio_gather_staggers_waits(monkeypatch):
@@ -256,7 +254,7 @@ def test_outbound_asyncio_gather_staggers_waits(monkeypatch):
     assert len(calls) == 6
     # 5 个等待者的 wait 依次是 10,20,30,40,50；旧实现全是 10（惊群）
     assert len(slept) == 5, str(slept)
-    assert len(set(slept)) == 5, ('并发等待终点未错开（惊群）: %r' % slept)
+    assert len(set(slept)) == 5, (f'并发等待终点未错开（惊群）: {slept!r}')
 
 
 # ── 4. 容量淘汰：popitem 事故不得回潮 ─────────────────────────────────

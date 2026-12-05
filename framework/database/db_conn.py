@@ -225,7 +225,6 @@ class DatabaseConnMixin:
     def _init_postgres(self):
         """初始化 PostgreSQL 连接池（psycopg3 + psycopg_pool）。"""
         try:
-            import psycopg
             from psycopg.conninfo import make_conninfo
             from psycopg.rows import dict_row
             from psycopg_pool import ConnectionPool
@@ -690,6 +689,7 @@ class DatabaseConnMixin:
                 logger.warning(f"MySQL 连接断开（{e}），正在进行第 {attempt + 1} 次自动重连...")
                 self._close_thread_conn()
                 time.sleep(min(0.5 * (attempt + 1), 3))  # 递增退避，最多 3 秒
+        return None
     @property
     def pool_status(self) -> dict:
         """获取连接池状态"""

@@ -12,10 +12,10 @@
 下游与插件用同一套语义读取（ev.category / ev.categories），并在分发末端发射
 message.classified 扩展点，使四类事件都能被 Hook 包装。
 """
-from enum import Enum
+from enum import StrEnum
 
 
-class EventCategory(str, Enum):
+class EventCategory(StrEnum):
     """消息事件的四类 + 非消息。字符串枚举，便于日志/序列化直接取字符串值。"""
     GENERAL = "general"   # 一般消息（命中静态/前缀命令）
     REGEX = "regex"       # 正则消息（命中正则命令）

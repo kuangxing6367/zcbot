@@ -6,6 +6,7 @@
 """
 import importlib.abc
 import importlib.util
+import os
 import sys
 
 import framework as _framework
@@ -33,3 +34,22 @@ if not getattr(_framework, '__zcbot_alias_installed__', False):
 
     sys.meta_path.insert(0, _ZcbotAliasFinder())
     _framework.__zcbot_alias_installed__ = True
+
+
+# 首次导入时的控制台彩蛋：只写 stdout，不写日志、不写文件。
+# 用 ZCBOT_EASTER_EGG=0 可静音（CI / 无人值守场景）。
+if not getattr(_framework, '__zcbot_greeting_shown__', False):
+    _framework.__zcbot_greeting_shown__ = True
+    if os.environ.get('ZCBOT_EASTER_EGG', '1').strip().lower() not in (
+            '0', 'false', 'no', 'off'):
+        print(
+            '\n'
+            '        .--.\n'
+            "       ( o.o )  import zcbot ?\n"
+            '        > ^ <   import 我干吗，有病吗？\n'
+            '\n'
+            '    你导进来的其实是 framework 本体（同一个模块对象）。\n'
+            '    这里没有 SDK：写插件用 framework.plugin，跑框架敲 zb。\n'
+            '    懵了就 `zb --help` 或翻 README，别再 import 我了（笑）。\n',
+            flush=True,
+        )

@@ -45,6 +45,38 @@ def register(ctx):
             }
         })
 
+    @app.route('/api/version-check', methods=['GET'])
+    @require_auth
+    def version_check_status():
+        """版本拉取检查的状态（只读检查，不触发更新/下载）"""
+        try:
+            from framework import version_check as _vc
+
+            svc = _vc.current()
+            data = svc.status() if svc is not None else {'enabled': False,
+                                                         'last': None}
+        except Exception as e:
+            logger.debug('[version-check] 读取状态失败: %s', e)
+            data = {'enabled': False, 'last': None, 'error': str(e)}
+        return jsonify({'code': 0, 'data': data})
+
+    @app.route('/api/version-check', methods=['POST'])
+    @require_super
+    def version_check_now():
+        """手动触发一次拉取检查（仍只读，不更新代码）"""
+        try:
+            from framework import version_check as _vc
+
+            svc = _vc.current()
+            if svc is None:
+                svc = _vc.start(framework.config)
+            result = svc.poll_once()
+            return jsonify({'code': 0 if result.get('ok') else 500,
+                            'data': svc.status(), 'msg': result.get('error') or ''})
+        except Exception as e:
+            logger.warning('[version-check] 手动拉取失败: %s', e)
+            return jsonify({'code': 500, 'msg': str(e)}), 500
+
     @app.route('/api/restart', methods=['POST'])
     @require_super
     def restart_framework():
@@ -70,7 +102,7 @@ def register(ctx):
             python = sys.executable
             entry = os.path.join(code_root(), 'startup.py')
             os.chdir(os.path.dirname(entry))
-            os.execv(python, [python, entry] + sys.argv[1:])
+            os.execv(python, [python, entry, *sys.argv[1:]])
 
         threading.Thread(target=_do_restart, daemon=False).start()
         return jsonify({'code': 0, 'msg': '框架正在重启...'})
@@ -84,6 +116,31 @@ def register(ctx):
         'help', 'status', 'log', 'groups', 'users', 'tasks', 'clear',
         'tui', 'recv', 'send', 'broadcast',
     }
+
+    @app.route('/api/terminal/ws-ticket', methods=['POST'])
+    @require_super
+    def terminal_ws_ticket():
+        """为 WebSocket 交互终端签发一次性票据（30 秒有效、仅超管）。
+
+        WS 服务器不重复实现会话令牌校验：票据由这里经既有 @require_super
+        鉴权后签发，WS 侧只校验票据本身。票据存在框架共享的字典里，
+        由 framework/terminal/ws_terminal.py 消费。
+        """
+        import secrets as _secrets
+        admin = request.admin
+        ticket = _secrets.token_urlsafe(24)
+        from framework.terminal import ws_terminal
+        ws_terminal.issue_ticket(
+            ticket,
+            username=str(admin.get('username') or ''),
+            role=str(admin.get('role') or ''),
+        )
+        audit_log(admin['id'], admin['username'], 'terminal_ws_ticket',
+                  'system', 'terminal', {})
+        return jsonify({'code': 0, 'data': {
+            'ticket': ticket,
+            'url': ws_terminal.public_url(),
+        }})
 
     @app.route('/api/terminal/exec', methods=['POST'])
     @require_auth
@@ -126,10 +183,14 @@ def register(ctx):
         # 捕获本线程 stdout（并标记为「远程调用」——全屏界面类命令据此拒绝并给出指引）。
         # 不用 contextlib.redirect_stdout：它替换全局 sys.stdout，会串写并发请求
         # 和后台线程的输出（审计 R10-P1）。
-        from framework.terminal.context import capture_stdout, remote_session
+        from framework.terminal.context import (
+            capture_stdout,
+            remote_session,
+            run_command_handler,
+        )
         try:
             with capture_stdout() as output_buffer, remote_session():
-                handler(args)
+                run_command_handler(handler, args, framework, output_buffer)
         except Exception as e:
             logger.debug('[terminal_exec] 捕获异常后按降级路径继续: %s', e)
             output_buffer.write(f"\n执行异常: {e}")

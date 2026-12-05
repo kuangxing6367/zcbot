@@ -32,7 +32,7 @@ def _load_yaml(yaml_path):
     data = {}
     if os.path.isfile(yaml_path):
         try:
-            with open(yaml_path, 'r', encoding='utf-8') as f:
+            with open(yaml_path, encoding='utf-8') as f:
                 data = yaml.safe_load(f) or {}
         except Exception as e:
             print(f"[scan] 读取 {yaml_path} 失败: {e}，备份后重建")

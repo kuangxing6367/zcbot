@@ -29,7 +29,7 @@ def apply_allocator_policy():
         from framework.paths import resolve_config_path
         cfg_path = resolve_config_path()
         if os.path.isfile(cfg_path):
-            with open(cfg_path, 'r', encoding='utf-8') as f:
+            with open(cfg_path, encoding='utf-8') as f:
                 cfg = yaml.safe_load(f) or {}
             alloc = (cfg.get('memory') or {}).get('allocator', 'auto')
     except Exception as _exc:
@@ -45,4 +45,4 @@ def apply_allocator_policy():
         # 缓冲未刷出时这行提示会直接丢失（生产上看不到策略生效）。
         print('[内存策略] 已自动以 PYTHONMALLOC=malloc 重启进程'
               '（追求更低内存地板；小对象分配略慢，详见日志）', flush=True)
-        os.execv(sys.executable, [sys.executable] + sys.argv)
+        os.execv(sys.executable, [sys.executable, *sys.argv])

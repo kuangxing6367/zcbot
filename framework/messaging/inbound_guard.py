@@ -147,14 +147,14 @@ class InboundGuard:
                         if len(dq) >= limit:
                             notify = False
                             if self.rl_action == 'notify':
-                                nkey = ('notify',) + key
+                                nkey = ('notify', *key)
                                 nexp = self._notified.get(nkey, 0)
                                 if nexp <= now:
                                     self._notified[nkey] = now + min(self.rl_window, 60)
                                     if len(self._notified) > self._NOTIFIED_CAP:
                                         self._sweep_notified(now)
                                     notify = True
-                            return (False, 'rate_limit:%s' % kind, notify)
+                            return (False, f'rate_limit:{kind}', notify)
                         dq.append(now)
                     if len(self._hits) > self._HITS_CAP:
                         self._sweep_hits(now)

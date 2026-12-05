@@ -13,20 +13,20 @@ def do_self(args, working_dir):
         return _pip(["install", "-U", "zcbot"])
     if action == "uninstall":
         return _pip(["uninstall", "-y", "zcbot"])
-    print("未知 self 子命令: %s" % action)
+    print(f"未知 self 子命令: {action}")
     return 2
 
 
 def _list():
     code, out = run_python(["-m", "pip", "show", "zcbot"])
     if code != 0 or "Name:" not in out:
-        print("%s self list：未检测到以包形式安装的 zcbot（源码方式运行无需安装）" % PROG)
+        print(f"{PROG} self list：未检测到以包形式安装的 zcbot（源码方式运行无需安装）")
         return 0
     print(out)
     return 0
 
 
 def _pip(pip_args):
-    code, out = run_python(["-m", "pip"] + list(pip_args))
+    code, out = run_python(["-m", "pip", *list(pip_args)])
     print(out)
     return code

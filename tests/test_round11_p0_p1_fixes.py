@@ -7,7 +7,6 @@ VERSION 或工作目录，也不启动真实端口监听。
 from __future__ import annotations
 
 import functools
-import json
 import os
 import queue as std_queue
 import socket
@@ -118,7 +117,7 @@ def test_login_state_tables_bounded_across_unique_usernames(monkeypatch):
     fresh = [{}, {}, {}, {}, {}]
     for name, mapping in zip(
             ('_LOGIN_SEQUENCES', '_LOGIN_ACCOUNT_LOCKS', '_LOGIN_INFLIGHT',
-             '_LOGIN_CANDIDATES', '_LOGIN_LAST_SEEN'), fresh):
+             '_LOGIN_CANDIDATES', '_LOGIN_LAST_SEEN'), fresh, strict=False):
         monkeypatch.setattr(auth, name, mapping, raising=False)
     monkeypatch.setattr(auth, '_MAX_LOGIN_KEYS', 40, raising=False)
 

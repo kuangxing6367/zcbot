@@ -66,17 +66,16 @@ def do_run(args, working_dir):
     if not os.path.isfile(os.path.join(working_dir, file_path)):
         fallback = None if explicit else _packaged_entry()
         if fallback:
-            print("本目录无 %s，使用已安装包的入口: %s" % (file_path, fallback))
+            print(f"本目录无 {file_path}，使用已安装包的入口: {fallback}")
             file_path = fallback
         else:
-            print("错误：入口文件不存在: %s（工作目录 %s）" % (file_path, working_dir))
+            print(f"错误：入口文件不存在: {file_path}（工作目录 {working_dir}）")
             return 2
 
     python_path = args.python_path or sys.executable
     if not args.reload:
         # 直接前台运行（继承 stdio，Ctrl-C 即退出）
-        code = subprocess.call([python_path, file_path], cwd=working_dir)
-        return code
+        return subprocess.call([python_path, file_path], cwd=working_dir)
 
     print("热重载模式（--reload）：Ctrl-C 退出")
     max_restarts = getattr(args, "max_restarts", None) or MAX_RELOAD_RESTARTS

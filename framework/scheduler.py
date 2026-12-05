@@ -31,7 +31,7 @@ import logging
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timezone as _dt_timezone
+from datetime import UTC
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -82,7 +82,7 @@ def resolve_timezone(spec):
     if not text or text.lower() in ('local', 'system', 'default'):
         return None
     if text.upper() == 'UTC':
-        return _dt_timezone.utc
+        return UTC
     try:
         from zoneinfo import ZoneInfo
         return ZoneInfo(text)
@@ -403,7 +403,7 @@ class TaskScheduler:
                     # 多给 1s 余量容纳调度器自身收尾，避免误判超时
                     fut.result(timeout=d + 1)
                     logger.info(f"定时任务优雅停机：在途任务已全部完成（drain {d:g}s）")
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     logger.warning(
                         f"定时任务优雅停机超时（>{d:g}s），放弃等待在途任务"
                         f"（仍会在后台线程跑完，不阻塞退出）")
@@ -454,7 +454,7 @@ class TaskScheduler:
                 return True
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise asyncio.TimeoutError()
+                raise TimeoutError()
             await asyncio.wait_for(
                 asyncio.gather(*self._as_awaitables(pending),
                                return_exceptions=True),
@@ -686,7 +686,7 @@ class TaskScheduler:
                     await asyncio.wait_for(asyncio.shield(runner), timeout=timeout)
                 else:
                     await runner
-            except (asyncio.TimeoutError, TimeoutError):
+            except TimeoutError:
                 status = 'timeout'
                 error = f'超时（>{timeout:g}s）'
                 self._stats['timeouts'] += 1
@@ -694,16 +694,16 @@ class TaskScheduler:
                              f"注意：超时只是不再等待，线程仍会在后台跑完，"
                              f"该任务结束前不会再次触发")
                 runner.add_done_callback(
-                    lambda _t, l=label, r=runner: self._finish_runner(l, r))
+                    lambda _t, lbl=label, r=runner: self._finish_runner(lbl, r))
             except asyncio.CancelledError:
                 runner.add_done_callback(
-                    lambda _t, l=label, r=runner: self._finish_runner(l, r))
+                    lambda _t, lbl=label, r=runner: self._finish_runner(lbl, r))
                 raise
             except Exception as e:
                 status = 'error'
                 error = str(e)
                 self._stats['failures'] += 1
-                logger.error(f"{label} 定时任务异常: {e}", exc_info=True)
+                logger.exception(f"{label} 定时任务异常: {e}")
         finally:
             # runner 尚未结束（超时/被取消）时，label 由 done_callback 释放，
             # 此处绝不能提前清，否则重入保护立即失效。
@@ -711,8 +711,7 @@ class TaskScheduler:
                 self._finish_runner(label, runner)
             duration_ms = int((time.monotonic() - started) * 1000)
             self._stats['runs'] += 1
-            if duration_ms > self._stats['max_duration_ms']:
-                self._stats['max_duration_ms'] = duration_ms
+            self._stats['max_duration_ms'] = max(self._stats['max_duration_ms'], duration_ms)
             if status == 'ok' and self.slow_threshold and \
                     duration_ms >= self.slow_threshold * 1000:
                 self._stats['slow'] += 1

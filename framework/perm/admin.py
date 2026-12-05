@@ -74,7 +74,7 @@ def list_audit(db, target_type=None, target=None, limit=100) -> list:
 
 def cleanup_expired(db) -> int:
     """清理已过期的节点（供定时调度调用），返回清理条数"""
-    now_str = str(int(_now()))
+    str(int(_now()))
     removed = 0
     try:
         for table in ('perm_user_nodes', 'perm_group_nodes'):

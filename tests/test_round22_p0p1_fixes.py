@@ -20,7 +20,6 @@ import framework.messaging.event as event_mod
 from framework.messaging import media_io
 from framework.messaging.event import (
     Event,
-    invalidate_group_role_cache,
     invalidate_user_role_cache,
 )
 from framework.messaging.router import MessageRouter

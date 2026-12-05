@@ -147,7 +147,7 @@ class PermissionSet:
 
     # _sources：按优先级排列的多个节点表（用户直节点 → 各组按 weight 降序）
     # 必须在类定义时就声明，事后追加 __slots__ 不会生成描述符
-    __slots__ = ('user_id', 'context', 'groups', 'nodes', '_meta', '_sources')
+    __slots__ = ('_meta', '_sources', 'context', 'groups', 'nodes', 'user_id')
 
     def __init__(self, user_id, context, groups, nodes, meta, sources=None):
         self.user_id = user_id
@@ -209,7 +209,7 @@ class PermissionSet:
             'context': self.context,
             'groups': list(self.groups),
             'primary_group': self.primary_group,
-            'nodes': {k: v for k, v in self.nodes.items()},
+            'nodes': dict(self.nodes.items()),
         }
 
     def __repr__(self):

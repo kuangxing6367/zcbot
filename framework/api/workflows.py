@@ -4,7 +4,6 @@
 - 写入：全部 require_super，并写审计；
 - 保存前统一跑 ``validate_nodes``，配置写错当场报错，不静默落库。
 """
-import json
 import logging
 
 from flask import jsonify, request

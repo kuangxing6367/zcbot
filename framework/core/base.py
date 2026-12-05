@@ -294,6 +294,10 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
         self.startup_degraded: list[str] = []
         self._startup_load_task = None
 
+        # 适配器层（adapt/）：config.adapters 段非空时才创建管理器，空则保持 None，
+        # 旧 core_plugins 适配器行为逐字节不变。生命周期在 _finalize_startup / stop 中。
+        self.adapter_manager = None
+
         logger.info(i18n.t('framework.init_done'))
 
     # ── 多平台接入：适配器自动登记 + 插件↔适配器绑定 ──
@@ -602,6 +606,10 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
         if getattr(self, '_role', 'standard') != 'host':
             self.terminal.start()
         self.start_console_server()
+        # 7.2 WebSocket 交互终端（真 PTY）。独立于 waitress 的 WS 服务，
+        # 只绑回环；失败只告警，不影响框架主流程。
+        if getattr(self, '_role', 'standard') != 'host':
+            self._start_ws_terminal()
 
         # 7.5 自动备份线程。宿主进程跳过：双进程模式下库在另一侧，
         #     两个进程各备一份会互相抢 VACUUM 且浪费磁盘。
@@ -689,6 +697,29 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
 
     async def _finalize_startup(self, loaded: list):
         """插件加载完成后收尾：路由预热 + 系统事件 + 启动扩展点 + 置就绪标记"""
+        # 0. 适配器层（adapt/）：config.adapters 段非空时按实例启动。
+        #    插件已加载完毕（旧 core_plugins 适配器可能已注册 protocol_adapter），
+        #    新层只按 adapter:<id> 注册，不覆盖单键；空配置时零行为改变。
+        try:
+            from adapt.manager import bootstrap as _adapt_bootstrap
+
+            mgr = _adapt_bootstrap(self, self.config)
+            if mgr is not None:
+                self.adapter_manager = mgr
+                await mgr.load_all()
+        except Exception as e:
+            reason = f'适配器层启动失败: {e}'
+            logger.exception(reason)
+            self.startup_degraded.append(reason)
+
+        # 0.5 版本拉取检查（只读）：开机拉一次 + 周期拉，日志/控制台打印，不更新代码
+        try:
+            from framework import version_check as _vc
+
+            _vc.start(self.config)
+        except Exception as e:
+            logger.debug('[版本检查] 启动失败（不影响框架）: %s', e)
+
         # 1. 路由表预热（重建热路径内存快照）
         try:
             await asyncio.to_thread(self.router._rebuild_routes)
@@ -705,7 +736,7 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
             await self.hooks.trigger_async(HookPoints.LIFECYCLE_STARTUP)
         except Exception as e:
             reason = f"启动扩展点异常: {e}"
-            logger.error(reason, exc_info=True)
+            logger.exception(reason)
             self.startup_degraded.append(reason)
 
         # 4. 就绪标记：降级时不报就绪，但仍唤醒等待方使其立即拿到 False
@@ -727,7 +758,7 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
             logger.warning("后台插件加载被取消（框架停机）")
             raise
         except Exception as e:
-            logger.error(f"后台插件加载异常: {e}", exc_info=True)
+            logger.exception(f"后台插件加载异常: {e}")
             self.startup_degraded.append(f"后台插件加载异常: {e}")
             self._ready = False
             self._ready_event.set()  # 唤醒 wait_ready，避免等待方永久挂起
@@ -743,7 +774,7 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
             return True
         try:
             await asyncio.wait_for(self._ready_event.wait(), timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return False
         return self._ready and not self.startup_degraded
 
@@ -770,6 +801,26 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
             return f"命令 [{name}] 执行失败: {e}"
         out = buf.getvalue()
         return out if out.strip() else f"[{name}] 已执行"
+
+    def _start_ws_terminal(self):
+        """启动 WebSocket 交互终端（真 PTY），失败不影响框架。"""
+        try:
+            from framework.terminal import ws_terminal
+            cfg = (self.config.get('console') or {})
+            if cfg.get('ws_terminal', True) is False:
+                logger.info('WebSocket 交互终端已禁用（console.ws_terminal: false）')
+                return
+            # 浏览器要直连这个端口，必须固定并放行防火墙；默认 18082。
+            # 传 0 则由系统分配（适合本机单用户测试，外网访问需自行反代）。
+            try:
+                ws_port = int(cfg.get('ws_terminal_port', 18082) or 0)
+            except (TypeError, ValueError):
+                ws_port = 18082
+            host, port = ws_terminal.start(host='0.0.0.0', port=ws_port)
+            logger.info(f'WebSocket 交互终端已就绪: {ws_terminal.public_url()}'
+                        f'（一次性票据经 POST /api/terminal/ws-ticket 签发）')
+        except Exception as exc:
+            logger.warning(f'WebSocket 交互终端启动失败（不影响主流程）: {exc}')
 
     def start_console_server(self):
         """启动本地调试控制台（端口 + 超长 token 自动生成并存入数据库）。
@@ -860,6 +911,22 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
             await self.hooks.trigger_async(HookPoints.LIFECYCLE_SHUTDOWN)
         except Exception as e:
             logger.warning(f"关闭扩展点异常: {e}")
+
+        # 停止版本拉取检查的后台任务
+        try:
+            from framework import version_check as _vc
+
+            await _vc.stop()
+        except Exception as e:
+            logger.debug('[版本检查] 停止异常: %s', e)
+
+        # 关闭适配器层（adapt/）：停掉每个实例的连接，注销 adapter:<id> 服务
+        if self.adapter_manager is not None:
+            try:
+                await self.adapter_manager.shutdown()
+            except Exception as e:
+                logger.warning(f'适配器层关闭异常: {e}')
+            self.adapter_manager = None
 
         # 停止终端交互
         try:

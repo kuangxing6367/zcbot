@@ -8,7 +8,6 @@ IPC 客户端（进程2 · 宿主侧）
 import logging
 import multiprocessing.connection as mpc
 import threading
-import time
 
 from framework.ipc.protocol import JsonRpcConnection
 

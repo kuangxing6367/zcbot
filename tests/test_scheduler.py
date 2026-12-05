@@ -22,7 +22,7 @@ def test_scheduler_start_waits_for_loop_thread():
         async def set_loop():
             await asyncio.sleep(0.2)
             fw.loop = asyncio.get_running_loop()
-        asyncio.create_task(set_loop())
+        loop_task = asyncio.create_task(set_loop())  # 持引用避免被 GC
 
         async def poll():
             for _ in range(80):
@@ -32,6 +32,7 @@ def test_scheduler_start_waits_for_loop_thread():
             raise TimeoutError('scheduler 未在 loop 就绪后启动')
 
         await asyncio.wait_for(poll(), timeout=6.0)
+        loop_task.cancel()
         sched.stop()          # 在 loop 存活时停（shutdown 需要触碰事件循环）
 
     asyncio.run(run())

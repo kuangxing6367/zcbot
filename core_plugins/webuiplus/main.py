@@ -246,7 +246,7 @@ def view_config_put():
     if not isinstance(body, dict):
         return _json('请求体必须是 JSON 对象', code=1), 400
     ok, result = save_config(body)
-    return _json(result if ok else result, code=0 if ok else 1)
+    return _json(result, code=0 if ok else 1)
 
 
 def _collect_groups(bot=None, include_remote=True):
