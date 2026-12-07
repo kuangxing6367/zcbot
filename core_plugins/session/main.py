@@ -103,6 +103,14 @@ class SessionManager:
         with self._lock:
             if len(self._sessions) >= _MAX_SESSIONS:
                 self._cleanup_locked()
+            # 清理后仍满时必须拒绝：否则全是未过期会话时上限形同虚设，
+            # 会话数会一直贴着 5000 增长。返回 None 与超时语义一致。
+            if len(self._sessions) >= _MAX_SESSIONS:
+                logger.warning(
+                    '[session] 会话数已达上限 %d，拒绝新建会话 %s',
+                    _MAX_SESSIONS, key,
+                )
+                return None
             self._sessions[key] = {
                 'future': fut,
                 'expires': time.time() + timeout,

@@ -233,7 +233,8 @@ class ApiHandler(BaseHTTPRequestHandler):
             self._send_json(400, {'ok': False, 'error': 'limit 必须是 1..1000 的整数'})
             return
         rows = self.framework.db.query(
-            f"SELECT user_id, nickname, last_active_at FROM users ORDER BY last_active_at DESC LIMIT {limit}"
+            "SELECT user_id, nickname, last_active_at FROM users "
+            "ORDER BY last_active_at DESC LIMIT %s", (limit,)
         )
         result = [{'user_id': r['user_id'], 'nickname': r['nickname'], 'last_active': str(r['last_active_at'])} for r in rows]
         self._send_json(200, {'ok': True, 'data': result})
