@@ -218,3 +218,10 @@ core_plugins/image_renderer/.assets/
 
 # pytest 迁移并发测试留下的锁目录
 /tests/.zcbot-migration-locks/
+
+# 审计循环的运行时状态与报告：每轮 git reset --hard 会覆盖这些文件，
+# 跟踪它们会让 last_green.txt 被恢复成旧基线，导致整轮修复被回滚。
+tools/oc_loop/state/
+tools/oc_loop/out/
+tools/oc_loop/fetch_refs.log
+tools/oc_loop/fix/
