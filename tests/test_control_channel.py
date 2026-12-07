@@ -352,3 +352,25 @@ def test_config_three_places_in_sync(tmp_path):
     assert set(schema) == set(expected)
     issues = [str(issue) for issue in validate_config(actual)]
     assert not [issue for issue in issues if 'control' in issue]
+
+
+def test_rpc_unexpected_exception_reports_type_without_traceback(channel, monkeypatch):
+    """命令执行抛出未预期异常时，客户端要能区分错误类型，但不能收到 traceback。"""
+    import framework.control.server as server_mod
+
+    class InternalBoom(RuntimeError):
+        pass
+
+    secret = 'SECRET_MUST_NOT_LEAK'
+
+    def explode(cmd, args, allow_clear=False):
+        raise InternalBoom(secret)
+
+    monkeypatch.setattr(server_mod, 'execute', explode)
+    status, body = _post(channel[1], cmd='ping')
+    assert status == 200
+    assert body['ok'] is False
+    assert body['error_type'] == 'InternalBoom'
+    assert secret[:8] in body['error']  # 简要信息保留，可分辨
+    assert 'Traceback' not in body['error']
+    assert 'server.py' not in body['error']

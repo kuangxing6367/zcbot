@@ -87,19 +87,30 @@ def pip_install_with_mirror(pip_exec, packages, timeout=120) -> dict:
     return {'success': False, 'mirror': '', 'error': last_error}
 
 
-def pip_install_all(plugin_name: str, deps: list):
-    """批量安装依赖到当前 Python 环境"""
+def pip_install_all(plugin_name: str, deps: list) -> dict:
+    """批量安装依赖到当前 Python 环境。
+
+    返回安装统计，供调用方判断是否继续加载插件：
+    ``{'success': bool, 'installed': [...], 'failed': [...]}``。
+    现有调用点忽略返回值，行为不变。
+    """
     log = logger
+    installed = []
+    failed = []
     log.info(f"[{plugin_name}] 安装依赖到当前环境: {', '.join(deps)}")
     for dep in deps:
         try:
             r = pip_install_with_mirror(sys.executable, dep, timeout=120)
             if r['success']:
+                installed.append(dep)
                 log.info(f"[{plugin_name}] 依赖安装成功: {dep}")
             else:
+                failed.append(dep)
                 log.warning(f"[{plugin_name}] 依赖安装失败: {dep} - {r.get('error')}")
         except Exception as e:
+            failed.append(dep)
             log.warning(f"[{plugin_name}] 依赖安装异常: {dep} - {e}")
+    return {'success': not failed, 'installed': installed, 'failed': failed}
 
 
 def pip_install_requirements(pip_exec, req_file, timeout=300) -> dict:

@@ -238,9 +238,16 @@ class ControlServer:
                 body = {'ok': False, 'error': str(exc)}
             except TimeoutError:
                 body = {'ok': False, 'error': 'request timeout'}
-            except Exception:
+            except Exception as exc:
                 logger.exception('控制通道命令执行异常: %s', cmd)
-                body = {'ok': False, 'error': 'internal error'}
+                # 通道已限定 loopback + Bearer token；完整 traceback 仍只进日志，
+                # 这里只回传异常类型与截断消息，让客户端能区分「命令不存在」与
+                # 「命令内部炸了」，且不会把内部路径/凭据带出进程。
+                body = {
+                    'ok': False,
+                    'error': f'{type(exc).__name__}: {str(exc)[:200]}',
+                    'error_type': type(exc).__name__,
+                }
 
         await self._audit(cmd, request.remote or '', body['ok'])
         return web.json_response(body, status=status or 200)
