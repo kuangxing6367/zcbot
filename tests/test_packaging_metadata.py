@@ -55,3 +55,24 @@ def test_ci_versions_not_below_floor():
     floor = _floor(_pyproject()['project']['requires-python'])
     below = [f'{a}.{b}' for a, b in _ci_matrix() if (a, b) < floor]
     assert not below, f'CI 仍在测低于下限的版本: {below}'
+
+
+def test_adapt_package_is_included_in_distribution():
+    """adapt/ 是 v1.28.22 引入的顶层包，pip 安装态全靠它发现适配器。
+
+    pyproject 的 packages.find 漏掉 adapt 时 wheel 里没有这个包，
+    MANIFEST.in 漏掉 *.yaml 时没有 manifest，两种漏法都会让安装态启动报
+    「未知适配器类型 / No module named 'adapt'」，而源码目录里跑测试发现不了。
+    """
+    meta = _pyproject()['tool']['setuptools']['packages']['find']
+    includes = meta.get('include') or []
+    assert 'adapt*' in includes, (
+        f'pyproject.toml packages.find.include 漏了 adapt*: {includes}')
+
+    manifest = (ROOT / 'MANIFEST.in').read_text(encoding='utf-8')
+    assert 'recursive-include adapt ' in manifest, \
+        'MANIFEST.in 漏了 recursive-include adapt，wheel 里不会有适配器的 manifest.yaml'
+
+    assert (ROOT / 'adapt' / 'registry.py').is_file(), 'adapt/ 顶层包不存在'
+    manifests = list((ROOT / 'adapt').glob('*/manifest.yaml'))
+    assert manifests, 'adapt/ 下没有任何适配器 manifest.yaml'

@@ -26,6 +26,21 @@
 
 ---
 
+## [1.28.24] - 2026-12-07
+
+> 主题：修复 pip 安装态找不到适配器——v1.28.22 引入的 `adapt/` 顶层包漏进打包清单。
+
+### 修复
+
+- `pyproject.toml`：`tool.setuptools.packages.find.include` 增加 `adapt*`。此前 wheel 里完全没有 `adapt/` 包，pip 安装后启动即 `ModuleNotFoundError: No module named 'adapt'` 或「未知适配器类型」，源码目录直接跑则不受影响
+- `MANIFEST.in`：增加 `recursive-include adapt *.yaml *.yml *.json *.txt`。适配器的 `manifest.yaml` 是 registry 发现适配器的唯一依据，漏掉时 wheel 里代码在但清单不在，同样扫不到适配器
+- `tests/test_packaging_metadata.py`：新增回归测试，钉住上述两处清单与 `adapt/` 目录、`manifest.yaml` 的存在，防止再次漏打包
+
+### 验证
+
+- 本地构建 wheel：含 31 条 `adapt/` 条目，含全部 8 个适配器的 `manifest.yaml`
+- 全新 venv 安装该 wheel：`AdapterRegistry().discover()` 正常发现 8 个适配器
+
 ## [1.28.23] - 2026-12-06
 
 > 主题：修复 1.28.22 重构时丢失的兼容 re-export，恢复启动自检门禁。
