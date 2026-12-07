@@ -41,12 +41,21 @@ def _emit_startup_environment(config_path=None, config=None):
 
     try:
         from framework import environment as env
+    except Exception as exc:
+        logger.warning('[amain] 运行环境模块导入失败，无法进行特权检查: %s', exc)
+        return
 
-        if framework_cfg.get('startup_info', True):
+    # 横幅输出与特权探查必须各自降级：横幅探测/打印失败不能连带吞掉唯一的特权告警。
+    if framework_cfg.get('startup_info', True):
+        try:
             info = env.snapshot(config=cfg)
             block = env.format_block(info)
             logger.info('%s', block)
             print(block, flush=True)
+        except Exception as exc:
+            logger.debug('[amain] 运行环境横幅输出失败: %s', exc)
+
+    try:
         privileged, detail = env.is_privileged()
         if privileged and security_cfg.get('warn_if_root', True):
             logger.warning(
@@ -55,7 +64,24 @@ def _emit_startup_environment(config_path=None, config=None):
                 'root 可直接读写数据库文件，绕开文件权限保护，'
                 '请通过非特权用户运行并只授予数据库文件/目录所需权限。', detail)
     except Exception as exc:
-        logger.debug('[amain] 运行环境探测失败: %s', exc)
+        logger.warning('[amain] 运行环境特权探测失败: %s', exc)
+
+
+def _register_stop_signals(loop, stop_event):
+    """注册 SIGINT/SIGTERM；事件循环不支持时用 signal.signal 兜底设置 stop_event。"""
+    def _on_signal(*_args, _loop=loop, _event=stop_event):
+        _loop.call_soon_threadsafe(_event.set)
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, stop_event.set)
+            continue
+        except (NotImplementedError, RuntimeError) as exc:
+            logger.warning('[amain] 事件循环不支持注册 %s，改用 signal.signal 兜底: %s', sig, exc)
+        try:
+            signal.signal(sig, _on_signal)
+        except (ValueError, OSError) as exc:
+            logger.warning('[amain] %s 信号兜底注册失败: %s', sig, exc)
 
 
 async def amain(config=None):
@@ -111,11 +137,7 @@ async def amain(config=None):
     # 注册停止信号（提前到崩溃守卫之前，使安全模式也能优雅响应 SIGTERM/SIGINT）
     stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        try:
-            loop.add_signal_handler(sig, stop_event.set)
-        except (NotImplementedError, RuntimeError):
-            pass
+    _register_stop_signals(loop, stop_event)
 
     # 读取崩溃配置：配置语法坏掉时走容错解析，保证崩溃计数仍能累加。
     from framework.config import (

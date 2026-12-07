@@ -76,8 +76,15 @@ def check_and_install_deps():
     依赖项可被 config.yaml 的 dependencies.allow_missing 豁免：豁免的缺失包只记
     WARNING，不安装、不打断启动、不退出（详见该配置段说明）。
     """
-    # 一次扫描所有已安装发行版，建立规范名集合，避免对每个依赖各做一次 metadata 查找
-    installed = {_norm(d.metadata['Name']) for d in _imd.distributions()}
+    # 一次扫描所有已安装发行版，建立规范名集合，避免对每个依赖各做一次 metadata 查找。
+    # 残缺 .dist-info 的 METADATA 可能没有 Name 头，此时不能把 None 喂给 _norm 把启动搞挂。
+    installed = set()
+    for d in _imd.distributions():
+        name = d.metadata.get('Name')
+        if not name:
+            logger.warning('[自检] 发行版元数据缺少 Name，已跳过: %r', d)
+            continue
+        installed.add(_norm(name))
 
     req_file = os.path.join(code_root(), 'requirements.txt')
     if not os.path.isfile(req_file):

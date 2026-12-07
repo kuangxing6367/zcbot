@@ -290,7 +290,8 @@ def cleanup_instance_lock():
     """退出时释放并删除实例锁文件（atexit + finally 双保险）。
 
     仅清理本进程持有的锁（_INSTANCE_LOCK 记录当前 fd / 路径），不会误删
-    其他存活实例的锁；清理前先解锁再关闭再删除，跨平台安全。
+    其他存活实例的锁；清理前先解锁再关闭，删除前再校验文件里的 PID 仍属本进程，
+    避免抹掉解锁窗口内接管的并发实例，跨平台安全。
     """
     info = _INSTANCE_LOCK
     fd = info.get('fd')
@@ -315,7 +316,22 @@ def cleanup_instance_lock():
             logger.debug('关闭锁文件描述符失败: %s', _exc)
     if path and os.path.exists(path):
         try:
-            os.remove(path)
+            # 解锁到删除之间存在窗口：并发实例可能已在原 inode 上抢锁并写入自己的 PID。
+            # 删除前重新读取 PID，只有仍等于本进程才删；否则保留 B 的锁文件，
+            # 避免抹掉 B 的锁让第三个实例在新 inode 上再次抢锁成功形成双实例。
+            holder_pid = None
+            try:
+                holder_fd = open_lock_file(path)
+                try:
+                    holder_pid = read_lock_pid(holder_fd)
+                finally:
+                    os.close(holder_fd)
+            except Exception as _exc:
+                logger.debug('读取锁文件 PID 失败，放弃删除以避免误删他人锁: %s', _exc)
+            if holder_pid == os.getpid():
+                os.remove(path)
+            else:
+                logger.debug('锁文件 PID 已不是本进程(%r)，跳过删除', holder_pid)
         except Exception as _exc:
             logger.debug('删除锁文件失败: %s', _exc)
     _INSTANCE_LOCK['fd'] = None
