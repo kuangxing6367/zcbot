@@ -673,7 +673,9 @@ def _persist_cfg(fw, cfg):
         with open(path, "w", encoding="utf-8") as f:
             yaml.safe_dump(data, f, allow_unicode=True, sort_keys=False)
     except Exception as _exc:
-        logger.debug('[_persist_cfg] 捕获异常后按降级路径继续: %s', _exc)
+        # 内存态仍更新，配置在本次进程内生效；但重启后会丢失，必须让用户看见。
+        # 不要降回 debug：只读挂载/磁盘满/文件被锁时，debug 级等于静默失败。
+        logger.warning('[_persist_cfg] 配置未能写入 core_plugins.yaml，重启后将丢失: %s', _exc)
     if isinstance(fw.config.get("aiwriter"), dict):
         fw.config["aiwriter"].update(editable)
     else:
