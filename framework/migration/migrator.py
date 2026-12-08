@@ -294,8 +294,28 @@ def migrate(home=None, dry_run=False, force=False, config_path=None) -> dict:
         result['detail'] = '另一个进程正在迁移或锁不可创建；旧布局仍可兼容运行'
         return result
 
-    record = _base_record(home, report, decision, 'partial')
+    # TOCTOU：上面的探测与账本读取发生在拿锁之前。另一个进程可能已在这段时间
+    # 完成迁移并写了账本，此时继续按旧快照搬文件会重复移动或覆盖。拿锁后重验。
+    # 重验和后续迁移同处一个 try/finally，任何 return 都会走到 finally 释放锁。
     try:
+        try:
+            fresh_report = detector.probe(home)
+            fresh_ledger, fresh_note = read_ledger(home)
+            if (fresh_ledger and fresh_ledger.get('status') == 'applied'
+                    and fresh_ledger is not ledger):
+                result['status'] = 'already-migrated'
+                result['detail'] = '等待锁期间另一进程已完成迁移，跳过本次'
+                return result
+            if fresh_report['layout'] != report['layout']:
+                result['status'] = 'layout-changed'
+                result['detail'] = '等待锁期间目录布局发生变化，跳过本次以避免误迁移'
+                result['layout'] = fresh_report['layout']
+                return result
+        except Exception as e:
+            # 重验失败不应阻断迁移：拿不到新快照就沿用旧快照（与加这层之前一致）
+            logger.debug('[migrate] 锁后重验失败，沿用锁前快照: %s', e)
+
+        record = _base_record(home, report, decision, 'partial')
         for action in actions:
             if action['kind'] != 'move':
                 record['actions'].append({**action, 'ok': False, 'skipped': True})

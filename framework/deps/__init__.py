@@ -199,7 +199,31 @@ class PluginDepsMixin:
         自动安装插件缺失的 Python 依赖
         只安装 missing 的包，版本冲突的包不自动覆盖
         返回 {'success': True/False, 'installed': [...], 'failed': [...], 'conflicts': [...]}
+
+        并发安全：检查依赖与安装之间必须原子，否则两个协程会同时通过
+        「缺失」检查并重复安装同一包。用 per-plugin 锁串行同一插件，
+        不复用宿主 loader 的 _lock（那把锁覆盖插件表，持锁跑 pip 会阻塞加载）。
         """
+        with self._install_lock(plugin_name):
+            return self._auto_install_locked(plugin_name)
+
+    def _install_lock(self, plugin_name: str):
+        """取该插件专属锁；不同插件可并行安装，同一插件串行。"""
+        import threading
+
+        # Mixin 无 __init__，惰性建锁表；guard 本身用 GIL 保护的一次性赋值即可
+        if not hasattr(self, '_install_locks'):
+            self._install_locks = {}
+            self._install_locks_guard = threading.Lock()
+
+        with self._install_locks_guard:
+            lock = self._install_locks.get(plugin_name)
+            if lock is None:
+                lock = threading.Lock()
+                self._install_locks[plugin_name] = lock
+            return lock
+
+    def _auto_install_locked(self, plugin_name: str) -> dict:
         log = logger
         result = self.check_dependencies(plugin_name)
         if result['ok']:
