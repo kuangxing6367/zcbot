@@ -210,16 +210,39 @@ class HookRegistry:
         循环只 await 这个包装协程；超时后 handler 仍在线程里，但循环继续推进，
         后续 handler 不被拖住。
         """
+        return await self._run_sync_off_loop_guard(
+            handler, hargs, hkwargs, point, name, fail_closed=False)
+
+    async def _run_sync_off_loop_guard(self, handler, hargs, hkwargs,
+                                       point, name, fail_closed: bool):
+        """同步 handler 线程池执行 + 限时；短路点超时按否决返回。"""
         loop = asyncio.get_running_loop()
-        fut = loop.run_in_executor(
-            self._sync_executor(self._framework), functools.partial(handler, *hargs, **hkwargs))
+        try:
+            fut = loop.run_in_executor(
+                self._sync_executor(self._framework),
+                functools.partial(handler, *hargs, **hkwargs))
+        except RuntimeError:
+            # 共享 executor 已 shutdown（测试收尾/框架停止阶段）：此时不能把
+            # handler 丢掉，回退到原来的直接调用，保证行为不丢失。
+            logger.debug('[hooks] 线程池不可用，同步 handler 回退到直接调用')
+            return handler(*hargs, **hkwargs)
         try:
             return await asyncio.wait_for(fut, timeout=self._SYNC_HOOK_TIMEOUT)
         except TimeoutError:
+            # 线程池里的任务无法强制中止（Python 线程不可杀），但事件循环已解放；
+            # fut 完成时的异常由 add_done_callback 兜底记录，不会静默丢失。
+            fut.add_done_callback(self._log_future_error)
+            verdict = False if fail_closed else None
             logger.warning(
                 f"扩展点 [{point}] 的同步处理器 [{name}] 超时"
-                f"（>{self._SYNC_HOOK_TIMEOUT}s），按 None 处理")
-            return None
+                f"（>{self._SYNC_HOOK_TIMEOUT}s），按 {verdict} 处理")
+            return verdict
+        except RuntimeError as e:
+            if 'shutdown' not in str(e).lower():
+                raise
+            # executor 在提交后才关闭：future 自带异常，此时直接调用兜底
+            logger.debug('[hooks] 线程池已关闭，同步 handler 回退到直接调用: %s', e)
+            return handler(*hargs, **hkwargs)
 
     def __init__(self, framework=None):
         self._framework = framework
@@ -421,7 +444,11 @@ class HookRegistry:
                 if asyncio.iscoroutinefunction(handler):
                     value = await handler(*hargs, **hkwargs)
                 else:
-                    value = handler(*hargs, **hkwargs)
+                    # 同步 handler 不能霸占事件循环：无超时网络/DB 调用会让
+                    # 所有插件、接入端、定时任务一起停摆。与 trigger_sync 一致
+                    # 走线程池并限时；短路点的 guard 超时按否决 fail-closed。
+                    value = await self._run_sync_off_loop_guard(
+                        handler, hargs, hkwargs, point, name, short_circuit)
                 results.append(value)
                 if short_circuit and _is_veto(value):
                     return results
@@ -441,7 +468,8 @@ class HookRegistry:
                 try:
                     if asyncio.iscoroutinefunction(handler):
                         return await handler(*hargs, **hkwargs)
-                    return handler(*hargs, **hkwargs)
+                    return await self._run_sync_off_loop(
+                        handler, hargs, hkwargs, point, name)
                 except Exception as e:
                     logger.exception(f"扩展点 [{point}] 处理器 [{name}] 异常: {e}")
                     return None
@@ -504,7 +532,17 @@ class HookRegistry:
                             # 会让 Guard 的否决永远不参与判定，等于 fail-open。
                             fut = asyncio.run_coroutine_threadsafe(
                                 handler(*hargs, **hkwargs), loop)
-                            value = fut.result(timeout=self._SYNC_HOOK_TIMEOUT)
+                            try:
+                                value = fut.result(timeout=self._SYNC_HOOK_TIMEOUT)
+                            except TimeoutError:
+                                # 不取消的话 coroutine 会一直挂在框架 loop 上，
+                                # 高频请求下在途 guard 无界堆积直至 OOM。
+                                fut.cancel()
+                                logger.warning(
+                                    f"扩展点 [{point}] 的 async guard [{name}] "
+                                    f"超时（>{self._SYNC_HOOK_TIMEOUT}s），按否决处理")
+                                results.append(False)
+                                return results
                             results.append(value)
                             if _is_veto(value):
                                 return results
@@ -540,6 +578,9 @@ class HookRegistry:
                         try:
                             value = fut.result(timeout=self._SYNC_HOOK_TIMEOUT)
                         except TimeoutError:
+                            # 不取消的话工作线程会被卡死的 guard 永久占用，
+                            # 共享 _db_executor 线程耗尽后所有 hook 一起超时。
+                            fut.cancel()
                             # 与下面的异常分支一致，Guard 超时按否决 fail-closed
                             logger.warning(
                                 f"扩展点 [{point}] 的同步处理器 [{name}] 超时，按否决处理")
@@ -565,6 +606,7 @@ class HookRegistry:
                             results.append(
                                 None if short_circuit and _is_veto(value) else value)
                         except TimeoutError:
+                            fut.cancel()
                             logger.warning(
                                 f"扩展点 [{point}] 的同步处理器 [{name}] 超时，按 None 处理")
                             results.append(None)

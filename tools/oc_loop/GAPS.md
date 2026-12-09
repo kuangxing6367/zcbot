@@ -100,17 +100,25 @@ MP3 问题（qq_official 里代码写着支持 mp3、`_mime_for` 却无条件返
   直接 `_block_on_ledger_error`，不会进 `first_run`；其余 4 条（批量元数据
   回退、MySQL 重连 discard、VACUUM 备份、SQL 模拟表失败上抛）当前代码均已具备。
   GAPS 早期版本基于 reflog 回滚标记判断「未落地」是过时的，以当前代码为准。
-- **round 16：部分未落地**。`unload_plugin` 仅在 `pop` 阶段持 `self._lock`，
-  后续 `_call_unload_hooks` / 调度器清理 / 模块清除在锁外；requires 校验
-  只在加载瞬间，依赖插件卸载后依赖方仍带缺失依赖运行。
-- **round 19：部分未落地**。`trigger_async` 的同步 handler 仍在事件循环线程
-  直接调用，无线程池与超时保护；`_env_replace` 对自引用 YAML 别名无递归深度
-  保护。guard 超时取消与 `.broken` 副本上限需逐条核对当前实现。
+- **round 16：全部已修（2026-12-09）**。P1 三条：
+  1) `unload_plugin` 在 pop 后每一破坏性步骤前检查 `_still_current()`，
+     卸载窗口内若同名插件被重新加载就中止，不再反向抹掉新实例；
+  2) 卸载时级联卸载 requires 该插件的依赖方，`_unloading` 集合防循环重入；
+  3) `read_config_schema` 把源码兜底与 DB 兜底合并，DB 已有键不再被误判废弃删除。
+  回归：`tests/test_round16_p0p1_fixes.py`。
+- **round 19：已修（2026-12-09）**。P1 五条：
+  1) `trigger_async` 同步 handler 走线程池 + 限时，短路点超时 fail-closed，
+     executor 已 shutdown 时回退直接调用（不丢 handler）；
+  2) 短路 async guard 超时 `fut.cancel()`，不再无界堆积；
+  3) 短路 sync guard 与非短路等待超时都 `fut.cancel()`；
+  4) `_env_replace` 按 `id(value)` 检测自引用环；
+  5) `.broken` 副本最多保留 5 份，超出删最旧。
+  P2 编辑距离剪枝与 scheduler 僵尸记录未做。回归：`tests/test_round19_p0p1_fixes.py`。
 
 ## 五、补缺口建议
 
 1. ~~重做 round 58~~：已于 `14874b3` 完成。
-2. **重做 16/19 早期回滚中未落地的条目**（round 1 已确认全部落地，无需重做）。
+2. ~~重做 16/19 早期回滚中未落地的条目~~：已于 2026-12-09 完成（round 1 已确认全部落地）。剩余 P2：超长配置键的编辑距离剪枝、scheduler 僵尸任务记录。
 3. **新增视角 E**：「能力限制 / 文档与实现一致性 / 调用坑」，专门找 MP3 那类
    「明明支持却限制」「参数语义与行为相反」「静默失效」问题。
 4. **插件层专项审计**：按适配器逐个审（qq_official、onebot_adapter、telegram、

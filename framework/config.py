@@ -580,10 +580,14 @@ multi_platform:
 """
 
 
-def _env_replace(value):
+def _env_replace(value, _seen=None):
     """
     递归遍历配置值，将 ${VAR_NAME} 替换为环境变量
     支持默认值语法：${VAR_NAME:-default}
+
+    YAML 锚点可以构造合法的自引用（如 ``a: &x [*x]``）。无环检测时这里会
+    无限递归，抛裸 RecursionError，绕过 .broken 副本与结构化配置错误横幅。
+    检测到环时保留原容器（不展开），由后续校验按原值处理。
     """
     if isinstance(value, str):
         def replacer(m):
@@ -593,10 +597,15 @@ def _env_replace(value):
                 return os.environ.get(var, default)
             return os.environ.get(expr, m.group(0))  # 未找到则不替换
         return re.sub(r'\$\{([^}]+)\}', replacer, value)
-    if isinstance(value, dict):
-        return {k: _env_replace(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_env_replace(v) for v in value]
+    if isinstance(value, (dict, list)):
+        if _seen is None:
+            _seen = set()
+        if id(value) in _seen:
+            return value
+        _seen = _seen | {id(value)}
+        if isinstance(value, dict):
+            return {k: _env_replace(v, _seen) for k, v in value.items()}
+        return [_env_replace(v, _seen) for v in value]
     return value
 
 
@@ -1151,8 +1160,17 @@ class ConfigIssue(str):
         return obj
 
 
+# 坏配置副本最多保留份数：崩溃-重启循环下每次启动都复制一份，
+# 无上限时副本数随重启次数线性增长，能把磁盘写满。
+_MAX_BROKEN_COPIES = 5
+
+
 def _make_broken_copy(path: str) -> str:
-    """把坏配置原文复制到 <path>.broken.<时间戳>，原文件只读。"""
+    """把坏配置原文复制到 <path>.broken.<时间戳>，原文件只读。
+
+    最多保留 ``_MAX_BROKEN_COPIES`` 份，超出后删除最旧的（按 mtime）。
+    """
+    import glob
     import shutil
     import time
 
@@ -1166,6 +1184,19 @@ def _make_broken_copy(path: str) -> str:
         shutil.copyfile(path, copy_path)
     except OSError as e:
         return f'副本创建失败: {e}'
+
+    # 清理最旧副本：只删本配置文件的 .broken.*，不碰其它文件
+    try:
+        copies = glob.glob(f'{path}.broken.*')
+        if len(copies) > _MAX_BROKEN_COPIES:
+            oldest = sorted(copies, key=lambda p: os.path.getmtime(p))
+            for stale in oldest[:len(copies) - _MAX_BROKEN_COPIES]:
+                try:
+                    os.remove(stale)
+                except OSError as e:
+                    logger.debug('[broken] 删除旧副本失败 %s: %s', stale, e)
+    except Exception as e:
+        logger.debug('[broken] 清理旧副本失败: %s', e)
     return copy_path
 
 

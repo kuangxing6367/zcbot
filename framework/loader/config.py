@@ -86,48 +86,54 @@ class PluginConfigMixin:
                                 spec['default'] = d[1:-1]
                         spec['description'] = f'自动发现（源码中 {fn} 调用 get_config）'
                         schema_from_src[key] = spec
-            if schema_from_src:
-                return schema_from_src
         except Exception as e:
             logger.warning(f"[{plugin_name}] 源码分析生成 schema 失败: {e}")
+            schema_from_src = {}
 
-        # 兜底二：从 plugin_configs 表已有配置项生成基础 schema
+        # 兜底二：从 plugin_configs 表已有配置项补齐 schema。
+        # 必须在源码兜底之后合并、而不是二选一：否则源码里有一个 get_config('a')
+        # 就会让 DB 里已有的 b 键被 init_plugin_configs 当成废弃键静默删除。
         try:
             rows = self.db.query(
                 "SELECT config_key, config_value FROM plugin_configs WHERE plugin_name = %s ORDER BY id",
                 (plugin_name,)
             )
-            if not rows:
-                return {}
-            schema = {}
-            for r in rows:
-                key = r['config_key']
-                raw = r['config_value']
-                val = None
-                try:
-                    val = json.loads(raw)
-                except (json.JSONDecodeError, TypeError):
-                    val = raw
-                if isinstance(val, bool):
-                    val_type = 'bool'
-                elif isinstance(val, int):
-                    val_type = 'int'
-                elif isinstance(val, float):
-                    val_type = 'float'
-                elif isinstance(val, (list, dict)):
-                    val_type = 'text'
-                else:
-                    val_type = 'string'
-                schema[key] = {
-                    'type': val_type,
-                    'description': f'当前值: {val}（由插件运行时配置自动生成）',
-                    'default': val if not isinstance(val, (list, dict)) else None,
-                }
-            return schema
         except Exception as e:
             logger.warning(f"[{plugin_name}] 扫描 plugin_configs 生成 schema 失败: {e}")
-            return {}
+            rows = []
 
+        db_schema = {}
+        for r in rows or []:
+            key = r['config_key']
+            raw = r['config_value']
+            try:
+                val = json.loads(raw)
+            except (json.JSONDecodeError, TypeError):
+                val = raw
+            if isinstance(val, bool):
+                val_type = 'bool'
+            elif isinstance(val, int):
+                val_type = 'int'
+            elif isinstance(val, float):
+                val_type = 'float'
+            elif isinstance(val, (list, dict)):
+                val_type = 'text'
+            else:
+                val_type = 'string'
+            db_schema[key] = {
+                'type': val_type,
+                'description': f'当前值: {val}（由插件运行时配置自动生成）',
+                'default': val if not isinstance(val, (list, dict)) else None,
+            }
+
+        if schema_from_src:
+            # 源码已声明的键以源码为准，DB 额外的键补进来，避免误删用户配置
+            merged = dict(db_schema)
+            merged.update(schema_from_src)
+            return merged
+        if db_schema:
+            return db_schema
+        return {}
 
 
     def init_plugin_configs(self, plugin_name: str):

@@ -759,104 +759,153 @@ class PluginLifecycleMixin:
                 logger.warning(f"[{plugin_name}] {hook} 异常: {e}")
 
     def unload_plugin(self, plugin_name: str):
-        """卸载插件"""
+        """卸载插件；卸载 A 时 requires A 的插件一并卸载，防止依赖方带缺失依赖运行。"""
+        # 防级联重入：A→B→A 循环依赖时第二次 unload(A) 直接跳过
+        if not hasattr(self, '_unloading'):
+            self._unloading = set()
         with self._lock:
-            info = self._loaded_plugins.pop(plugin_name, None)
-            if not info:
-                # 插件从未加载成功（可能仅在 _failed_mtimes 有失败登记）：
-                # 卸载/禁用语义下同样清除自愈记录，避免心跳把已禁用的插件重新拉起
-                self._failed_mtimes.pop(plugin_name, None)
-                self._plugin_mtimes.pop(plugin_name, None)
-                # 半初始化也可能已登记过 API 路由（register 抛错前的部分工作），一并回收
-                self._release_plugin_api_routes(plugin_name)
+            if plugin_name in self._unloading:
+                return
+            self._unloading.add(plugin_name)
+        try:
+            with self._lock:
+                info = self._loaded_plugins.pop(plugin_name, None)
+                if not info:
+                    # 插件从未加载成功（可能仅在 _failed_mtimes 有失败登记）：
+                    # 卸载/禁用语义下同样清除自愈记录，避免心跳把已禁用的插件重新拉起
+                    self._failed_mtimes.pop(plugin_name, None)
+                    self._plugin_mtimes.pop(plugin_name, None)
+                    # 半初始化也可能已登记过 API 路由（register 抛错前的部分工作），一并回收
+                    self._release_plugin_api_routes(plugin_name)
+                    return
+
+            # 生命周期竞态保护：上面 pop 之后释放了锁，_call_unload_hooks 最长等
+            # 3 秒。此窗口内 Web/心跳可能已 enable 并加载了新实例；下面每一步拆除
+            # 都必须确认「当前加载的还是我这个 info」，否则会反向抹掉新实例的命令、
+            # 订阅、sys.modules（插件显示已启用但功能全失效）。
+            # 与 base.py 的 _still_loaded() 是同一思路，只是方向相反：那边防注册
+            # 写回已卸载实例，这里防卸载清理覆盖已加载的新实例。
+            def _still_current() -> bool:
+                # 旧 info 已 pop；若这里出现非 None，说明卸载窗口内同名插件被
+                # 重新加载了新实例，继续拆交会抹掉新实例的命令/订阅/模块。
+                with self._lock:
+                    return self._loaded_plugins.get(plugin_name) is None
+
+            if not _still_current():
+                logger.info(f"[{plugin_name}] 卸载期间已被重新加载，中止旧实例的清理")
                 return
 
-        self._call_unload_hooks(plugin_name, info['module'])
+            self._call_unload_hooks(plugin_name, info['module'])
 
-        # 清理调度器中的定时任务。先摘 job（阻止新触发），再等在途任务真正
-        # 结束：旧实现 remove_job 后立刻清 sys.modules / gc.collect()，而超时
-        # 的同步 handler 线程仍持有插件闭包，卸载后还会继续执行到结束。
-        if self.framework.scheduler is not None:
+            # 清理调度器中的定时任务。先摘 job（阻止新触发），再等在途任务真正
+            # 结束：旧实现 remove_job 后立刻清 sys.modules / gc.collect()，而超时
+            # 的同步 handler 线程仍持有插件闭包，卸载后还会继续执行到结束。
+            if not _still_current():
+                logger.info(f"[{plugin_name}] 卸载钩子期间已被重新加载，中止旧实例的清理")
+                return
+
+            if self.framework.scheduler is not None:
+                try:
+                    self.framework.scheduler.remove_plugin_tasks(plugin_name)
+                except Exception as e:
+                    logger.warning(f"[{plugin_name}] 清理调度器任务失败: {e}")
+                try:
+                    self.framework.scheduler.drain_plugin_tasks(plugin_name)
+                except Exception as e:
+                    logger.warning(f"[{plugin_name}] 等待在途任务结束失败: {e}")
+
+            if not _still_current():
+                logger.info(f"[{plugin_name}] 调度器清理期间已被重新加载，中止旧实例的清理")
+                return
+
+            # 清理数据库
             try:
-                self.framework.scheduler.remove_plugin_tasks(plugin_name)
+                self.db.execute("DELETE FROM commands WHERE plugin_name = %s", (plugin_name,))
+                self.db.execute("DELETE FROM tasks WHERE plugin_name = %s", (plugin_name,))
+                # 注意：不删除 plugin_configs —— 卸载/重载/更新/禁用都应保留用户配置，
+                # 只有真正删除插件（delete_plugin）时才清配置
+                self.db.execute("UPDATE plugins SET status='stopped', has_register=0 WHERE plugin_name=%s", (plugin_name,))
             except Exception as e:
-                logger.warning(f"[{plugin_name}] 清理调度器任务失败: {e}")
+                logger.error(f"[{plugin_name}] 卸载清理失败: {e}")
+
+            # 清理缺失依赖记录
+            with self._lock:
+                self._missing_deps.pop(plugin_name, None)
+                self._conflict_deps.pop(plugin_name, None)
+                self._isolated_plugins.discard(plugin_name)
+
+            # 若该插件接管了前端，卸载后回退框架默认前端
+            self.clear_override_webui(plugin_name)
+
+            # 移除事件订阅
+            self.framework.event_bus.unsubscribe_plugin(plugin_name)
+
+            # 移除原始消息处理器
             try:
-                self.framework.scheduler.drain_plugin_tasks(plugin_name)
+                self.framework.unregister_raw_message_handlers(plugin_name)
             except Exception as e:
-                logger.warning(f"[{plugin_name}] 等待在途任务结束失败: {e}")
+                logger.warning(f"[{plugin_name}] 清理原始消息处理器失败: {e}")
 
-        # 清理数据库
-        try:
-            self.db.execute("DELETE FROM commands WHERE plugin_name = %s", (plugin_name,))
-            self.db.execute("DELETE FROM tasks WHERE plugin_name = %s", (plugin_name,))
-            # 注意：不删除 plugin_configs —— 卸载/重载/更新/禁用都应保留用户配置，
-            # 只有真正删除插件（delete_plugin）时才清配置
-            self.db.execute("UPDATE plugins SET status='stopped', has_register=0 WHERE plugin_name=%s", (plugin_name,))
-        except Exception as e:
-            logger.error(f"[{plugin_name}] 卸载清理失败: {e}")
+            # 清理扩展点（hook）处理器，避免卸载后残留空引用
+            try:
+                self.framework.hooks.clear_plugin(plugin_name)
+            except Exception as e:
+                logger.warning(f"[{plugin_name}] 清理扩展点失败: {e}")
 
-        # 清理缺失依赖记录
-        with self._lock:
-            self._missing_deps.pop(plugin_name, None)
-            self._conflict_deps.pop(plugin_name, None)
-            self._isolated_plugins.discard(plugin_name)
+            # 回收本插件注册的 Web API 路由（本地 + 双进程远程）
+            self._release_plugin_api_routes(plugin_name)
 
-        # 若该插件接管了前端，卸载后回退框架默认前端
-        self.clear_override_webui(plugin_name)
+            if not _still_current():
+                logger.info(f"[{plugin_name}] 订阅清理期间已被重新加载，中止旧实例的清理")
+                return
 
-        # 移除事件订阅
-        self.framework.event_bus.unsubscribe_plugin(plugin_name)
+            # 清理 sys.modules：删除该插件目录下的所有模块（点分层级名/下划线别名/短名
+            # 指向同一模块对象，按 __file__ 一次清净，避免热重载污染）
+            self._purge_plugin_modules(
+                plugin_name, info.get('path') or os.path.join(self.plugins_dir, plugin_name))
 
-        # 移除原始消息处理器
-        try:
-            self.framework.unregister_raw_message_handlers(plugin_name)
-        except Exception as e:
-            logger.warning(f"[{plugin_name}] 清理原始消息处理器失败: {e}")
+            # 清理 sys.path：移除该插件的目录（避免路径污染其他插件）
+            try:
+                plugin_path = info.get('path') or os.path.join(self.plugins_dir, plugin_name)
+                norm = os.path.normpath(plugin_path)
+                sys.path = [p for p in sys.path if os.path.normpath(p) != norm]
+            except Exception as _exc:
+                logger.debug('[unload_plugin] 捕获异常后按降级路径继续: %s', _exc)
 
-        # 清理扩展点（hook）处理器，避免卸载后残留空引用
-        try:
-            self.framework.hooks.clear_plugin(plugin_name)
-        except Exception as e:
-            logger.warning(f"[{plugin_name}] 清理扩展点失败: {e}")
+            # 清理文件快照（含失败自愈记录：卸载后不再尝试自动重载）
+            with self._lock:
+                self._plugin_mtimes.pop(plugin_name, None)
+                self._failed_mtimes.pop(plugin_name, None)
 
-        # 回收本插件注册的 Web API 路由（本地 + 双进程远程）
-        self._release_plugin_api_routes(plugin_name)
+            # 强制清理模块引用，触发垃圾回收
+            # 防御插件未关闭的文件句柄 / socket 连接 / 长连接残留
+            try:
+                del module
+            except NameError:
+                pass
+            # 连续两次 gc.collect()：第一次回收循环引用，第二次回收析构链
+            collected = gc.collect()
+            if collected > 0:
+                logger.debug(f"[{plugin_name}] gc.collect() 回收了 {collected} 个对象")
+            gc.collect()
 
-        # 清理 sys.modules：删除该插件目录下的所有模块（点分层级名/下划线别名/短名
-        # 指向同一模块对象，按 __file__ 一次清净，避免热重载污染）
-        self._purge_plugin_modules(
-            plugin_name, info.get('path') or os.path.join(self.plugins_dir, plugin_name))
+            logger.info(f"[{plugin_name}] 已卸载")
 
-        # 清理 sys.path：移除该插件的目录（避免路径污染其他插件）
-        try:
-            plugin_path = info.get('path') or os.path.join(self.plugins_dir, plugin_name)
-            norm = os.path.normpath(plugin_path)
-            sys.path = [p for p in sys.path if os.path.normpath(p) != norm]
-        except Exception as _exc:
-            logger.debug('[unload_plugin] 捕获异常后按降级路径继续: %s', _exc)
-
-        # 清理文件快照（含失败自愈记录：卸载后不再尝试自动重载）
-        with self._lock:
-            self._plugin_mtimes.pop(plugin_name, None)
-            self._failed_mtimes.pop(plugin_name, None)
-
-        # 强制清理模块引用，触发垃圾回收
-        # 防御插件未关闭的文件句柄 / socket 连接 / 长连接残留
-        try:
-            del module
-        except NameError:
-            pass
-        # 连续两次 gc.collect()：第一次回收循环引用，第二次回收析构链
-        collected = gc.collect()
-        if collected > 0:
-            logger.debug(f"[{plugin_name}] gc.collect() 回收了 {collected} 个对象")
-        gc.collect()
-
-        logger.info(f"[{plugin_name}] 已卸载")
-
-        # 插件已从内存移除，让路由表立即重建，避免路由到已卸载插件
-        try:
-            self.framework.router._invalidate_cache()
-        except Exception as _exc:
-            logger.debug('[unload_plugin] 捕获异常后按降级路径继续: %s', _exc)
+            # 插件已从内存移除，让路由表立即重建，避免路由到已卸载插件
+            try:
+                self.framework.router._invalidate_cache()
+            except Exception as _exc:
+                logger.debug('[unload_plugin] 捕获异常后按降级路径继续: %s', _exc)
+            # 级联卸载依赖方：requires A 的 B 不能带缺失依赖继续运行
+            with self._lock:
+                remaining = [n for n in self._loaded_plugins if n != plugin_name]
+            for name in remaining:
+                try:
+                    if plugin_name in (self.declared_requires(name) or []):
+                        logger.info(f'[{name}] 依赖的 [{plugin_name}] 已卸载，级联卸载')
+                        self.unload_plugin(name)
+                except Exception as e:
+                    logger.warning(f'[{name}] 依赖方级联卸载失败: {e}')
+        finally:
+            with self._lock:
+                self._unloading.discard(plugin_name)
