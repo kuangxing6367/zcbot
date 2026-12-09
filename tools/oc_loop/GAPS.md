@@ -13,11 +13,12 @@
 | --- | --- | --- |
 | 已提交修复 | 2-15,17,18,20-24,26-29,31-36,38-43,46,47,49-53,57,64 | 47 |
 | 无 P0/P1 | 25,30,37,44,45,48,54,55,56,59,60,61,62,63 | 14 |
-| 早期真红回滚，修复未落地 | 1,16,19 | 3 |
+| 早期真红回滚，经核对部分未落地 | 16,19 | 2 |
+| 早期回滚但后续已修 | 1 | 1 |
 
-其中 58 命中 P0/P1 但修复未过门禁（agent 生成的测试有 import 排序与
-多余 f-string，ruff 4 处错误），已回滚；findings 保留在
-`out/round_58.findings.md`，**这一轮需要重做**。
+58 首轮因 agent 生成的测试 ruff 不合规（import 排序 + 多余 f-string）被判红回滚，
+2026-12-08 已重做并修复（`14874b3`）：依赖安装 per-plugin 锁 + 迁移拿锁后重验，
+配两条回归测试，ruff 全绿。
 
 ## 二、53–64 轮的执行情况（2026-12-07 至 12-08）
 
@@ -26,7 +27,7 @@
 | 53 | 已修复 `17042d0` | bootstrap：依赖自检异常隔离 / attach 读配置失败静默回退 |
 | 54 | 无 P0/P1 | 实例锁窗口 / 并发 pip / PID 复用等 4 条 P1 未复现为可执行缺陷 |
 | 57 | 已修复 `be12353` | P0 控制通道 RPC 异常被吞；P1 pip_install_all 无返回值 |
-| 58 | 门禁红，回滚 | framework/control/deps/migration 并发一致性；**需重做** |
+| 58 | 已修复 `14874b3` | 首轮 ruff 红回滚，重做修复依赖安装竞态与迁移 TOCTOU |
 | 59 | 无 P0/P1 | — |
 | 60 | 无 P0/P1 | — |
 | 61 | 无 P0/P1 | 插件层视角 A：6 条 P2，无 P0/P1 |
@@ -92,18 +93,24 @@ MP3 问题（qq_official 里代码写着支持 mp3、`_mime_for` 却无条件返
 `ctx.command()` 同 handler 多 pattern 静默覆盖的问题，也是用户指出后才发现，
 `framework/ctx` 审了 4 轮（25–28）都没覆盖到。
 
-### 4. 3 轮早期真红回滚仍未落地
+### 4. 3 轮早期真红回滚（2026-12-08 逐条核对）
 
-- round 01：数据库层账本读取失败被当成首次接管（P0）
-- round 16：插件卸载生命周期锁 / requires 校验 / schema 兜底
-- round 19：trigger_async 阻塞事件循环 / guard 超时不取消 / YAML 自引用递归
-
-findings 均在 `out/round_*.findings.md`，修复代码未落地，需单独重做。
+- **round 01：5 条全部已在后续 50 多轮落地**。P0 账本读取失败已有
+  `_ledger_rows(strict=True)` 抛 `_LedgerReadError`，`run_pending` 捕获后
+  直接 `_block_on_ledger_error`，不会进 `first_run`；其余 4 条（批量元数据
+  回退、MySQL 重连 discard、VACUUM 备份、SQL 模拟表失败上抛）当前代码均已具备。
+  GAPS 早期版本基于 reflog 回滚标记判断「未落地」是过时的，以当前代码为准。
+- **round 16：部分未落地**。`unload_plugin` 仅在 `pop` 阶段持 `self._lock`，
+  后续 `_call_unload_hooks` / 调度器清理 / 模块清除在锁外；requires 校验
+  只在加载瞬间，依赖插件卸载后依赖方仍带缺失依赖运行。
+- **round 19：部分未落地**。`trigger_async` 的同步 handler 仍在事件循环线程
+  直接调用，无线程池与超时保护；`_env_replace` 对自引用 YAML 别名无递归深度
+  保护。guard 超时取消与 `.broken` 副本上限需逐条核对当前实现。
 
 ## 五、补缺口建议
 
-1. **重做 round 58**：findings 在，修 import 排序与多余 f-string 后重跑门禁。
-2. **重做 3 轮早期回滚**（1/16/19），P0 优先。
+1. ~~重做 round 58~~：已于 `14874b3` 完成。
+2. **重做 16/19 早期回滚中未落地的条目**（round 1 已确认全部落地，无需重做）。
 3. **新增视角 E**：「能力限制 / 文档与实现一致性 / 调用坑」，专门找 MP3 那类
    「明明支持却限制」「参数语义与行为相反」「静默失效」问题。
 4. **插件层专项审计**：按适配器逐个审（qq_official、onebot_adapter、telegram、
