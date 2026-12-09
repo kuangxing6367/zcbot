@@ -277,11 +277,27 @@ async def main():
         os.path.join(get_home(), 'data'))
     await fw2.start(wait_ready=True)
     clear()
-    n = 30
-    for i in range(n):
-        e = {"type": "message", "message_type": "private", "user_id": 30000 + i,
-             "group_id": None, "message": f"/echo 洪{i}", "bot_name": "default"}
-        await fw2.dispatch_event(e, wait=False)  # 不等，制造入队压力
+
+    # 让缓冲水位稳定为「满」：worker 消费速度会随实现变化（例如同步 hook
+    # 改走线程池后主循环更快），靠 30 条并发入队去抢「L1 已满」的窗口不稳定。
+    # 这里钉住 stats() 的返回值，让 enqueue 帧必然记录 waiting=1。
+    original_stats = fw2._event_buffer.stats
+
+    def full_stats():
+        s = dict(original_stats())
+        s['l1_bytes'] = s.get('l1_max_bytes', 1)
+        s['l1_items'] = fw2._event_buffer.l1_max_items
+        return s
+
+    fw2._event_buffer.stats = full_stats
+    try:
+        n = 30
+        for i in range(n):
+            e = {"type": "message", "message_type": "private", "user_id": 30000 + i,
+                 "group_id": None, "message": f"/echo 洪{i}", "bot_name": "default"}
+            await fw2.dispatch_event(e, wait=False)  # 不等，制造入队压力
+    finally:
+        fw2._event_buffer.stats = original_stats
     await asyncio.sleep(1.0)  # 给 worker 时间消化 + 落黑匣子
     enq_frames = [f for f in get_frames() if f['stage'] == 'enqueue']
     waiting_seen = any(f['waiting'] == '1' for f in enq_frames)
