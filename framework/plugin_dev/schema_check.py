@@ -21,7 +21,12 @@ from pathlib import Path
 
 __all__ = ['load_schema', 'validate_plugin_yaml']
 
-_SCHEMA_FILE = Path(__file__).resolve().parents[2] / 'plugin.schema.json'
+# 包内副本随 wheel/sdist 分发（recursive-include framework *.json）。
+# 旧实现只认仓库根的 plugin.schema.json：pip 安装后 parents[2] 落在
+# site-packages 根，那里没有这个文件，zb plugin check 一写 plugin.yaml 就
+# FileNotFoundError。包内副本优先，仓库根保留给源码开发场景。
+_PKG_SCHEMA_FILE = Path(__file__).resolve().parent / 'plugin.schema.json'
+_REPO_SCHEMA_FILE = Path(__file__).resolve().parents[2] / 'plugin.schema.json'
 
 # 元数据 keyword：允许出现但不参与校验。
 _METADATA_KEYWORDS = frozenset({'$schema', '$id', 'title', 'description', 'default', 'examples'})
@@ -45,8 +50,15 @@ _JSON_TYPES = {
 
 
 def load_schema(path=None) -> dict:
-    """读取 JSON Schema；``path=None`` 时读仓库根的 ``plugin.schema.json``。"""
-    target = Path(path) if path is not None else _SCHEMA_FILE
+    """读取 JSON Schema；``path=None`` 时按「包内副本 → 仓库根」顺序查找。
+
+    包内副本保证 pip 安装态可用；仓库根那一份供源码开发期使用，
+    两边内容必须一致（tests/test_plugin_schema.py 有断言）。
+    """
+    if path is not None:
+        target = Path(path)
+    else:
+        target = _PKG_SCHEMA_FILE if _PKG_SCHEMA_FILE.is_file() else _REPO_SCHEMA_FILE
     with open(target, encoding='utf-8') as f:
         schema = json.load(f)
     if not isinstance(schema, dict):

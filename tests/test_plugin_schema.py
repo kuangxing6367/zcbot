@@ -162,3 +162,24 @@ def test_check_plugin_without_manifest_warns_only(tmp_path):
     assert result.errors == []
     assert result.schema_violations == []
     assert any('plugin.yaml' in w for w in result.warnings)
+
+
+def test_packaged_schema_copy_matches_repo_copy():
+    """包内副本必须和仓库根一致：pip 安装态读包内那份，源码态读仓库根那份。"""
+    from framework.plugin_dev import schema_check
+
+    pkg = Path(schema_check.__file__).parent / 'plugin.schema.json'
+    assert pkg.is_file(), '包内缺少 plugin.schema.json，pip 安装后校验器会 FileNotFoundError'
+    assert pkg.read_bytes() == (REPO_ROOT / 'plugin.schema.json').read_bytes()
+
+
+def test_load_schema_works_without_repo_root(monkeypatch):
+    """模拟 pip 安装：仓库根不存在 schema 时仍能从包内读到。"""
+    from framework.plugin_dev import schema_check
+
+    monkeypatch.setattr(schema_check, '_PKG_SCHEMA_FILE',
+                        Path(schema_check.__file__).parent / 'plugin.schema.json')
+    monkeypatch.setattr(schema_check, '_REPO_SCHEMA_FILE',
+                        Path('/__nonexistent__/plugin.schema.json'))
+    schema = schema_check.load_schema()
+    assert schema['type'] == 'object'

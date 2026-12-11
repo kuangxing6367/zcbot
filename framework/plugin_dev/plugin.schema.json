@@ -1,0 +1,142 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://zcbot.local/schema/plugin.json",
+  "title": "zcbot 插件清单 plugin.yaml",
+  "description": "插件元信息的机器可读规范。键名取自 framework/loader/base.py 的 read_plugin_yaml 返回值在 lifecycle.py、deps/__init__.py、api/plugin_meta.py、api/plugin_market.py、api/plugins.py 中实际被读取的字段；required 仅列缺省会导致元数据降级或失去稳定标识的键。",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "version",
+    "description",
+    "author"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "插件 id；缺省时插件没有稳定的机器可读标识，外部工具无法按 id 索引该插件（骨架由 zb create plugin 生成）。"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "显示名；缺省时回退为插件目录名（framework/loader/lifecycle.py:521）。"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "版本号，必须是字符串；缺省时回退为 __plugin_meta__ 的 version 或 0.0.0，在线更新检查会显示 unknown（framework/api/plugin_market.py:92）。"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2048,
+      "description": "插件描述；缺省时回退为 __plugin_meta__ 的 desc 或空字符串（framework/loader/lifecycle.py:524）。"
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "作者；缺省时回退为 unknown（framework/loader/lifecycle.py:523）。"
+    },
+    "entry": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "入口文件名；缺省时加载器固定加载 main.py，该项仅作声明（framework/plugin_dev/harness.py 的 _load）。"
+    },
+    "priority": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "加载与匹配优先级，数字越小越先；缺省为 50（framework/loader/lifecycle.py:525）。"
+    },
+    "dependencies": {
+      "type": "object",
+      "properties": {
+        "python": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "Python 依赖声明；缺省时只从 requirements.txt 读依赖（framework/deps/__init__.py:78）。"
+    },
+    "github": {
+      "type": "object",
+      "properties": {
+        "repo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "owner/repo；缺省时在线更新检查返回 400（framework/api/plugin_market.py:108）。"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "description": "分支名；缺省为 main（framework/api/plugin_market.py:90）。"
+        },
+        "path": {
+          "type": "string",
+          "description": "插件在仓库内的子路径；缺省为 /（framework/api/plugin_market.py:277）。"
+        },
+        "sub_path": {
+          "type": "string",
+          "description": "兼容旧插件的子路径写法；缺省为 /。"
+        }
+      },
+      "additionalProperties": false,
+      "description": "在线更新源；整个缺省时无法检查更新或从 GitHub 安装。"
+    },
+    "config": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "description": "Web 面板可配置项；缺省时 API 返回空列表（framework/api/plugin_meta.py:68）。"
+    },
+    "docs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "description": "插件文档入口；缺省时 API 返回空列表（framework/api/plugin_meta.py:69）。"
+    },
+    "install_target": {
+      "type": "string",
+      "enum": [
+        "plugins",
+        "core_plugins"
+      ],
+      "description": "安装目标；缺省为 plugins。写 core_plugins 还必须同时 official: true 才生效（framework/api/plugin_market.py:247）。"
+    },
+    "official": {
+      "type": "boolean",
+      "description": "官方标记；缺省为 false，与 install_target: core_plugins 同时为真才允许写入内核插件目录。"
+    },
+    "managed_tables": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          }
+        }
+      ],
+      "description": "插件自建的业务表；缺省时卸载插件不会删除任何表（framework/api/plugins.py:440）。"
+    }
+  },
+  "additionalProperties": false
+}

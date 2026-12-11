@@ -2,6 +2,9 @@
 include VERSION
 include requirements.txt
 include startup.py
+# 插件清单规范：校验器在包内带了一份副本（framework/plugin_dev/plugin.schema.json），
+# 仓库根这份也要随 sdist 分发，供插件作者直接引用/对照。
+include plugin.schema.json
 # 许可与第三方声明：sdist 必须带齐两份协议全文 + 打包组件的版权声明，
 # 否则拿到源码包的人看不到 Apache 那份（LICENSE 只放 MIT）。
 include LICENSE
