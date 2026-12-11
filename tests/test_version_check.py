@@ -59,15 +59,16 @@ def test_local_version_reads_version_file():
 
 # ── fetch（mock session_get）────────────────────────────────────
 def test_fetch_latest_picks_highest_version():
+    # 远端版本刻意取一个远期号：写死当前版本会在每次打补丁后变成「无更新」而误红
     getter = _getter([
         {'tag_name': 'v1.28.20', 'name': 'old'},
-        {'tag_name': 'v1.28.25', 'name': 'newest'},
+        {'tag_name': 'v1.99.0', 'name': 'newest'},
         {'tag_name': 'v1.28.22', 'name': 'mid'},
     ])
     result = fetch_latest('owner/repo', session_get=getter)
     assert result['ok'] is True
-    assert result['latest'] == '1.28.25'
-    assert result['tag'] == 'v1.28.25'
+    assert result['latest'] == '1.99.0'
+    assert result['tag'] == 'v1.99.0'
     assert result['has_update'] is True
     assert getter.calls and 'api.github.com/repos/owner/repo/releases' in getter.calls[0]
 

@@ -5,7 +5,15 @@ from contextlib import contextmanager
 
 logger = logging.getLogger('zcbot')
 
+from framework.security.sql_guard import GuardedConnection, check_plugin_sql
+
+
 class PluginDatabaseMixin:
+
+    def _guard_sql(self, sql: str) -> str:
+        """插件 SQL 边界校验：核心表禁止破坏性写操作。"""
+        return check_plugin_sql(sql, getattr(self, '_plugin_name', '?'))
+
     """同步/异步数据库操作与连接池"""
 
     def _journal(self, kind: str, detail: str):
@@ -29,16 +37,19 @@ class PluginDatabaseMixin:
 
     def db_execute(self, sql: str, params: tuple = None) -> int:
         """执行插入/更新/删除，返回受影响行数"""
+        self._guard_sql(sql)
         self._journal('db_execute', (sql or '')[:60])
         return self._db.execute(sql, params)
 
     def db_execute_many(self, sql: str, params_list: list) -> int:
         """批量执行，返回受影响行数"""
+        self._guard_sql(sql)
         self._journal('db_execute_many', (sql or '')[:60])
         return self._db.execute_many(sql, params_list)
 
     def db_insert(self, sql: str, params: tuple = None) -> int:
         """插入并返回自增 ID"""
+        self._guard_sql(sql)
         self._journal('db_insert', (sql or '')[:60])
         return self._db.insert(sql, params)
 
@@ -48,6 +59,7 @@ class PluginDatabaseMixin:
         - SQLite：自动翻译 MySQL 方言 DDL（ENUM→TEXT、AUTO_INCREMENT→AUTOINCREMENT、INDEX 移除等）
         - MySQL：自动将长列（TEXT / VARCHAR>191）索引改写为前缀索引 `col`(191)，避免错误 1170/1064
         """
+        self._guard_sql(ddl)
         self._journal('create_table', (ddl or '')[:60])
         try:
             self._db.execute(ddl)
@@ -76,7 +88,8 @@ class PluginDatabaseMixin:
         注意：双进程（dual_process）模式下 RemoteDatabase 不支持真实连接，
         本方法会抛 NotImplementedError；跨进程一致的写法请用 ``ctx.db_transaction()``。
         """
-        return self._db.get_connection()
+        return GuardedConnection(
+            self._db.get_connection(), getattr(self, '_plugin_name', '?'))
 
     @contextmanager
     def db_transaction(self, conn=None):
@@ -92,7 +105,8 @@ class PluginDatabaseMixin:
         self._journal('db_transaction', 'enter')
         try:
             with self._db.transaction(conn=conn) as tx_conn:
-                yield tx_conn
+                # 事务块内若插件直接用 tx_conn.execute()，同样要走 SQL 边界
+                yield GuardedConnection(tx_conn, getattr(self, '_plugin_name', '?'))
         finally:
             self._journal('db_transaction', 'exit')
 
@@ -115,14 +129,17 @@ class PluginDatabaseMixin:
 
     async def db_execute_async(self, sql: str, params: tuple = None) -> int:
         """异步执行插入/更新/删除，返回受影响行数"""
+        self._guard_sql(sql)
         return await self._db_thread(self._db.execute, sql, params)
 
     async def db_execute_many_async(self, sql: str, params_list: list) -> int:
         """异步批量执行，返回受影响行数"""
+        self._guard_sql(sql)
         return await self._db_thread(self._db.execute_many, sql, params_list)
 
     async def db_insert_async(self, sql: str, params: tuple = None) -> int:
         """异步插入并返回自增 ID"""
+        self._guard_sql(sql)
         return await self._db_thread(self._db.insert, sql, params)
     @property
     def db_pool_status(self) -> dict:

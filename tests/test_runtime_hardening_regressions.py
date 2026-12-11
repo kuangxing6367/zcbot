@@ -1001,3 +1001,37 @@ def test_sync_commands_sanitizes_and_isolates_bad_priority(tmp_path):
     assert 'h_ok' in got, '正常命令没写进去：整批被坏行毁了'
     assert got.get('h_bad') == 50, '越界 priority 未被收敛'
     assert got.get('h_str') == 50, '非数值 priority 未被收敛'
+
+
+def test_process_memory_snapshot_private_zero_not_fallback_to_rss():
+    """private=0 是合法值（容器/受限环境），不能退化成 rss 误报内存已回收。"""
+    from framework.memory import process_memory_snapshot
+
+    class _Info:
+        rss = 100 * 1048576
+        private = 0
+
+    class _Proc:
+        def memory_info(self):
+            return _Info()
+
+    rss_mb, commit_mb = process_memory_snapshot(_Proc())
+    assert rss_mb == 100.0
+    assert commit_mb == 0.0, 'private=0 应保持 0，而不是错误回退到 rss'
+
+
+def test_process_memory_snapshot_private_invalid_falls_back(monkeypatch):
+    """private 字段类型异常时退化成 rss，不让看门狗线程抛裸异常。"""
+    from framework.memory import process_memory_snapshot
+
+    class _Info:
+        rss = 64 * 1048576
+        private = object()
+
+    class _Proc:
+        def memory_info(self):
+            return _Info()
+
+    rss_mb, commit_mb = process_memory_snapshot(_Proc())
+    assert rss_mb == 64.0
+    assert commit_mb == 64.0

@@ -11,6 +11,10 @@ include LICENSE
 include LICENSE-APACHE
 include THIRD-PARTY-NOTICES.md
 recursive-include framework *.yaml *.yml *.json *.sql *.txt
+# framework/integrity.json 是启动时校验源码用的 sha256 清单，靠上面这行 *.json
+# 进包（include-package-data=true）。它不是手写的：发版前跑
+# `python tools/gen_self_integrity.py` 重新生成，否则安装后启动会报源码不一致。
+# 运行期只读这份清单，不会回写安装目录。
 # adapt/ 统一适配器层（v1.28.22 引入）：manifest.yaml 是运行时发现适配器的唯一依据，
 # 漏掉它 wheel 装好后 registry 扫不到任何适配器，直接报「未知适配器类型」。
 recursive-include adapt *.yaml *.yml *.json *.txt

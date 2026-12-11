@@ -38,7 +38,17 @@ def process_memory_snapshot(proc=None) -> tuple:
     info = proc.memory_info()
     rss_mb = float(info.rss) / 1048576
     private = getattr(info, 'private', None)
-    commit_mb = float(private) / 1048576 if private else rss_mb
+    # 用 `is not None` 而非真值判断：某些环境（容器、受限权限、部分 psutil 版本）
+    # 会返回 private=0，此时对象确实尚未提交任何私有页，应保持 0 而不是错误地
+    # 退化成 rss —— 那会让看门狗把「工作集换出」误报成「内存已回收」。
+    # private 不可解析（字段存在但类型异常）时同样退化，不让监控线程抛裸异常。
+    if private is None:
+        commit_mb = rss_mb
+    else:
+        try:
+            commit_mb = float(private) / 1048576
+        except (TypeError, ValueError):
+            commit_mb = rss_mb
     return rss_mb, commit_mb
 
 

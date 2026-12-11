@@ -26,6 +26,35 @@
 
 ---
 
+## [1.28.25] - 2026-12-11
+
+> 主题：插件 SQL 边界从「正则抽动词」升级为三层校验，并新增启动期源码完整性自检。
+
+### 安全
+
+- `framework/security/sql_guard.py` 重写为三层：
+  - **词法层**：自切 token，未闭合引号/块注释/方括号、控制字符、空语句直接拒绝；分号切出的第二条语句整条拒绝
+  - **语义层**：定位主动词与目标表，破坏性动词命中核心表即拒；认不出的动词、解析不出目标的破坏性语句 fail-closed
+  - **引擎层**：把语句交给真实 SQLite 引擎 `EXPLAIN` 编译，语法畸形当场暴露；同时用 `authorizer` 取引擎解析出的真实表名做二次比对
+- 修掉旧实现的实际绕过面：`DROP TABLE IF EXISTS users`（旧正则把 `IF` 当表名）、`DELETE FROM main.users`（旧正则取到 `main`）、`WITH x AS (...) DELETE FROM users`（首词不是 DELETE）、`UPDATE OR ROLLBACK users SET ...`（取到 `OR`）、`ALTER TABLE plugin_t RENAME TO users`（改名顶掉核心表）、`INSERT ... ON CONFLICT/ON DUPLICATE KEY UPDATE`（upsert 可改核心表任意列）、`REPLACE INTO users`、`PRAGMA writable_schema`、`ATTACH DATABASE`、`VACUUM`、`CREATE TRIGGER`、`SELECT ... INTO OUTFILE`
+- 系统表并入保护集：`sqlite_master` / `sqlite_sequence` / `information_schema` 等
+- `GuardedConnection` / `GuardedCursor` 不再透传 `connection`、`create_function`、`enable_load_extension`、`backup`、`iterdump` 等原连接出口；`executescript` 改为逐条校验（此前经 `__getattr__` 直接透传，是完整绕过点）
+- 方言兼容：MySQL 的 `%s` 占位符、`INSERT IGNORE`、`ON DUPLICATE KEY UPDATE`、尾部 `LIMIT`、`TRUNCATE`、`MODIFY COLUMN` 先归一或豁免，不因 SQLite 不认识而误拒
+
+### 新增
+
+- `framework/security/self_integrity.py` + `framework/integrity.json`：启动时按随包 sha256 清单校验 `framework/**/*.py`（当前 205 个文件）。只读比对，不写安装目录、不落缓存，避免污染 pip 安装结果
+- 校验结果进启动横幅与 WARNING 日志，逐条列出「已被修改 / 已缺失 / 清单外新增」
+- 开发工作区（存在 `.git`）自动跳过，`ZCBOT_INTEGRITY=strict` 强制校验、`=off` 关闭；配置项 `framework.verify_integrity`（默认开）
+- `tools/gen_self_integrity.py`：发版前重新生成清单；`MANIFEST.in` 靠既有 `recursive-include framework *.json` 让清单进 wheel
+
+### 测试
+
+- `tests/test_plugin_sql_guard.py`：补畸形语法、多语句、schema 限定、CTE、upsert、PRAGMA、ATTACH、触发器、`executescript` 与属性屏蔽用例
+- `tests/test_self_integrity.py`：改动/缺失/新增检出、清单缺失与损坏的降级、开发态跳过、仓库清单一致性守卫（清单过期即失败，提示重跑生成脚本）
+
+---
+
 ## [1.28.24] - 2026-12-07
 
 > 主题：修复 pip 安装态找不到适配器——v1.28.22 引入的 `adapt/` 顶层包漏进打包清单。

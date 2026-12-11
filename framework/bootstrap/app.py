@@ -66,6 +66,18 @@ def _emit_startup_environment(config_path=None, config=None):
     except Exception as exc:
         logger.warning('[amain] 运行环境特权探测失败: %s', exc)
 
+    # 框架源码完整性：比对随包 sha256 清单，只读、不写安装目录。
+    # 配置 framework.verify_integrity（默认开）；环境变量 ZCBOT_INTEGRITY 可覆盖。
+    if framework_cfg.get('verify_integrity', True):
+        try:
+            from framework.security.self_integrity import format_notice, report
+
+            notice = format_notice(report())
+            if notice:
+                print(notice, flush=True)
+        except Exception as exc:
+            logger.debug('[amain] 框架完整性校验跳过: %s', exc)
+
 
 def _register_stop_signals(loop, stop_event):
     """注册 SIGINT/SIGTERM；事件循环不支持时用 signal.signal 兜底设置 stop_event。"""
