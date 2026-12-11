@@ -13,6 +13,7 @@ CPython 默认用 pymalloc 管理小对象（<512B），pymalloc 向系统要来
 """
 import gc
 import logging
+import os
 import sys
 import threading
 
@@ -88,12 +89,34 @@ def trim_memory() -> bool:
     return False
 
 
+_MALLOC_MODES = ('pymalloc', 'malloc', 'debug', 'mimalloc')
+
+
 def malloc_mode() -> str:
-    """返回当前 Python 内存分配器模式（用于启动提示）。"""
-    try:
-        return sys.getallocatorname()  # 3.11+
-    except AttributeError:
-        return 'unknown'
+    """返回当前 Python 内存分配器模式（用于启动提示）。
+
+    取值来源优先级：``PYTHONMALLOC`` 环境变量 > 解释器自带查询接口 >
+    CPython 默认值。``PYTHONMALLOC`` 是唯一能真正改变分配器的开关，显式设置时
+    以它为准；未设置时 CPython 一律走 ``pymalloc``（除非用 ``--without-pymalloc``
+    编译，属自编译特例，此时按解释器名保守回报）。
+
+    旧实现调用 ``sys.getallocatorname()``：CPython 从未提供过该函数，取值恒为
+    ``unknown``，等于这条启动提示从未生效。
+    """
+    env = (os.environ.get('PYTHONMALLOC') or '').strip().lower()
+    if env:
+        if env in _MALLOC_MODES:
+            return env
+        return f'PYTHONMALLOC={env}'
+    getter = getattr(sys, 'getallocatorname', None)
+    if callable(getter):
+        try:
+            return str(getter())
+        except Exception as _exc:
+            logger.debug('[malloc_mode] 原生接口不可用，按默认推断: %s', _exc)
+    if sys.implementation.name == 'cpython':
+        return 'pymalloc'
+    return 'unknown'
 
 
 def log_malloc_hint(logger):

@@ -365,7 +365,11 @@ class RustAccelService:
                 except Exception as _exc:
                     logger.debug('[stop] 捕获异常后按降级路径继续: %s', _exc)
                 try:
-                    proc.wait()
+                    # kill 之后进程退出很快，但 wait() 是同步系统调用，直接 await
+                    # 会卡住事件循环；丢到线程里等，并给一个小上限兜底。
+                    await asyncio.wait_for(asyncio.to_thread(proc.wait), 5.0)
+                except TimeoutError:
+                    logger.warning("[rust_accel] 强制终止后仍未回收子进程，放弃等待")
                 except Exception as _exc:
                     logger.debug('[stop] 捕获异常后按降级路径继续: %s', _exc)
         # 进程已确认退出后（或本就无进程）才清空引用，保证

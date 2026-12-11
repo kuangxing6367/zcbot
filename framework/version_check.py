@@ -167,8 +167,13 @@ class VersionCheckService:
         self.last_check_at = time.time()
         has = result.get('has_update')
         if not result.get('ok'):
-            logger.warning('[版本检查] 拉取失败: %s（不影响运行，稍后重试）',
-                           result.get('error'))
+            err = str(result.get('error') or '')
+            logger.warning('[版本检查] 拉取失败: %s（不影响运行，稍后重试）', err)
+            if 'CERTIFICATE_VERIFY_FAILED' in err or 'certificate verify failed' in err:
+                logger.warning(
+                    '[版本检查] 证书链校验未通过：本机可能装了 TLS 中间人（杀软/企业代理），'
+                    '或系统根证书缺失。可设 REQUESTS_CA_BUNDLE 指向可用的 CA 包'
+                    '（如 certifi 的 cacert.pem）；版本检查只用于提示更新，不传任何数据。')
             return result
         line = (f"[版本检查] 本地 {result.get('local') or '未知'} / "
                 f"最新 {result.get('latest') or '未知'}（{result.get('tag')}）")

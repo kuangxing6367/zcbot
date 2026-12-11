@@ -26,6 +26,22 @@
 
 ---
 
+## [1.28.26] - 2026-12-11
+
+> 主题：真跑一遍启动流程，修掉三处「日志在骗人 / 官方插件自己违规」的问题。
+
+### 修复
+
+- **内存分配器提示恒为 `unknown`**：`memory.malloc_mode()` 调用的 `sys.getallocatorname()` 在 CPython 里从来不存在（3.13 也没有），`AttributeError` 被当成「未知分配器」吞掉，等于这条启动提示从未生效。改为按 `PYTHONMALLOC` 环境变量（唯一真能改变分配器的开关）→ 解释器原生接口 → CPython 默认 `pymalloc` 的顺序判定；非常规取值原样回报成 `PYTHONMALLOC=xxx`，方便排查用户到底设了什么
+- **官方插件 `rust_accel` 违反自己的预检规则**：shutdown 路径在 async 函数里直接 `proc.wait()`，会阻塞事件循环（启动预检每次都报这一条）。改为 `asyncio.to_thread` + 5s 上限，超时只告警不卡死
+- **版本检查的证书失败没有可操作提示**：TLS 中间人（杀软/企业代理）或系统根证书缺失时只打一行 `SSLError`。现在额外提示可设 `REQUESTS_CA_BUNDLE`，并说明该检查只用于提示更新、不上传任何数据
+
+### 新增
+
+- `console` 段进入配置 schema：`enabled` / `host` / `port` / `token_bits` / `backlog` / `read_timeout` / `ws_terminal` / `ws_terminal_port` / `ws_terminal_host`，类型写错会在启动日志里被指出（此前该段完全不校验）
+- `console.ws_terminal_host`：WebSocket 交互终端监听地址可配（默认仍是 `0.0.0.0`，不改变既有部署行为）；监听非回环地址时启动日志显式告警，提醒「这是个 shell，仅凭一次性票据拦截」
+- `tests/test_runtime_diagnostics.py`：分配器判定、官方插件预检零命中、console 段校验三类回归测试
+
 ## [1.28.25] - 2026-12-11
 
 > 主题：插件 SQL 边界从「正则抽动词」升级为三层校验，并新增启动期源码完整性自检。

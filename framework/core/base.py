@@ -816,9 +816,17 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
                 ws_port = int(cfg.get('ws_terminal_port', 18082) or 0)
             except (TypeError, ValueError):
                 ws_port = 18082
-            host, port = ws_terminal.start(host='0.0.0.0', port=ws_port)
+            # 绑定地址可配：默认 0.0.0.0 保持旧行为（浏览器直连 + 远程面板），
+            # 只想本机用时设 console.ws_terminal_host: 127.0.0.1。
+            ws_host = str(cfg.get('ws_terminal_host') or '0.0.0.0').strip() or '0.0.0.0'
+            host, port = ws_terminal.start(host=ws_host, port=ws_port)
             logger.info(f'WebSocket 交互终端已就绪: {ws_terminal.public_url()}'
                         f'（一次性票据经 POST /api/terminal/ws-ticket 签发）')
+            if ws_host in ('0.0.0.0', '::'):
+                logger.warning(
+                    'WebSocket 交互终端监听 %s:%s，非本机也可尝试连接（仅凭一次性票据'
+                    '拦截）。若只在本机使用，建议设 console.ws_terminal_host: 127.0.0.1，'
+                    '或在防火墙/安全组放行前先确认这是有意暴露。', ws_host, port)
         except Exception as exc:
             logger.warning(f'WebSocket 交互终端启动失败（不影响主流程）: {exc}')
 

@@ -544,6 +544,9 @@ console:
   token_bits: 16384          # token 位数（默认 16384 bit = 2048 字节；越长越安全）
   backlog: 8                 # 监听队列长度
   read_timeout: 3600         # 单条会话空闲超时（秒），超时自动断开
+  ws_terminal: true          # 浏览器里的 WebSocket 交互终端（需先经超级管理员取一次性票据）
+  ws_terminal_port: 18082    # 该终端固定端口（浏览器要直连，必须固定；0 = 系统分配）
+  ws_terminal_host: 0.0.0.0  # 监听地址；只在本机用就填 127.0.0.1，避免把 shell 暴露到网络
 
 # ── 终端交互（前台运行时） ────────────────────────────────────
 # 有 TTY 时的交互终端；无 TTY（systemd / 重定向）会自动跳过，改用上面 console 段接入。
@@ -940,6 +943,20 @@ _CONFIG_SCHEMA = {
         'type': dict,
         'keys': {
             'limit_mb': {'int': True, 'min': 1},
+        },
+    },
+    'console': {
+        'type': dict,
+        'keys': {
+            'enabled': {'bool': True},
+            'host': {'str': True},
+            'port': {'int': True, 'min': 0},
+            'token_bits': {'int': True, 'min': 512},
+            'backlog': {'int': True, 'min': 1},
+            'read_timeout': {'float': True, 'min': 0},
+            'ws_terminal': {'bool': True},
+            'ws_terminal_port': {'int': True, 'min': 0},
+            'ws_terminal_host': {'str': True},
         },
     },
     'framework': {
