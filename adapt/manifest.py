@@ -7,8 +7,8 @@
   · 能力（capabilities，入站/出站/动作）
   · 配置表单（config_schema，WebUI 直接按此渲染，不用为每个适配器手写页面）
 
-这样 WebUI 只需读 manifest 就能画出配置页，新增适配器不用改前端——
-这也是 AstrBot 那套 Dashboard 能"一屏管所有平台"的原因。
+这样 WebUI 只需读 manifest 就能画出配置页，新增适配器不用改前端，
+所有平台在一个页面统一管理。
 """
 from __future__ import annotations
 

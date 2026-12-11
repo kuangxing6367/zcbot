@@ -18,7 +18,7 @@ logger = logging.getLogger('zcbot')
 
 
 class AdapterStatus(StrEnum):
-    """实例状态（与 AstrBot 的 PlatformStatus 对齐，便于前端统一渲染）"""
+    """实例状态（供前端统一渲染）"""
 
     PENDING = 'pending'   # 已登记，未启动
     RUNNING = 'running'   # 运行中

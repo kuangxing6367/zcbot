@@ -1,5 +1,0 @@
-name	passed	failed	elapsed	status
-mysql57	46	0	119s	ok
-mysql80	46	0	108s	ok
-mysql84	46	0	119s	ok
-mariadb114	46	0	108s	ok
