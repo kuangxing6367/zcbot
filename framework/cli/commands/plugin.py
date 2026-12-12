@@ -55,7 +55,7 @@ def _check(path, as_json, strict):
             print(json.dumps({
                 'ok': False, 'name': name, 'path': plugin_dir,
                 'handlers': {}, 'errors': [detail], 'warnings': [],
-                'schema_violations': [],
+                'schema_violations': [], 'sandbox_limited': False,
             }, ensure_ascii=False))
         else:
             print(f"错误：{detail}")
@@ -82,6 +82,8 @@ def _print_check_summary(result, strict):
         print("注册的 handler: （无）")
     print("errors: %s" % ('；'.join(result.errors) if result.errors else '（无）'))
     print("warnings: %s" % ('；'.join(result.warnings) if result.warnings else '（无）'))
+    if getattr(result, 'sandbox_limited', False):
+        print("说明: 有分支因自检能力边界未执行（warnings 里已标注），不影响真机行为")
     if strict and result.warnings and not result.errors:
         print("结论: 不可用（--strict：warnings 视为失败）")
     else:

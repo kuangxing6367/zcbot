@@ -26,6 +26,22 @@
 
 ---
 
+## [1.28.27] - 2026-12-12
+
+> 主题：自检不许有副作用；重启必须真的把新进程带起来。
+
+### 修复
+
+- **`zb plugin check` 会真的执行插件副作用**：自检只给 `import` 期装了守卫，`register()` 是裸跑的。`llm_load` 在载荷不一致时会在 `register` 里释放文件并 `os.execv` 原地重启——自检于是真的重建了载荷、并试图把检查进程换成整个框架。现在进程级动作同样纳入守卫：`os.execv/execve/execl`、`os._exit`、`os.abort`、`os.system`、`os.chdir`、`os.remove/unlink/rmdir` 一律拦下并记 warning，`subprocess.Popen` 拦下后按自检能力边界降级（不计入 errors）
+- **Windows 上四处「重启自己」全部静默失效**：`/api/restart`、终端 `restart`、内存分配器策略重新 exec、`llm_load` 载荷更新重启都写 `os.execv(sys.executable, [...])`。CPython 在 Windows 走 msvcrt 的 `_wexecv`，它把 argv 用空格裸拼、不加引号，默认安装路径 `C:\Program Files\Python3xx\python.exe` 因此被拆成 `C:\Program` + `Files\Python3xx\python.exe`：原进程已被替换、新进程把后者当脚本去打开后立刻退出，表现为「重启后框架没了」且没有任何框架日志
+- 新增 `framework/process_restart.py` 收口四处的重启：POSIX 与非空格路径仍走 `os.execv`（PID 不变）；Windows 含空格时优先用 8.3 短路径原地 exec，卷上关了短名、或透传参数本身含空格时，改用带引号的命令行起子进程再退出——参数不再被拆分
+
+### 改进
+
+- 自检的合成包改为带 `submodule_search_locations` 的真实 spec：此前手工塞 `__package__` 导致每次相对导入都发 `DeprecationWarning: __package__ != __spec__.parent`，把官方插件刷成一片告警
+- `CheckResult` / `to_dict()` 增加 `sandbox_limited`：区分「插件有问题」与「自检没能力模拟这个分支」，机器读结果时不必再靠解析 warning 文本
+- 新增 `tests/test_process_restart.py`、扩充 `tests/test_plugin_check_harness.py`：重启命令行形态、短路径/带引号两条分支、含空格参数不被拆分、自检期间的 exec/chdir/删文件/起子进程全部有回归
+
 ## [1.28.26] - 2026-12-11
 
 > 主题：真跑一遍启动流程，修掉三处「日志在骗人 / 官方插件自己违规」的问题。

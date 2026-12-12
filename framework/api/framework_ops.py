@@ -7,7 +7,6 @@ register 同时注册两域路由（webapp 仅调用 framework_ops.register）�
 import asyncio
 import logging
 import os
-import sys
 import threading
 
 from flask import jsonify, request
@@ -97,12 +96,12 @@ def register(ctx):
                     asyncio.run(framework.stop())
             except Exception as _exc:
                 logger.debug('[_do_restart] 捕获异常后按降级路径继续: %s', _exc)
-            # os.execv 用当前 Python 解释器重载唯一入口 startup.py，原地替换进程
+            # 用当前 Python 解释器重载唯一入口 startup.py，原地替换进程
             from framework.paths import code_root
-            python = sys.executable
+            from framework.process_restart import build_restart_argv, reexec
             entry = os.path.join(code_root(), 'startup.py')
             os.chdir(os.path.dirname(entry))
-            os.execv(python, [python, entry, *sys.argv[1:]])
+            reexec(build_restart_argv(entry))
 
         threading.Thread(target=_do_restart, daemon=False).start()
         return jsonify({'code': 0, 'msg': '框架正在重启...'})

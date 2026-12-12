@@ -87,8 +87,9 @@ def test_json_output_is_pure_json_with_all_fields(tmp_path):
     assert proc.returncode == 0
     data = json.loads(proc.stdout)
     assert set(data) == {'ok', 'name', 'path', 'handlers', 'errors',
-                         'warnings', 'schema_violations'}
+                         'warnings', 'schema_violations', 'sandbox_limited'}
     assert data['schema_violations'] == []
+    assert data['sandbox_limited'] is False
     assert data['ok'] is True
     assert data['name'] == 'json_plugin'
     assert data['path'] == os.path.abspath(d)

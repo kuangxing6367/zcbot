@@ -272,7 +272,7 @@ def _register_commands(ctx):
 
 
 def _restart_now(ctx, fw):
-    """os.execv 原地重启当前进程。
+    """原地重启当前进程（走框架统一的 reexec，Windows 含空格路径也能生效）。
 
     双进程模式下宿主进程不能自己 execv 成 main.py（会变成第二个核心进程），
     这种情况跳过重启，由核心进程处理。
@@ -296,8 +296,9 @@ def _restart_now(ctx, fw):
     except Exception as _exc:
         logger.debug('[_restart_now] 捕获异常后按降级路径继续: %s', _exc)
     try:
+        from framework.process_restart import build_restart_argv, reexec
         os.chdir(os.path.dirname(main_py))
-        os.execv(sys.executable, [sys.executable, main_py, *sys.argv[1:]])
+        reexec(build_restart_argv(main_py))
     except Exception as e:
         logger.error(f"[llm_load] 重启失败: {e}")
 

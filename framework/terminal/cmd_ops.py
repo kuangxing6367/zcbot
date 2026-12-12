@@ -59,12 +59,12 @@ def register(fw):
             except Exception as e:
                 print(f"框架重启失败: {e}", file=sys.stderr)
                 raise
-            # os.execv 用当前解释器原地重载唯一入口 startup.py（与 /api/restart 一致）
+            # 用当前解释器原地重载唯一入口 startup.py（与 /api/restart 一致）
             from framework.paths import code_root
-            python = sys.executable
+            from framework.process_restart import build_restart_argv, reexec
             entry = os.path.join(code_root(), 'startup.py')
             os.chdir(os.path.dirname(entry))
-            os.execv(python, [python, entry, *sys.argv[1:]])
+            reexec(build_restart_argv(entry))
 
         print("框架正在重启（1 秒后执行，当前会话将中断）...")
         threading.Thread(target=_do_restart, daemon=False, name="ops-restart").start()
