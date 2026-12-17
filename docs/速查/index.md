@@ -4,7 +4,7 @@
 
 人读文档请走 [指南](../指南/) / [接口](../接口/) / [进阶](../进阶/)；这一层的取舍是"密度优先"，不适合当教程。
 
-> 仓库根目录的 [`LLM.md`](https://gitee.com/liquanfeng123/zcbot/blob/main/LLM.md) 是按需加载入口，
+> 仓库根目录的 [`LLM.md`](https://github.com/kuangxing6367/zcbot/blob/main/LLM.md) 是按需加载入口，
 > 让 AI 助手先读它，再按需要拉取下面这几篇。
 
 | 文档 | 里面有什么 |

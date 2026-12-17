@@ -14,7 +14,7 @@ hero:
       link: /指南/快速开始
     - theme: alt
       text: GitHub
-      link: https://gitee.com/liquanfeng123/zcbot
+      link: https://github.com/kuangxing6367/zcbot
 
 features:
   - title: 一个平台，多种接入
@@ -61,11 +61,13 @@ features:
 ## 快速上手
 
 ```bash
-git clone https://gitee.com/liquanfeng123/zcbot.git
+git clone https://github.com/kuangxing6367/zcbot.git
 cd zcbot
 pip install -r requirements.txt
 python startup.py
 ```
+
+> 国内推荐用 Gitee 镜像（可能滞后，以 GitHub 为准）：`git clone https://gitee.com/liquanfeng123/zcbot.git`
 
 看到 `框架启动完成，等待消息...` 即启动成功。没装依赖也能跑：启动时会自动检测并补装缺失包。
 
@@ -129,7 +131,7 @@ python startup.py
 
 | 文档 | 内容 |
 | ---- | ---- |
-| [LLM 索引](https://gitee.com/liquanfeng123/zcbot/blob/main/LLM.md) | 按需加载入口，先读它（仓库根目录） |
+| [LLM 索引](https://github.com/kuangxing6367/zcbot/blob/main/LLM.md) | 按需加载入口，先读它（仓库根目录） |
 | [框架结构](速查/框架结构.md) | 目录、事件流水线、扩展点、服务名 |
 | [插件开发](速查/插件开发.md) | 最小模板、ctx 常用面、坑 |
 | [调试排错](速查/调试排错.md) | 跑测试、排查报错 |

@@ -57,8 +57,9 @@ export default defineConfig({
       { text: '进阶', link: '/进阶/', activeMatch: '/进阶/' },
       { text: '速查', link: '/速查/', activeMatch: '/速查/' },
       { text: '品牌标识', link: '/品牌/', activeMatch: '/品牌/' },
-      { text: '更新日志', link: 'https://gitee.com/liquanfeng123/zcbot/blob/main/CHANGELOG.md' },
-      { text: 'Gitee', link: 'https://gitee.com/liquanfeng123/zcbot' }
+      { text: '更新日志', link: 'https://github.com/kuangxing6367/zcbot/blob/main/CHANGELOG.md' },
+      { text: 'GitHub', link: 'https://github.com/kuangxing6367/zcbot' },
+      { text: 'Gitee（国内）', link: 'https://gitee.com/liquanfeng123/zcbot' }
     ],
 
     sidebar: {
@@ -155,7 +156,7 @@ export default defineConfig({
     outline: { label: '本页目录', level: [2, 3] },
 
     socialLinks: [
-      { icon: 'github', link: 'https://gitee.com/liquanfeng123/zcbot' }
+      { icon: 'github', link: 'https://github.com/kuangxing6367/zcbot' }
     ],
 
     search: {
