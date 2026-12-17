@@ -1,0 +1,42 @@
+name: Sync to Gitee
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同一时间只跑一次，避免并发推送互相顶掉
+concurrency:
+  group: sync-gitee
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Push main and tags to Gitee
+        env:
+          GITEE_USER: liquanfeng123
+          GITEE_REPO: liquanfeng123/zcbot
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GITEE_TOKEN:-}" ]; then
+            echo "::error::缺少 GITEE_TOKEN secret，无法同步 Gitee 镜像"
+            exit 1
+          fi
+          # 用 http.extraheader 传 Basic 认证：令牌不进 remote URL、不落 git 配置文件
+          AUTH="$(printf '%s:%s' "$GITEE_USER" "$GITEE_TOKEN" | base64 -w0)"
+          git remote add gitee "https://gitee.com/${GITEE_REPO}.git"
+          git -c "http.extraheader=Authorization: Basic ${AUTH}" push gitee HEAD:refs/heads/main
+          git -c "http.extraheader=Authorization: Basic ${AUTH}" push gitee --tags
