@@ -16,7 +16,7 @@ def read_version():
 
 
 def print_usage():
-    print("""ZCBOT 用法（启动入口统一为 startup.py，main.py 仅作兼容 shim）：
+    print("""Zero Creat Bot（零点创造，简称 zcbot）用法（启动入口统一为 startup.py，main.py 仅作兼容 shim）：
   python startup.py [config.yaml] 启动 bot（缺省用 config.yaml；不存在则自动生成）
   python startup.py code          打开 AI 智能体界面（不启动 bot，需要 textual）
   python startup.py attach        接入运行中的 bot 调试控制台（无需 TTY / 无需重启）

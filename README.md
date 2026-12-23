@@ -1,8 +1,8 @@
 <div align="center">
 
-# ZCBOT
+# Zero Creat Bot
 
-**通用化 IM 平台 —— 协议无关的事件驱动机器人框架**
+**零点创造（简称 zcbot）· 通用化 IM 平台 —— 协议无关的事件驱动机器人框架**
 
 内核极简 · 扩展点契约 · 官方插件集 · 业务写在自己的插件里
 
@@ -11,7 +11,7 @@
 [![PyPI](https://img.shields.io/badge/PyPI-zcbot-3775A9?logo=pypi&logoColor=white)](https://pypi.org/project/zcbot/)
 [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-green)](#开源协议)
-[![Release](https://img.shields.io/badge/release-v1.28.24-orange)](https://github.com/kuangxing6367/zcbot/releases)
+[![Release](https://img.shields.io/badge/release-v1.28.28-orange)](https://github.com/kuangxing6367/zcbot/releases)
 
 <br>
 
@@ -25,7 +25,7 @@
 
 ---
 
-ZCBOT 是一个**不绑定任何聊天协议**的机器人框架。内核只负责事件分发、插件加载、权限与持久化；协议接入端、Web 后台、多轮会话、定时任务、LLM 能力全部是可选插件。换一个接入端就能接入另一种 IM，也可以不接任何平台，只跑定时任务或接收 HTTP 事件。
+Zero Creat Bot（零点创造，简称 zcbot）是一个**不绑定任何聊天协议**的机器人框架。内核只负责事件分发、插件加载、权限与持久化；协议接入端、Web 后台、多轮会话、定时任务、LLM 能力全部是可选插件。换一个接入端就能接入另一种 IM，也可以不接任何平台，只跑定时任务或接收 HTTP 事件。
 
 它把"能跑"做成"能长期稳定地跑"——单实例锁、崩溃守卫、安全模式、平台化依赖诊断、Web 后台安全提醒，都是为生产部署兜底，而不是只给你一套脚手架。
 

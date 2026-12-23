@@ -1,4 +1,4 @@
-# ZCBOT 事件驱动 IM 平台
+# Zero Creat Bot（零点创造，简称 zcbot）事件驱动 IM 平台
 
 #                    _ooOoo_
 #                   o8888888o

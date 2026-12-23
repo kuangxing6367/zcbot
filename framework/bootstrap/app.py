@@ -48,6 +48,12 @@ def _emit_startup_environment(config_path=None, config=None):
     # 横幅输出与特权探查必须各自降级：横幅探测/打印失败不能连带吞掉唯一的特权告警。
     if framework_cfg.get('startup_info', True):
         try:
+            from framework.banner import print_banner
+
+            print_banner()
+        except Exception as exc:
+            logger.debug('[amain] 品牌横幅输出失败: %s', exc)
+        try:
             info = env.snapshot(config=cfg)
             block = env.format_block(info)
             logger.info('%s', block)
