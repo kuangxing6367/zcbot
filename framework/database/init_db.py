@@ -35,20 +35,89 @@ def _generate_initial_admin_password():
             return password
 
 
-def _initial_admin_password():
-    """返回 (首次初始化密码, 是否来自环境变量)。
+_USERNAME_RE = re.compile(r'^[A-Za-z0-9_.-]{1,32}$')
 
-    自托管可通过 ``ZCBOT_INITIAL_ADMIN_PASSWORD`` 预设强密码（如容器编排场景，
-    免去翻日志）；公开弱口令 admin123 与过短口令一律忽略，回退到随机生成。
+
+def _valid_admin_username(name):
+    """管理员用户名白名单：字母/数字/下划线/点/连字符，1~32 字符。"""
+    return bool(name and _USERNAME_RE.fullmatch(name))
+
+
+def _interactive_admin_credentials():
+    """交互终端下的首次管理员账号密码引导。
+
+    仅在 stdin/stdout 均为 TTY 且未显式禁用时启用；用户放弃、弱口令反复失败或
+    EOF/Ctrl+C 时返回 None，由调用方回退到随机生成。返回 (username, password)。
+    """
+    import getpass
+    import sys
+
+    if os.environ.get('ZCBOT_NO_INTERACTIVE_SETUP') == '1':
+        return None
+    stdin, stdout = sys.stdin, sys.stdout
+    if not (stdin and stdout and getattr(stdin, 'isatty', None)
+            and stdin.isatty() and getattr(stdout, 'isatty', None) and stdout.isatty()):
+        return None
+
+    print('')
+    print('================ 首次启动引导 ================')
+    print('Zero Creat Bot（零点创造，简称 zcbot）需要设置 Web 管理后台的管理员账号。')
+    print('密码将加密入库，重启后保持不变；非交互终端会自动生成随机密码并打印到日志。')
+    print('============================================')
+    try:
+        raw_user = input('管理员用户名 [admin]: ').strip()
+        username = raw_user or 'admin'
+        if not _valid_admin_username(username):
+            print('用户名仅允许字母/数字/下划线/点/连字符（1~32 位），已回退为 admin。')
+            username = 'admin'
+        for _ in range(3):
+            password = getpass.getpass('设置管理员密码（至少 8 位，勿用 admin123）: ')
+            if len(password) < 8 or password == 'admin123':
+                print('密码需至少 8 位且不能为 admin123，请重试。')
+                continue
+            confirm = getpass.getpass('再次确认密码: ')
+            if password != confirm:
+                print('两次输入不一致，请重试。')
+                continue
+            print('管理员账号已设置：%s（密码已加密入库，请妥善保管）' % username)
+            return username, password
+        print('多次输入无效，改用自动生成随机密码。')
+    except (EOFError, KeyboardInterrupt):
+        print('\n已取消交互设置，改用自动生成随机密码。')
+    return None
+
+
+def _initial_admin_credentials():
+    """返回 (首次初始化用户名, 密码, 来源)，来源 ∈ {'env', 'interactive', 'random'}。
+
+    决策顺序：
+      1. 环境变量 ZCBOT_INITIAL_ADMIN_PASSWORD（配 ZCBOT_INITIAL_ADMIN_USERNAME）
+         —— 容器编排/自动化预设，最高优先级；
+      2. 交互终端引导 —— 用户自己设定账号密码，重启不会丢；
+      3. 随机强密码 —— 非交互且无预设时的兜底，明文打印到启动日志。
+
+    公开弱口令 admin123 与过短口令一律忽略。
     """
     env_pw = os.environ.get('ZCBOT_INITIAL_ADMIN_PASSWORD')
     if env_pw and len(env_pw) >= 8 and env_pw != 'admin123':
-        return env_pw, True
-    return _generate_initial_admin_password(), False
+        env_user = (os.environ.get('ZCBOT_INITIAL_ADMIN_USERNAME') or 'admin').strip()
+        if not _valid_admin_username(env_user):
+            env_user = 'admin'
+        return env_user, env_pw, 'env'
+    interactive = _interactive_admin_credentials()
+    if interactive is not None:
+        return interactive[0], interactive[1], 'interactive'
+    return 'admin', _generate_initial_admin_password(), 'random'
 
 
-def _replace_admin_seed(stmt, password):
-    """把 init.sql 中 admin 种子的固定哈希替换为随机密码的 bcrypt 哈希。
+def _initial_admin_password():
+    """兼容包装：返回 (首次初始化密码, 是否来自环境变量)。"""
+    _, password, source = _initial_admin_credentials()
+    return password, source == 'env'
+
+
+def _replace_admin_seed(stmt, password, username='admin'):
+    """把 init.sql 中 admin 种子的固定哈希（及可选用户名）替换为指定凭据的 bcrypt 哈希。
 
     返回 (新 SQL, 明文密码)；无法识别种子结构时返回 (None, None)，调用方应
     跳过该种子而不是把已知弱口令写回库。
@@ -59,6 +128,8 @@ def _replace_admin_seed(stmt, password):
         return None, None
     hashed = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(12)).decode('utf-8')
     new_stmt = stmt.replace(_LEGACY_ADMIN_HASH, hashed, 1)
+    if username != 'admin':
+        new_stmt = new_stmt.replace("'admin'", "'" + username + "'", 1)
     return new_stmt, password
 
 # 框架核心表清单（严格等于 sql/init.sql 会建出的表）。
@@ -264,10 +335,10 @@ def _apply_init_sql(database, transform=None, label="建表", exec_fn=None,
                     "跳过默认管理员种子：本次属于运行期补表，不能把已知默认口令"
                     "重新写回库。请通过 CLI 或 WebUI 重置管理员密码后再登录。")
                 continue
-            # 首次初始化也不落已知弱口令：就地换成随机强密码（或环境变量预设的强密码），
+            # 首次初始化也不落已知弱口令：就地换成交互设置/环境变量预设/随机强密码，
             # 保证「新装能登录」与「禁用公开默认口令」同时成立。
-            password, from_env = _initial_admin_password()
-            replaced, password = _replace_admin_seed(stmt, password)
+            username, password, source = _initial_admin_credentials()
+            replaced, password = _replace_admin_seed(stmt, password, username=username)
             if replaced is None:
                 logger.error("未识别默认管理员种子结构，跳过播种以避免写入已知默认口令")
                 failed.append(('admin_users', '未识别默认管理员种子结构'))
@@ -275,10 +346,14 @@ def _apply_init_sql(database, transform=None, label="建表", exec_fn=None,
             stmt = replaced
             try:
                 database.initial_admin_password = password
+                database.initial_admin_username = username
+                database.initial_admin_password_source = source
             except Exception:
                 pass
-            if from_env:
-                logger.info("首次初始化已按 ZCBOT_INITIAL_ADMIN_PASSWORD 设置管理员密码")
+            if source == 'env':
+                logger.info("首次初始化已按 ZCBOT_INITIAL_ADMIN_PASSWORD 设置管理员账号：%s", username)
+            elif source == 'interactive':
+                logger.info("首次初始化已按交互引导设置管理员账号：%s（密码已加密入库）", username)
             else:
                 logger.warning(
                     "首次初始化已生成随机管理员密码：admin / %s "
