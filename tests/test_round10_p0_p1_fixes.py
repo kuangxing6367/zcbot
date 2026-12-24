@@ -162,7 +162,7 @@ def test_concurrent_login_never_returns_overwritten_token(env, monkeypatch):
 
     def login():
         client = env['app'].test_client()
-        r = client.post('/api/login', json={'username': 'admin', 'password': 'admin123'})
+        r = client.post('/api/login', json={'username': 'admin', 'password': 'TestPass9!x'})
         body = r.get_json() or {}
         return r.status_code, (body.get('data') or {}).get('token'), body.get('code')
 
@@ -208,7 +208,7 @@ def test_concurrent_login_atomic_claim_always_exactly_one_wins(env, monkeypatch)
 
     def login():
         client = env['app'].test_client()
-        r = client.post('/api/login', json={'username': 'admin', 'password': 'admin123'})
+        r = client.post('/api/login', json={'username': 'admin', 'password': 'TestPass9!x'})
         body = r.get_json() or {}
         return r.status_code, body.get('code'), (body.get('data') or {}).get('token')
 

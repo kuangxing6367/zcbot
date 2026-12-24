@@ -72,7 +72,7 @@ def _auth(token):
 
 
 def _token(env):
-    r = env['client'].post('/api/login', json={'username': 'admin', 'password': 'admin123'})
+    r = env['client'].post('/api/login', json={'username': 'admin', 'password': 'TestPass9!x'})
     assert r.status_code == 200, r.get_data(as_text=True)[:200]
     token = (r.get_json().get('data') or {}).get('token')
     assert token, '登录未返回 token'

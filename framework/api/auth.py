@@ -149,6 +149,7 @@ def register(ctx):
                 'role': 'super',
                 'default_password': False,
                 'emergency': True,
+                'source': 'file',
             }
         })
         _sync_token_cookie(resp, token)
@@ -222,6 +223,12 @@ def register(ctx):
             if fallback is not None:
                 return fallback
             return jsonify({'code': 500, 'msg': '密码验证失败'}), 500
+
+        # 默认口令属于已知弱口令：数据库来源也不允许继续放行（应急文件来源单独禁止设置）。
+        if _is_default_password(row['password_hash']):
+            audit_log(row['id'], username, 'login', result='failure',
+                      error_message='默认口令被拒绝')
+            return jsonify({'code': 403, 'msg': '默认密码 admin123 已被禁止登录，请先通过应急管理员或重置流程修改密码'}), 403
 
         # 登录成功，清除失败计数并解除弱证据软封禁（能登录即证明是真人，不必继续拦）
         _clear_login_failures(client_ip)

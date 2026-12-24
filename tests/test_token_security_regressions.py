@@ -87,7 +87,7 @@ def env(tmp_path):
     _teardown(e)
 
 
-def _login(client, username='admin', password='admin123'):
+def _login(client, username='admin', password='TestPass9!x'):
     r = client.post('/api/login', json={'username': username, 'password': password})
     assert r.status_code == 200, r.get_json()
     return r.get_json()['data']['token']
@@ -132,7 +132,7 @@ def test_change_password_invalidates_old_token(env):
     token = _login(c)
 
     r = c.post('/api/change_password',
-               json={'old_password': 'admin123', 'new_password': 'newpass123'},
+               json={'old_password': 'TestPass9!x', 'new_password': 'newpass123'},
                headers=_auth(token))
     assert r.status_code == 200, r.get_json()
 

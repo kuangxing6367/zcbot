@@ -140,7 +140,7 @@ def _auto_create_tables(database, context=None):
                 id          INTEGER PRIMARY KEY AUTOINCREMENT,
                 name        VARCHAR(100) NOT NULL,
                 description VARCHAR(255),
-                nodes       TEXT         NOT NULL DEFAULT '[]',
+                nodes       TEXT         NOT NULL,
                 enabled     INTEGER      DEFAULT 1,
                 is_default  INTEGER      DEFAULT 0,
                 created_at  VARCHAR(32),
@@ -167,7 +167,7 @@ def _auto_create_tables(database, context=None):
                 seg_type    VARCHAR(40)  NOT NULL,
                 user_id     VARCHAR(64)  NOT NULL DEFAULT '',
                 group_id    VARCHAR(64)  NOT NULL DEFAULT '',
-                detail      TEXT         NOT NULL DEFAULT '',
+                detail      TEXT         NOT NULL,
                 created_at  VARCHAR(32)
             )
         """,
@@ -179,7 +179,7 @@ def _auto_create_tables(database, context=None):
                 direction   VARCHAR(8)   NOT NULL DEFAULT 'in',
                 sender      VARCHAR(64)  NOT NULL DEFAULT '',
                 peer_id     VARCHAR(64)  NOT NULL DEFAULT '',
-                content     TEXT         NOT NULL DEFAULT '',
+                content     TEXT         NOT NULL,
                 created_at  VARCHAR(32)
             )
         """,

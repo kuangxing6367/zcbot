@@ -128,7 +128,7 @@ def test_authenticated_admin_unknown_api_is_benign(env):
     """已登录管理员访问不存在的接口 → 普通 404，计良性，不封。"""
     _clean(env)
     c, hp = env['client'], env['hp']
-    r = c.post('/api/login', json={'username': 'admin', 'password': 'admin123'})
+    r = c.post('/api/login', json={'username': 'admin', 'password': 'TestPass9!x'})
     assert r.status_code == 200, r.get_data(as_text=True)[:200]
     token = (r.get_json().get('data') or {}).get('token')
     assert token, '登录未返回 token'

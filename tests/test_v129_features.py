@@ -33,7 +33,7 @@ def env():
             "core_plugins:\n  onebot_adapter: false\n  webui: false\n"
         )
     fw = Framework(config_path=cfg, role='standard')
-    pw = bcrypt.hashpw(b'admin123', bcrypt.gensalt(12)).decode('utf-8')
+    pw = bcrypt.hashpw(b'TestPass9!x', bcrypt.gensalt(12)).decode('utf-8')
     fw.db.execute(
         "INSERT INTO admin_users (username, password_hash, role, is_active) "
         "VALUES (%s, %s, 'admin', 1)", ('normaladmin', pw))
@@ -47,7 +47,7 @@ def env():
     shutil.rmtree(tmp, ignore_errors=True)
 
 
-def _login(c, u='admin', p='admin123'):
+def _login(c, u='admin', p='TestPass9!x'):
     r = c.post('/api/login', json={'username': u, 'password': p})
     if r.status_code == 200:
         return r.get_json().get('data', {}).get('token')
@@ -71,7 +71,7 @@ def test_admin_update_and_password_reset(env):
     r = c.put(f'/api/admins/{rid}', json={'username': 'renamed', 'role': 'admin',
                                           'is_active': False}, headers=h)
     assert r.status_code == 200, r.get_json()
-    assert c.post('/api/login', json={'username': 'renamed', 'password': 'admin123'}).status_code != 200
+    assert c.post('/api/login', json={'username': 'renamed', 'password': 'TestPass9!x'}).status_code != 200
 
     r = c.post(f'/api/admins/{rid}/password', json={'password': 'newpass123'}, headers=h)
     assert r.status_code == 200, r.get_json()

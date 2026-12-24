@@ -85,10 +85,18 @@ def _break_db(monkeypatch, fw):
 
 
 def test_normal_login_unaffected(env):
-    r = env['client'].post('/api/login', json={'username': 'admin', 'password': 'admin123'})
+    # E3: 默认口令 admin123 被 DB 来源拒绝；先把管理员改成非默认口令，再验证正常登录链路。
+    import bcrypt
+    new_hash = bcrypt.hashpw(b'TestPass9!x', bcrypt.gensalt(12)).decode('utf-8')
+    env['fw'].db.execute(
+        "UPDATE admin_users SET password_hash=%s WHERE username=%s",
+        (new_hash, 'admin'))
+    r = env['client'].post('/api/login', json={'username': 'admin', 'password': 'TestPass9!x'})
     assert r.status_code == 200, r.get_json()
     token = r.get_json()['data']['token']
-    assert not r.get_json()['data'].get('emergency')
+    data = r.get_json()['data']
+    assert not data.get('emergency')
+    assert data.get('source') != 'file'
     me = env['client'].get('/api/me', headers=_auth(token))
     assert me.status_code == 200
     assert not me.get_json()['data'].get('emergency')
@@ -114,6 +122,7 @@ def test_emergency_login_ok_and_token_survives_db_broken(env, monkeypatch):
     data = r.get_json()['data']
     assert data['emergency'] is True
     assert data['role'] == 'super'
+    assert data['source'] == 'file'
     token = data['token']
 
     # 后续请求用应急 token；_verify_token 必须不查库即可放行
@@ -128,8 +137,10 @@ def test_file_admin_fallback_after_db_password_failure(env):
     r = env['client'].post('/api/login', json={
         'username': 'admin', 'password': 'file-only-pass'})
     assert r.status_code == 200, r.get_json()
-    assert r.get_json()['data']['emergency'] is True
-    assert r.get_json()['data']['username'] == 'admin'
+    data = r.get_json()['data']
+    assert data['emergency'] is True
+    assert data['username'] == 'admin'
+    assert data['source'] == 'file'
 
 
 def test_file_admin_login_after_admin_table_dropped(env):
@@ -148,6 +159,7 @@ def test_file_admin_login_after_admin_table_dropped(env):
     data = r.get_json()['data']
     assert data['username'] == 'ops'
     assert data['role'] == 'super'
+    assert data['source'] == 'file'
     token = data['token']
 
     me = env['client'].get('/api/me', headers=_auth(token))
@@ -163,7 +175,7 @@ def test_forged_emergency_token_rejected_even_if_db_ok(env):
 def test_non_emergency_user_rejected_when_db_broken(env, monkeypatch):
     _break_db(monkeypatch, env['fw'])
     r = env['client'].post('/api/login', json={
-        'username': 'admin', 'password': 'admin123'})
+        'username': 'admin', 'password': 'TestPass9!x'})
     assert r.status_code == 500
     assert r.get_json().get('code') == 500
 

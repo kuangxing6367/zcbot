@@ -53,7 +53,7 @@ def env():
             "  scheduler: false\n  image_renderer: false\n"
         )
     fw = Framework(config_path=cfg, role='standard')
-    pw = bcrypt.hashpw(b'admin123', bcrypt.gensalt(12)).decode('utf-8')
+    pw = bcrypt.hashpw(b'TestPass9!x', bcrypt.gensalt(12)).decode('utf-8')
     # 框架初始化会建默认 admin，这里只把密码统一成测试口令（不重复插入）
     try:
         fw.db.execute(
@@ -85,7 +85,7 @@ def env():
 
 
 def _token(client):
-    r = client.post('/api/login', json={'username': 'admin', 'password': 'admin123'})
+    r = client.post('/api/login', json={'username': 'admin', 'password': 'TestPass9!x'})
     assert r.status_code == 200, r.data[:200]
     return r.get_json()['data']['token']
 

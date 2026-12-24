@@ -32,6 +32,8 @@ CONFIG_NAME = 'admin_emergency.yaml'
 AUDIT_NAME = 'emergency_admin.log'
 TOKEN_PREFIX = 'eme1.'
 DEFAULT_TTL = 86400
+# 与 WebUI 默认管理员初始口令保持一致：应急通道也必须拒绝这个已公开的弱口令。
+DEFAULT_PASSWORD = 'admin123'
 
 __all__ = [
     'AUDIT_NAME',
@@ -80,6 +82,11 @@ def load_config(base=None):
     return _load(config_path(base))
 
 
+def _reject_default_password(password):
+    if str(password or '') == DEFAULT_PASSWORD:
+        raise ValueError('不允许把默认口令 admin123 设为应急管理员密码，请使用强密码')
+
+
 def _write(path, cfg):
     directory = os.path.dirname(os.path.abspath(path))
     os.makedirs(directory, exist_ok=True)
@@ -87,6 +94,9 @@ def _write(path, cfg):
     with open(tmp, 'w', encoding='utf-8', newline='') as f:
         _yaml().safe_dump(cfg, f, allow_unicode=True, sort_keys=False)
     os.replace(tmp, path)
+    if os.name == 'nt':
+        logger.debug('Windows 平台跳过应急管理员配置 chmod(0600): %s', path)
+        return
     try:
         os.chmod(path, 0o600)
     except OSError as e:
@@ -184,6 +194,7 @@ def add_admin(username, password, role='super', base=None):
     name = str(username or '').strip()
     if not name or not password:
         raise ValueError('用户名和密码不能为空')
+    _reject_default_password(password)
     cfg = _load(config_path(base)) or {}
     if not cfg:
         cfg, _ = _fresh_config()

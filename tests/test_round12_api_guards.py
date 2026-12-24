@@ -73,7 +73,7 @@ def env(tmp_path):
 
     fw = Framework(config_path=cfg, role='standard')
     _set_security(fw)
-    pw = bcrypt.hashpw(b'admin123', bcrypt.gensalt(12)).decode('utf-8')
+    pw = bcrypt.hashpw(b'TestPass9!x', bcrypt.gensalt(12)).decode('utf-8')
     fw.db.execute(
         "INSERT INTO admin_users (username, password_hash, role, is_active) "
         "VALUES (%s, %s, 'admin', 1)", ('round12admin', pw),
@@ -94,10 +94,10 @@ def env(tmp_path):
     admin_client = app.test_client()
     super_client = app.test_client()
     r = admin_client.post('/api/login', json={
-        'username': 'round12admin', 'password': 'admin123'})
+        'username': 'round12admin', 'password': 'TestPass9!x'})
     normal_token = (r.get_json() or {}).get('data', {}).get('token')
     r = super_client.post('/api/login', json={
-        'username': 'admin', 'password': 'admin123'})
+        'username': 'admin', 'password': 'TestPass9!x'})
     super_token = (r.get_json() or {}).get('data', {}).get('token')
     assert normal_token and super_token, '登录失败，用例无法验证鉴权行为'
     admin_client.environ_base['HTTP_AUTHORIZATION'] = 'Bearer ' + normal_token

@@ -209,10 +209,12 @@ def snapshot(config: dict | None = None) -> dict:
     """
     info = python_runtime()
     kind = env_kind()
+    container = container_kind()
     info.update({
         'env': kind,
+        'env_kind': kind,
         'env_detail': env_hint(kind),
-        'container': container_kind(),
+        'container': container,
         'os': platform.system() or _UNKNOWN,
         'kernel': platform.release() or _UNKNOWN,
         'machine': platform.machine() or _UNKNOWN,
@@ -260,6 +262,8 @@ def snapshot(config: dict | None = None) -> dict:
         info['disk_free'] = None
         info['disk_total'] = None
         info['disk_target'] = target
+    info['in_venv'] = sys.prefix != getattr(sys, 'base_prefix', sys.prefix)
+    info['in_docker'] = container == 'docker'
     return info
 
 

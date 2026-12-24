@@ -300,7 +300,7 @@ def web_env():
             "  scheduler: false\n  image_renderer: false\n"
         )
     fw = Framework(config_path=cfg, role='standard')
-    pw = bcrypt.hashpw(b'admin123', bcrypt.gensalt(12)).decode('utf-8')
+    pw = bcrypt.hashpw(b'TestPass9!x', bcrypt.gensalt(12)).decode('utf-8')
     try:
         fw.db.execute(
             "INSERT INTO admin_users (username, password_hash, role, is_active) "
@@ -321,7 +321,7 @@ def web_env():
     shutil.rmtree(tmp, ignore_errors=True)
 
 
-def _login(client, username='admin', password='admin123'):
+def _login(client, username='admin', password='TestPass9!x'):
     r = client.post('/api/login', json={'username': username, 'password': password})
     return r.get_json().get('data', {}).get('token') if r.status_code == 200 else None
 

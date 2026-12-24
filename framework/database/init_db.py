@@ -17,8 +17,49 @@
 import logging
 import os
 import re
+import secrets
 
 logger = logging.getLogger('zcbot')
+
+# init.sql / init_mysql55.sql 中的默认管理员种子哈希（对应公开弱口令 admin123）。
+# 首次初始化不会把这个哈希写进库，而是就地替换为随机强密码；此常量仅用于识别
+# 并替换种子语句，以及兼容历史部署里仍在使用该哈希的账号。
+_LEGACY_ADMIN_HASH = '$2b$12$YsniVDvsFqQU0ENEUQNVhuVqpbr/e03SBWLSEcaUFkmeQzOaMujpq'
+
+
+def _generate_initial_admin_password():
+    """生成首次初始化的随机强密码（96 bit 熵，不含 SQL 引号/反斜杠）。"""
+    while True:
+        password = secrets.token_urlsafe(12)
+        if password != 'admin123':
+            return password
+
+
+def _initial_admin_password():
+    """返回 (首次初始化密码, 是否来自环境变量)。
+
+    自托管可通过 ``ZCBOT_INITIAL_ADMIN_PASSWORD`` 预设强密码（如容器编排场景，
+    免去翻日志）；公开弱口令 admin123 与过短口令一律忽略，回退到随机生成。
+    """
+    env_pw = os.environ.get('ZCBOT_INITIAL_ADMIN_PASSWORD')
+    if env_pw and len(env_pw) >= 8 and env_pw != 'admin123':
+        return env_pw, True
+    return _generate_initial_admin_password(), False
+
+
+def _replace_admin_seed(stmt, password):
+    """把 init.sql 中 admin 种子的固定哈希替换为随机密码的 bcrypt 哈希。
+
+    返回 (新 SQL, 明文密码)；无法识别种子结构时返回 (None, None)，调用方应
+    跳过该种子而不是把已知弱口令写回库。
+    """
+    import bcrypt
+
+    if _LEGACY_ADMIN_HASH not in stmt:
+        return None, None
+    hashed = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(12)).decode('utf-8')
+    new_stmt = stmt.replace(_LEGACY_ADMIN_HASH, hashed, 1)
+    return new_stmt, password
 
 # 框架核心表清单（严格等于 sql/init.sql 会建出的表）。
 #
@@ -217,11 +258,32 @@ def _apply_init_sql(database, transform=None, label="建表", exec_fn=None,
         target = _dml_target_table(stmt)
         if target is not None and target not in created:
             continue
-        if target == 'admin_users' and not seed_credentials:
-            logger.warning(
-                "跳过默认管理员种子：本次属于运行期补表，不能把已知默认口令"
-                "重新写回库。请通过 CLI 或 WebUI 重置管理员密码后再登录。")
-            continue
+        if target == 'admin_users':
+            if not seed_credentials:
+                logger.warning(
+                    "跳过默认管理员种子：本次属于运行期补表，不能把已知默认口令"
+                    "重新写回库。请通过 CLI 或 WebUI 重置管理员密码后再登录。")
+                continue
+            # 首次初始化也不落已知弱口令：就地换成随机强密码（或环境变量预设的强密码），
+            # 保证「新装能登录」与「禁用公开默认口令」同时成立。
+            password, from_env = _initial_admin_password()
+            replaced, password = _replace_admin_seed(stmt, password)
+            if replaced is None:
+                logger.error("未识别默认管理员种子结构，跳过播种以避免写入已知默认口令")
+                failed.append(('admin_users', '未识别默认管理员种子结构'))
+                continue
+            stmt = replaced
+            try:
+                database.initial_admin_password = password
+            except Exception:
+                pass
+            if from_env:
+                logger.info("首次初始化已按 ZCBOT_INITIAL_ADMIN_PASSWORD 设置管理员密码")
+            else:
+                logger.warning(
+                    "首次初始化已生成随机管理员密码：admin / %s "
+                    "（仅显示一次，请登录后立即修改；忘记密码可执行 "
+                    "python -m framework.api.emergency_admin --reset 重置）。", password)
         sql = transform(stmt) if transform else stmt
         try:
             run(sql)

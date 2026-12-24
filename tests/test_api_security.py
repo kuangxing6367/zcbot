@@ -22,7 +22,7 @@ normalize_level(False) 得不到合法档位会回落为默认 medium（仍静�
 
 实现说明：用真实 Framework（SQLite，全新临时库，core_plugins 全关）初始化，
 仅 Framework() 不 start()，避免拉起网络/等待线程（CI 友好）；init_db 在建表时
-会插入默认 admin/super 账号（admin/admin123），本测试再插入一个普通管理员与一个
+会插入默认 admin/super 账号（admin/TestPass9!x），本测试再插入一个普通管理员与一个
 被禁用管理员用于对比。create_web_app(fw) 构建完整 Flask 路由后用 test_client 发请求。
 
 运行：pytest tests/test_api_security.py  （或 python tests/test_api_security.py）
@@ -72,7 +72,7 @@ def env():
     fw = Framework(config_path=cfg, role='standard')
     # 仅初始化，不 start()，避免拉起网络/等待线程（CI 友好）
 
-    pw = bcrypt.hashpw(b'admin123', bcrypt.gensalt(12)).decode('utf-8')
+    pw = bcrypt.hashpw(b'TestPass9!x', bcrypt.gensalt(12)).decode('utf-8')
     for uname, active in (('normaladmin', 1), ('disabledadmin', 0)):
         try:
             fw.db.execute(
@@ -118,8 +118,8 @@ def test_auth_required_without_token(env):
 
 def test_sensitive_tables_hidden_for_normal_admin(env):
     c = env['client']
-    super_token = _login(c, 'admin', 'admin123')
-    normal_token = _login(c, 'normaladmin', 'admin123')
+    super_token = _login(c, 'admin', 'TestPass9!x')
+    normal_token = _login(c, 'normaladmin', 'TestPass9!x')
     assert super_token and normal_token
 
     r_super = c.get('/api/db/tables', headers={'Authorization': f'Bearer {super_token}'})
@@ -135,8 +135,8 @@ def test_sensitive_tables_hidden_for_normal_admin(env):
 
 def test_sensitive_table_schema_403_for_normal_admin(env):
     c = env['client']
-    super_token = _login(c, 'admin', 'admin123')
-    normal_token = _login(c, 'normaladmin', 'admin123')
+    super_token = _login(c, 'admin', 'TestPass9!x')
+    normal_token = _login(c, 'normaladmin', 'TestPass9!x')
 
     r = c.get('/api/db/tables/admin_users/schema',
               headers={'Authorization': f'Bearer {normal_token}'})
@@ -148,8 +148,8 @@ def test_sensitive_table_schema_403_for_normal_admin(env):
 
 def test_sensitive_table_rows_403_for_normal_admin(env):
     c = env['client']
-    super_token = _login(c, 'admin', 'admin123')
-    normal_token = _login(c, 'normaladmin', 'admin123')
+    super_token = _login(c, 'admin', 'TestPass9!x')
+    normal_token = _login(c, 'normaladmin', 'TestPass9!x')
 
     r = c.get('/api/db/tables/api_tokens/rows',
               headers={'Authorization': f'Bearer {normal_token}'})
@@ -166,19 +166,19 @@ def test_login_message_uniform(env):
     assert r.status_code == 401
     assert r.get_json()['msg'] == '用户名或密码错误'
     # 禁用账号（文案一致，防枚举）
-    r = c.post('/api/login', json={'username': 'disabledadmin', 'password': 'admin123'})
+    r = c.post('/api/login', json={'username': 'disabledadmin', 'password': 'TestPass9!x'})
     assert r.status_code == 401
     assert r.get_json()['msg'] == '用户名或密码错误'
     # 正确凭证
-    r = c.post('/api/login', json={'username': 'admin', 'password': 'admin123'})
+    r = c.post('/api/login', json={'username': 'admin', 'password': 'TestPass9!x'})
     assert r.status_code == 200
     assert len(r.get_json()['data']['token']) == 2048
 
 
 def test_super_only_endpoints(env):
     c = env['client']
-    super_token = _login(c, 'admin', 'admin123')
-    normal_token = _login(c, 'normaladmin', 'admin123')
+    super_token = _login(c, 'admin', 'TestPass9!x')
+    normal_token = _login(c, 'normaladmin', 'TestPass9!x')
 
     # 高危只读接口：普通管理员 403，super 200
     r = c.get('/api/security/blacklist',
@@ -200,8 +200,8 @@ def test_super_only_endpoints(env):
 
 def test_db_file_download_blocked_for_normal_admin(env):
     c = env['client']
-    super_token = _login(c, 'admin', 'admin123')
-    normal_token = _login(c, 'normaladmin', 'admin123')
+    super_token = _login(c, 'admin', 'TestPass9!x')
+    normal_token = _login(c, 'normaladmin', 'TestPass9!x')
 
     target = os.path.join(ROOT, '_sec_dl_tmp.db')
     responses = []
@@ -238,8 +238,8 @@ def test_db_file_download_blocked_for_normal_admin(env):
 def test_audit_logs_requires_super(env):
     """审计日志只给 super：普通管理员登录后可访问其它接口，但读不到审计表。"""
     c = env['client']
-    super_token = _login(c, 'admin', 'admin123')
-    normal_token = _login(c, 'normaladmin', 'admin123')
+    super_token = _login(c, 'admin', 'TestPass9!x')
+    normal_token = _login(c, 'normaladmin', 'TestPass9!x')
     assert super_token and normal_token
 
     assert c.get('/api/audit_logs').status_code in (401, 403)
@@ -255,8 +255,8 @@ def test_audit_logs_requires_super(env):
 def test_audit_table_hidden_from_normal_admin(env):
     """审计表与 admin_users / api_tokens 同级：普通管理员连表名都看不到。"""
     c = env['client']
-    super_token = _login(c, 'admin', 'admin123')
-    normal_token = _login(c, 'normaladmin', 'admin123')
+    super_token = _login(c, 'admin', 'TestPass9!x')
+    normal_token = _login(c, 'normaladmin', 'TestPass9!x')
 
     names_super = {t['name'] for t in c.get(
         '/api/db/tables', headers={'Authorization': f'Bearer {super_token}'}
@@ -275,7 +275,7 @@ def test_audit_table_hidden_from_normal_admin(env):
 def test_audit_table_cannot_be_changed_by_raw_sql(env):
     """即使是 super，raw SQL 也不能删改或插入审计记录。"""
     c = env['client']
-    token = _login(c, 'admin', 'admin123')
+    token = _login(c, 'admin', 'TestPass9!x')
     hdr = {'Authorization': f'Bearer {token}'}
     for sql in (
         'DELETE FROM audit_logs',

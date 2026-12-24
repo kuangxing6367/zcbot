@@ -48,7 +48,7 @@ def env():
     fw = Framework(config_path=cfg, role='standard')
     app = create_web_app(fw)
     client = app.test_client()
-    r = client.post('/api/login', json={'username': 'admin', 'password': 'admin123'})
+    r = client.post('/api/login', json={'username': 'admin', 'password': 'TestPass9!x'})
     token = (r.get_json() or {}).get('data', {}).get('token')
     assert token, '默认管理员登录失败，后续用例无法验证鉴权行为'
     client.environ_base['HTTP_AUTHORIZATION'] = 'Bearer ' + token

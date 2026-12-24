@@ -187,8 +187,12 @@ def test_runtime_stats_shares_health():
     """WebUI 运行状态页与 /readyz 同源：/api/runtime/stats 必须带健康快照"""
     fw, app = _build(started=True)
     c = app.test_client()
-    # 该端点需要管理员登录（默认账号由框架初始化写入）
-    login = c.post('/api/login', json={'username': 'admin', 'password': 'admin123'})
+    # 该端点需要管理员登录；E3 禁止默认口令 admin123，测试里先改成非默认口令。
+    import bcrypt as _bcrypt
+    _new_hash = _bcrypt.hashpw(b'TestPass9!x', _bcrypt.gensalt(12)).decode('utf-8')
+    fw.db.execute("UPDATE admin_users SET password_hash=%s WHERE username=%s",
+                  (_new_hash, 'admin'))
+    login = c.post('/api/login', json={'username': 'admin', 'password': 'TestPass9!x'})
     token = ((login.get_json() or {}).get('data') or {}).get('token')
     check(bool(token), f"管理员登录成功（{login.status_code}）")
     hdr = {'Authorization': f'Bearer {token}'}

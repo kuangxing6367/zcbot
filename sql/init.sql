@@ -423,8 +423,9 @@ CREATE TABLE IF NOT EXISTS api_tokens (
 INSERT IGNORE INTO perm_groups (name, display_name, weight, is_default, created_at)
     VALUES ('default', '默认组', 0, 1, UNIX_TIMESTAMP());
 
--- 默认管理员账号（默认密码 admin123；WebUI 登录后会建议（非强制）用户修改，
--- 后端通过比对下方哈希识别「仍使用默认密码」的账号，前端给出修改引导）
+-- 默认管理员账号：框架首次初始化会把下方哈希就地替换为随机强密码，
+-- 并把明文打印到启动日志（禁用公开默认口令 admin123 登录）。
+-- 若手工直接执行本 SQL，请务必立即改密；登录接口会拒绝仍为 admin123 的账号。
 INSERT INTO admin_users (username, password_hash, role) VALUES
     ('admin', '$2b$12$YsniVDvsFqQU0ENEUQNVhuVqpbr/e03SBWLSEcaUFkmeQzOaMujpq', 'super');
 

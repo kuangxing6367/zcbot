@@ -39,7 +39,7 @@ def env():
             "  scheduler: false\n  image_renderer: false\n"
         )
     fw = Framework(config_path=cfg, role='standard')
-    pw = bcrypt.hashpw(b'admin123', bcrypt.gensalt(12)).decode('utf-8')
+    pw = bcrypt.hashpw(b'TestPass9!x', bcrypt.gensalt(12)).decode('utf-8')
     try:
         fw.db.execute(
             "INSERT INTO admin_users (username, password_hash, role, is_active) "
@@ -61,7 +61,7 @@ def env():
 
 
 def _login(c):
-    r = c.post('/api/login', json={'username': 'root', 'password': 'admin123'})
+    r = c.post('/api/login', json={'username': 'root', 'password': 'TestPass9!x'})
     assert r.status_code == 200, r.get_json()
     return r.get_json()['data']['token']
 

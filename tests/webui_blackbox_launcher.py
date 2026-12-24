@@ -158,7 +158,7 @@ def build_core_plugins(root, args, port, host):
 def inject_password(db_path, username, password, attempts=25):
     """把随机密码以 bcrypt 写入隔离库的 admin_users（服务起来后执行）。"""
     if bcrypt is None:
-        log("警告: 当前环境没有 bcrypt，无法注入随机密码；默认 admin/admin123 仍然有效。")
+        log("警告: 当前环境没有 bcrypt，无法注入随机密码；请使用启动日志中的首次初始化密码登录。")
         return False
     if not Path(db_path).exists():
         log(f"警告: 数据库文件不存在（{db_path}），跳过密码注入。")
@@ -181,7 +181,7 @@ def inject_password(db_path, username, password, attempts=25):
         except Exception as e:  # 可能是建表瞬间写锁竞争，重试几次
             last_err = e
             time.sleep(0.5)
-    log(f"警告: 密码注入失败（{last_err}），默认 admin/admin123 仍有效。")
+    log(f"警告: 密码注入失败（{last_err}），请使用启动日志中的首次初始化密码登录。")
     return False
 
 

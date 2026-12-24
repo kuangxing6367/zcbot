@@ -111,7 +111,7 @@ def test_soft_ban_allows_login_self_help(env):
     # 登录链路接口可达
     assert c.get('/api/challenge').status_code == 200
     assert c.get('/api/version').status_code == 200
-    r = c.post('/api/login', json={'username': 'admin', 'password': 'admin123'})
+    r = c.post('/api/login', json={'username': 'admin', 'password': 'TestPass9!x'})
     assert r.status_code == 200, r.get_data(as_text=True)[:200]
 
 
@@ -122,7 +122,7 @@ def test_login_clears_soft_ban(env):
     _ban_soft(env)
     assert env['app'].dual_auth.is_soft_blacklisted('127.0.0.1')
 
-    r = c.post('/api/login', json={'username': 'admin', 'password': 'admin123'})
+    r = c.post('/api/login', json={'username': 'admin', 'password': 'TestPass9!x'})
     assert r.status_code == 200
     assert not env['app'].dual_auth.is_blacklisted('127.0.0.1'), '登录成功应解除软封禁'
 
@@ -146,7 +146,7 @@ def test_login_does_not_clear_hard_ban(env):
     assert not env['app'].dual_auth.is_soft_blacklisted('127.0.0.1')
 
     # 硬封禁连登录接口都拦
-    r = c.post('/api/login', json={'username': 'admin', 'password': 'admin123'})
+    r = c.post('/api/login', json={'username': 'admin', 'password': 'TestPass9!x'})
     assert r.status_code == 403
     assert env['app'].dual_auth.is_blacklisted('127.0.0.1'), '硬封禁不应被登录绕过'
 
