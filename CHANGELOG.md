@@ -26,6 +26,15 @@
 
 ---
 
+## [1.28.31] - 2026-12-25
+
+> 主题：修复 CLI 上手两个坑（`-w` 生效与生成启动脚本循环导入）。
+
+### 修复
+
+- **`-w` 对 `zb init` 生效**：显式 `-w DIR` 时将该目录作为本次状态根（等价于 `ZCBOT_HOME=DIR`），配置写到 `<DIR>/data` 而非全局 `~/.zcbot/data`；`zb run` 子进程继承同一状态根，两端闭环。不传 `-w` 时保持原有全局 home 行为，存量部署不受影响
+- **`zb generate` 生成的 `startup.py` 循环导入**：生成脚本与已安装 `startup` 模块同名，在生成目录执行时 `from startup import main` 命中自身报 `ImportError: cannot import name 'main' from partially initialized module 'startup'`；生成脚本先从 `sys.path` 移除自身目录，再经 `framework` 包定位真实代码根后导入 `main`，在生成目录直接 `python startup.py` 或 `zb run` 均可正常启动
+
 ## [1.28.30] - 2026-12-25
 
 > 主题：首次启动交互引导设置管理员账号密码；修复文档构建 CI 红灯。

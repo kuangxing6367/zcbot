@@ -4,13 +4,22 @@ import os
 from ..utils import PROG
 
 LAUNCHER = '''# -*- coding: utf-8 -*-
-"""启动脚本（由 `{prog} generate` 生成）；启动逻辑统一在 startup.py。"""
+"""启动脚本（由 `{prog} generate` 生成）；启动逻辑统一在已安装包的 startup.py。"""
 import os
 import sys
 
-_home = os.environ.get("ZCBOT_HOME")
-if _home:
-    sys.path.insert(0, _home)
+# 本脚本默认名为 startup.py，与已安装的 startup 模块同名。直接
+# `from startup import main` 时 sys.path[0] 会命中本文件，造成循环导入
+# （ImportError: cannot import name 'main' from partially initialized module 'startup'）。
+# 先从 sys.path 移除自身目录，再经 framework 包定位真实代码根（startup.py 与之同级）。
+_self_dir = os.path.dirname(os.path.abspath(__file__))
+sys.path = [p for p in sys.path if os.path.abspath(p or ".") != _self_dir]
+
+import framework
+
+_code_root = os.path.dirname(os.path.dirname(os.path.abspath(framework.__file__)))
+if _code_root not in sys.path:
+    sys.path.insert(0, _code_root)
 
 from startup import main
 

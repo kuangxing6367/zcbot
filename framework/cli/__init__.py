@@ -42,8 +42,8 @@ def build_parser():
         description="ZCBOT 脚手架命令行工具",
     )
     parser.add_argument(
-        "-w", "--working-dir", default=".",
-        help="工作目录（默认当前目录）",
+        "-w", "--working-dir", default=None,
+        help="工作目录（默认当前目录；显式指定时同时作为本次状态根，等价于 ZCBOT_HOME）",
     )
     parser.add_argument(
         "-p", "--python-path", default=sys.executable,
@@ -196,7 +196,12 @@ def main(argv=None):
         # 实际只会打印这份帮助。给一行明确指引，别让人以为装坏了。
         print(f"\n提示：启动机器人请用 `{parser.prog.split()[0]} run`（本命令只打印帮助）")
         return 0
-    working_dir = os.path.abspath(args.working_dir)
+    working_dir = os.path.abspath(args.working_dir or ".")
+    # 显式 -w 时把它作为本次状态根：framework.paths 以 ZCBOT_HOME 为最高优先级，
+    # 于是 zb init 写 <working_dir>/data，zb run 子进程继承同一环境变量读同一处，
+    # 不再偷偷落到全局 ~/.zcbot/data。未传 -w 时保持原有全局 home 行为不变。
+    if args.working_dir is not None:
+        os.environ["ZCBOT_HOME"] = working_dir
     handler = getattr(commands, "do_" + args.group, None)
     if handler is None:
         parser.print_help()
