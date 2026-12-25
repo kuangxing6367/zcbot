@@ -20,9 +20,10 @@
 - 探针必须廉价：`/healthz` 只返回常量与运行时长；`/readyz` 只做一次 `SELECT 1`。
 - 探针在端口隔离 / 纯 API 模式下同样可达（由 webapp 的 `_port_split_guard` 放行），
   因为编排系统不感知「WebUI 端口 / API 端口」这层区分。
-- `/metrics` 只在 API 端口暴露（与 `/api/*` 同侧），避免公网 WebUI 端口泄露运行数据；
-  需要跨机抓取时在 `observability.metrics_token` 设令牌，走 Bearer 鉴权。
 - 三个端点均免登录、免限速、免人机验证，且不写入审计日志（否则探针会刷满审计表）。
+- 本模块的计算与渲染层完全不依赖 Flask：Flask 路由（register）与零依赖的轻量
+  探针服务（probe_server）共用同一批纯函数，保证 /healthz /readyz /metrics 口径一致；
+  关闭 WebUI 核心插件时由 probe_server 用标准库 http.server 顶上，不加载 Flask。
 """
 import ipaddress
 import logging
@@ -32,8 +33,6 @@ import sys
 import threading
 import time
 from collections import Counter
-
-from flask import Response, jsonify, request
 
 logger = logging.getLogger('zcbot')
 
@@ -420,8 +419,210 @@ def request_counts(limit: int = 12) -> list:
     return [{'method': m, 'status': s, 'count': n} for (m, s), n in items[:limit]]
 
 
+def count_request(method, path, status):
+    """累计一次 HTTP 请求（不含探针自身，避免抓取流量淹没业务量）。
+
+    Flask 版通过 after_request 调用，轻量探针版不统计自身请求（探针服务只提供
+    三个只读端点，无业务流量），故由 Flask 侧独占计数即可。
+    """
+    try:
+        p = path or ''
+        if p not in PROBE_PATHS and p != METRICS_PATH:
+            with _REQ_LOCK:
+                _REQ_COUNTS[(_counted_method(method), int(status))] += 1
+    except Exception as _exc:
+        logger.debug('[count_request] 捕获异常后按降级路径继续: %s', _exc)
+
+
+def healthz_body(framework, ctx=None) -> dict:
+    """存活探针响应体（进程能响应即 200，故意不查数据库）"""
+    return {'status': 'ok',
+            'uptime_seconds': round(uptime_of(framework), 3),
+            'version': version_of(ctx)}
+
+
+def is_ready(framework) -> bool:
+    """就绪判定：所有必需检查项通过"""
+    checks = collect_checks(framework)
+    return all(c.get('ok') for c in checks.values() if c.get('required', True))
+
+
+def readyz_body(framework, ctx=None):
+    """就绪探针响应体与状态码：(body, 200|503)"""
+    checks = collect_checks(framework)
+    ok = all(c.get('ok') for c in checks.values() if c.get('required', True))
+    body = {'status': 'ready' if ok else 'not_ready',
+            'uptime_seconds': round(uptime_of(framework), 3),
+            'version': version_of(ctx),
+            'checks': checks}
+    return body, (200 if ok else 503)
+
+
+def authorize_metrics(remote_addr, auth_header, token_query, metrics_token):
+    """/metrics 鉴权判定，返回 (是否放行, 失败语义)。
+
+    失败语义：'not_found'（未配令牌且非回环，按端点不存在处理）或
+    'unauthorized'（配了令牌但校验失败，返回 401 + Bearer 挑战）。
+    只看 TCP 对端地址，不采信 X-Forwarded-For —— 后者可被客户端伪造。
+    """
+    if not metrics_token:
+        return _is_loopback(remote_addr), 'not_found'
+    hdr = auth_header or ''
+    if hdr.startswith('Bearer '):
+        ok = secrets.compare_digest(hdr[7:].strip(), metrics_token)
+    else:
+        ok = secrets.compare_digest(str(token_query or ''), metrics_token)
+    return ok, 'unauthorized'
+
+
+def _buffer_stats(framework):
+    buf = getattr(framework, '_event_buffer', None)
+    if buf is None or not hasattr(buf, 'stats'):
+        return {}
+    try:
+        return buf.stats() or {}
+    except Exception as _exc:
+        logger.debug('[_buffer_stats] 捕获异常后按降级路径继续: %s', _exc)
+        return {}
+
+
+def _ws_connections(framework):
+    try:
+        primary = framework.services.primary_adapter() \
+            if hasattr(framework.services, 'primary_adapter') else None
+        if primary is None:
+            primary = framework.services.get('protocol_adapter')
+        if primary is not None and hasattr(primary, 'get_connected_bots'):
+            return len(primary.get_connected_bots() or [])
+    except Exception as _exc:
+        logger.debug('[_ws_connections] 捕获异常后按降级路径继续: %s', _exc)
+    return 0
+
+
+def _process_gauges():
+    """进程级指标（psutil 可选：缺失时返回空，端点照常可用）"""
+    out = {}
+    try:
+        import psutil  # 延迟导入
+        proc = psutil.Process(os.getpid())
+        out['rss'] = proc.memory_info().rss
+        out['threads'] = proc.num_threads()
+    except Exception as _exc:
+        logger.debug('[_process_gauges] 捕获异常后按降级路径继续: %s', _exc)
+        out['threads'] = threading.active_count()
+    return out
+
+
+def render_metrics(framework, ctx=None) -> str:
+    """Prometheus 文本格式渲染（纯计算，零 Flask 依赖）"""
+    loaded, failed = plugin_counts(framework)
+    db_ok, _ = db_probe(framework)
+    buf = _buffer_stats(framework)
+    proc = _process_gauges()
+    version = version_of(ctx)
+    storage = str(getattr(framework, 'storage_mode', '') or
+                  framework.config.get('database', {}).get('type', 'unknown'))
+
+    lines = []
+
+    def emit(name, mtype, help_text, samples):
+        """samples: [(labels_dict_or_None, value)]"""
+        lines.append(f'# HELP {name} {help_text}')
+        lines.append(f'# TYPE {name} {mtype}')
+        for labels, value in samples:
+            if labels:
+                lb = ','.join(f'{k}="{_escape_label(v)}"'
+                              for k, v in labels.items())
+                lines.append(f'{name}{{{lb}}} {_fmt_num(value)}')
+            else:
+                lines.append(f'{name} {_fmt_num(value)}')
+
+    emit('zcbot_up', 'gauge', '进程存活标记（1=活着）', [(None, 1)])
+    emit('zcbot_build_info', 'gauge', '构建信息（值恒为 1）',
+         [({'version': version, 'python': sys.version.split()[0],
+            'storage': storage}, 1)])
+    emit('zcbot_uptime_seconds', 'gauge', '进程运行时长（秒）',
+         [(None, uptime_of(framework))])
+    emit('zcbot_ready', 'gauge', '就绪标记（1=已就绪）',
+         [(None, 1 if is_ready(framework) else 0)])
+    emit('zcbot_plugins_loaded', 'gauge', '已加载插件数', [(None, loaded)])
+    emit('zcbot_plugins_failed', 'gauge', '加载失败插件数', [(None, failed)])
+    emit('zcbot_db_up', 'gauge', '数据库可读标记（1=可用）',
+         [(None, 1 if db_ok else 0)])
+
+    if buf:
+        emit('zcbot_event_buffer_items', 'gauge', '事件缓冲各层待处理条目数',
+             [({'layer': k[:-6]}, buf.get(k, 0)) for k in
+              ('l1_items', 'l2_pending', 'l3_items', 'l4_items')])
+        emit('zcbot_event_buffer_bytes', 'gauge', '事件缓冲各层占用字节数',
+             [({'layer': k[:-6]}, buf.get(k, 0)) for k in
+              ('l1_bytes', 'l3_bytes', 'l4_bytes')])
+        emit('zcbot_event_buffer_dropped_total', 'counter',
+             '事件缓冲累计丢弃数', [(None, buf.get('dropped', 0))])
+    emit('zcbot_member_sync_dropped_total', 'counter',
+         '群成员同步累计丢弃数',
+         [(None, int(getattr(framework, '_member_sync_dropped', 0) or 0))])
+
+    emit('zcbot_ws_connections', 'gauge', '已连接接入端数量',
+         [(None, _ws_connections(framework))])
+
+    ob = outbound_stats()
+    if ob:
+        emit('zcbot_outbound_sent_total', 'counter', '出站发送成功累计数',
+             [(None, ob.get('sent', 0))])
+        emit('zcbot_outbound_failed_total', 'counter', '出站发送失败累计数',
+             [(None, ob.get('failed', 0))])
+        emit('zcbot_outbound_throttled_total', 'counter',
+             '出站因限流被拒累计数', [(None, ob.get('throttled', 0))])
+        emit('zcbot_outbound_retried_total', 'counter',
+             '出站重试累计次数', [(None, ob.get('retried', 0))])
+        emit('zcbot_outbound_waited_seconds_total', 'counter',
+             '出站因限流累计等待秒数',
+             [(None, (ob.get('waited_ms', 0) or 0) / 1000.0)])
+
+    # 事件循环卡顿：偶发一次性抖动和持续性阻塞的处置完全不同，
+    # 所以次数、累计时长、峰值三个维度都要有，不能只看一个 current 值。
+    try:
+        from framework.core.loop_watchdog import watchdog as _wd
+        ws = _wd.stats()
+    except Exception as _exc:
+        logger.debug('[_render_metrics] 捕获异常后按降级路径继续: %s', _exc)
+        ws = None
+    if ws:
+        emit('zcbot_event_loop_lag_seconds', 'gauge',
+             '最近一次采样的事件循环延迟（秒）',
+             [(None, (ws.get('last_lag_ms', 0) or 0) / 1000.0)])
+        emit('zcbot_event_loop_lag_max_seconds', 'gauge',
+             '启动以来最大事件循环延迟（秒）',
+             [(None, (ws.get('max_lag_ms', 0) or 0) / 1000.0)])
+        emit('zcbot_event_loop_blocked', 'gauge',
+             '事件循环当前是否处于阻塞（1=阻塞）',
+             [(None, 1 if ws.get('blocked') else 0)])
+        emit('zcbot_event_loop_stalls_total', 'counter',
+             '事件循环阻塞次数（超阈值）', [(None, ws.get('stalls', 0))])
+        emit('zcbot_event_loop_stall_seconds_total', 'counter',
+             '事件循环阻塞累计时长（秒）',
+             [(None, (ws.get('total_stall_ms', 0) or 0) / 1000.0)])
+
+    if 'rss' in proc:
+        emit('zcbot_process_resident_memory_bytes', 'gauge',
+             '进程常驻内存（字节）', [(None, proc['rss'])])
+    emit('zcbot_process_threads', 'gauge', '进程线程数',
+         [(None, proc.get('threads', 0))])
+
+    with _REQ_LOCK:
+        snap = sorted(_REQ_COUNTS.items())
+    # 即使还没有业务请求也输出 HELP/TYPE，便于抓取端稳定发现该指标族
+    emit('zcbot_http_requests_total', 'counter', 'HTTP 请求累计数（不含探针）',
+         [({'method': m, 'status': s}, n) for (m, s), n in snap])
+
+    return '\n'.join(lines) + '\n'
+
+
 def register(ctx):
-    """注册健康探针与指标端点（由 create_web_app 调用）"""
+    """注册健康探针与指标端点（由 create_web_app 调用；Flask 依赖仅在此函数内）"""
+    from flask import Response, jsonify, request
+
     app = ctx.app
     framework = ctx.framework
 
@@ -447,233 +648,49 @@ def register(ctx):
         logger.info("[可观测性] 已禁用（observability.health / metrics 均为 false）")
         return
 
-    # 薄包装：复用模块级实现，保证 /readyz 与 WebUI 运行状态页口径一致
-    def _version() -> str:
-        return version_of(ctx)
-
-    def _uptime() -> float:
-        return uptime_of(framework)
-
-    def _db_probe():
-        return db_probe(framework)
-
-    def _plugin_counts():
-        return plugin_counts(framework)
-
-    def _collect_checks() -> dict:
-        return collect_checks(framework)
-
     # ── 存活探针 ─────────────────────────────────────────────
     if health_enabled:
         @app.route('/healthz', methods=['GET'])
         def _zcbot_healthz():
             """存活探针：能返回即代表进程未死，故意不查数据库"""
-            return jsonify({'status': 'ok',
-                            'uptime_seconds': round(_uptime(), 3),
-                            'version': _version()}), 200
+            return jsonify(healthz_body(framework, ctx)), 200
 
         @app.route('/readyz', methods=['GET'])
         def _zcbot_readyz():
             """就绪探针：进程运行中 + 启动完成 + 数据库可读，否则 503"""
-            checks = _collect_checks()
-            ok = all(c.get('ok') for c in checks.values() if c.get('required', True))
-            body = {'status': 'ready' if ok else 'not_ready',
-                    'uptime_seconds': round(_uptime(), 3),
-                    'version': _version(),
-                    'checks': checks}
-            return jsonify(body), (200 if ok else 503)
+            body, code = readyz_body(framework, ctx)
+            return jsonify(body), code
 
         logger.info("[可观测性] 健康探针已注册：GET /healthz（存活） /readyz（就绪）")
 
     # ── 指标端点 ─────────────────────────────────────────────
     if metrics_enabled:
-        # 指向模块级累计：/metrics 与 WebUI 运行状态页读同一份计数
-        _req_lock = _REQ_LOCK
-        _req_counts = _REQ_COUNTS
-
         @app.after_request
         def _zcbot_count_requests(resp):
             """累计请求数（不含探针自身，避免抓取流量淹没业务量）"""
-            try:
-                path = request.path or ''
-                if path not in PROBE_PATHS and path != METRICS_PATH:
-                    with _req_lock:
-                        _req_counts[(_counted_method(request.method),
-                                     int(resp.status_code))] += 1
-            except Exception as _exc:
-                logger.debug('[_zcbot_count_requests] 捕获异常后按降级路径继续: %s', _exc)
+            count_request(request.method, request.path, resp.status_code)
             return resp
-
-        def _buffer_stats():
-            buf = getattr(framework, '_event_buffer', None)
-            if buf is None or not hasattr(buf, 'stats'):
-                return {}
-            try:
-                return buf.stats() or {}
-            except Exception as _exc:
-                logger.debug('[_buffer_stats] 捕获异常后按降级路径继续: %s', _exc)
-                return {}
-
-        def _ws_connections():
-            try:
-                primary = framework.services.primary_adapter() \
-                    if hasattr(framework.services, 'primary_adapter') else None
-                if primary is None:
-                    primary = framework.services.get('protocol_adapter')
-                if primary is not None and hasattr(primary, 'get_connected_bots'):
-                    return len(primary.get_connected_bots() or [])
-            except Exception as _exc:
-                logger.debug('[_ws_connections] 捕获异常后按降级路径继续: %s', _exc)
-            return 0
-
-        def _process_gauges():
-            """进程级指标（psutil 可选：缺失时返回空，端点照常可用）"""
-            out = {}
-            try:
-                import psutil  # 延迟导入
-                proc = psutil.Process(os.getpid())
-                out['rss'] = proc.memory_info().rss
-                out['threads'] = proc.num_threads()
-            except Exception as _exc:
-                logger.debug('[_process_gauges] 捕获异常后按降级路径继续: %s', _exc)
-                out['threads'] = threading.active_count()
-            return out
-
-        def _authorized() -> bool:
-            """配了令牌：Bearer / ?token= 常量时间比对（任意来源）；
-            未配令牌：保守默认，仅放行本机回环，非本机一律拒绝读取指标。
-
-            与 /healthz /readyz 区分：那两个探针只暴露「进程活着 / 就绪」这类
-            无敏感信息的状态，故无条件免鉴权；/metrics 含运行时数据，未配令牌
-            时不再对任意来源 fail-open。
-            """
-            if not metrics_token:
-                return _is_loopback(request.remote_addr)
-            hdr = request.headers.get('Authorization') or ''
-            if hdr.startswith('Bearer '):
-                return secrets.compare_digest(hdr[7:].strip(), metrics_token)
-            return secrets.compare_digest(str(request.args.get('token') or ''),
-                                          metrics_token)
-
-        def _render_metrics() -> str:
-            loaded, failed = _plugin_counts()
-            db_ok, _ = _db_probe()
-            buf = _buffer_stats()
-            proc = _process_gauges()
-            version = _version()
-            storage = str(getattr(framework, 'storage_mode', '') or
-                          framework.config.get('database', {}).get('type', 'unknown'))
-
-            lines = []
-
-            def emit(name, mtype, help_text, samples):
-                """samples: [(labels_dict_or_None, value)]"""
-                lines.append(f'# HELP {name} {help_text}')
-                lines.append(f'# TYPE {name} {mtype}')
-                for labels, value in samples:
-                    if labels:
-                        lb = ','.join(f'{k}="{_escape_label(v)}"'
-                                      for k, v in labels.items())
-                        lines.append(f'{name}{{{lb}}} {_fmt_num(value)}')
-                    else:
-                        lines.append(f'{name} {_fmt_num(value)}')
-
-            emit('zcbot_up', 'gauge', '进程存活标记（1=活着）', [(None, 1)])
-            emit('zcbot_build_info', 'gauge', '构建信息（值恒为 1）',
-                 [({'version': version, 'python': sys.version.split()[0],
-                    'storage': storage}, 1)])
-            emit('zcbot_uptime_seconds', 'gauge', '进程运行时长（秒）',
-                 [(None, _uptime())])
-            emit('zcbot_ready', 'gauge', '就绪标记（1=已就绪）',
-                 [(None, 1 if all(c.get('ok') for c in _collect_checks().values()
-                                  if c.get('required', True)) else 0)])
-            emit('zcbot_plugins_loaded', 'gauge', '已加载插件数', [(None, loaded)])
-            emit('zcbot_plugins_failed', 'gauge', '加载失败插件数', [(None, failed)])
-            emit('zcbot_db_up', 'gauge', '数据库可读标记（1=可用）',
-                 [(None, 1 if db_ok else 0)])
-
-            if buf:
-                emit('zcbot_event_buffer_items', 'gauge', '事件缓冲各层待处理条目数',
-                     [({'layer': k[:-6]}, buf.get(k, 0)) for k in
-                      ('l1_items', 'l2_pending', 'l3_items', 'l4_items')])
-                emit('zcbot_event_buffer_bytes', 'gauge', '事件缓冲各层占用字节数',
-                     [({'layer': k[:-6]}, buf.get(k, 0)) for k in
-                      ('l1_bytes', 'l3_bytes', 'l4_bytes')])
-                emit('zcbot_event_buffer_dropped_total', 'counter',
-                     '事件缓冲累计丢弃数', [(None, buf.get('dropped', 0))])
-            emit('zcbot_member_sync_dropped_total', 'counter',
-                 '群成员同步累计丢弃数',
-                 [(None, int(getattr(framework, '_member_sync_dropped', 0) or 0))])
-
-            emit('zcbot_ws_connections', 'gauge', '已连接接入端数量',
-                 [(None, _ws_connections())])
-
-            ob = outbound_stats()
-            if ob:
-                emit('zcbot_outbound_sent_total', 'counter', '出站发送成功累计数',
-                     [(None, ob.get('sent', 0))])
-                emit('zcbot_outbound_failed_total', 'counter', '出站发送失败累计数',
-                     [(None, ob.get('failed', 0))])
-                emit('zcbot_outbound_throttled_total', 'counter',
-                     '出站因限流被拒累计数', [(None, ob.get('throttled', 0))])
-                emit('zcbot_outbound_retried_total', 'counter', '出站重试累计次数',
-                     [(None, ob.get('retried', 0))])
-                emit('zcbot_outbound_waited_seconds_total', 'counter',
-                     '出站因限流累计等待秒数',
-                     [(None, (ob.get('waited_ms', 0) or 0) / 1000.0)])
-
-            # 事件循环卡顿：偶发一次性抖动和持续性阻塞的处置完全不同，
-            # 所以次数、累计时长、峰值三个维度都要有，不能只看一个 current 值。
-            try:
-                from framework.core.loop_watchdog import watchdog as _wd
-                ws = _wd.stats()
-            except Exception as _exc:
-                logger.debug('[_render_metrics] 捕获异常后按降级路径继续: %s', _exc)
-                ws = None
-            if ws:
-                emit('zcbot_event_loop_lag_seconds', 'gauge',
-                     '最近一次采样的事件循环延迟（秒）',
-                     [(None, (ws.get('last_lag_ms', 0) or 0) / 1000.0)])
-                emit('zcbot_event_loop_lag_max_seconds', 'gauge',
-                     '启动以来最大事件循环延迟（秒）',
-                     [(None, (ws.get('max_lag_ms', 0) or 0) / 1000.0)])
-                emit('zcbot_event_loop_blocked', 'gauge',
-                     '事件循环当前是否处于阻塞（1=阻塞）',
-                     [(None, 1 if ws.get('blocked') else 0)])
-                emit('zcbot_event_loop_stalls_total', 'counter',
-                     '事件循环阻塞次数（超阈值）', [(None, ws.get('stalls', 0))])
-                emit('zcbot_event_loop_stall_seconds_total', 'counter',
-                     '事件循环阻塞累计时长（秒）',
-                     [(None, (ws.get('total_stall_ms', 0) or 0) / 1000.0)])
-
-            if 'rss' in proc:
-                emit('zcbot_process_resident_memory_bytes', 'gauge',
-                     '进程常驻内存（字节）', [(None, proc['rss'])])
-            emit('zcbot_process_threads', 'gauge', '进程线程数',
-                 [(None, proc.get('threads', 0))])
-
-            with _req_lock:
-                snapshot = sorted(_req_counts.items())
-            # 即使还没有业务请求也输出 HELP/TYPE，便于抓取端稳定发现该指标族
-            emit('zcbot_http_requests_total', 'counter', 'HTTP 请求累计数（不含探针）',
-                 [({'method': m, 'status': s}, n) for (m, s), n in snapshot])
-
-            return '\n'.join(lines) + '\n'
 
         @app.route(METRICS_PATH, methods=['GET'])
         def _zcbot_metrics():
             """Prometheus 抓取端点（文本格式，无第三方依赖）"""
-            if not _authorized():
-                # 未配令牌且非回环：按保守默认当作端点不存在，404 且不渲染任何
-                # 指标（与蜜罐诱饵语义一致：不暴露端点、不泄露运行数据）。
-                if not metrics_token:
+            ok, reason = authorize_metrics(
+                request.remote_addr,
+                request.headers.get('Authorization') or '',
+                request.args.get('token') or '',
+                metrics_token,
+            )
+            if not ok:
+                if reason == 'not_found':
+                    # 未配令牌且非回环：按保守默认当作端点不存在，404 且不渲染任何
+                    # 指标（与蜜罐诱饵语义一致：不暴露端点、不泄露运行数据）。
                     return Response('not found\n', status=404, mimetype='text/plain')
                 # 配了令牌但校验失败：沿用 401 + Bearer 挑战
                 resp = Response('unauthorized\n', status=401, mimetype='text/plain')
                 resp.headers['WWW-Authenticate'] = 'Bearer'
                 return resp
             try:
-                body = _render_metrics()
+                body = render_metrics(framework, ctx)
             except Exception as e:
                 logger.error(f"[可观测性] 指标渲染失败: {e}")
                 return Response('# metrics render failed\n', status=500,

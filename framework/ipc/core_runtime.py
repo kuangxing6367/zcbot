@@ -175,6 +175,7 @@ class CoreRuntime:
         # 先启动 IPC accept，再加载插件，再 spawn 宿主（宿主 connect 会等待 accept）
         self.server.start_accept_thread()
         fw._load_core_plugins()
+        fw.ensure_lightweight_probe()
         self._spawn_host()
 
         # 终端交互在核心进程（它是前台、占控制台）；宿主子进程无交互 stdin。

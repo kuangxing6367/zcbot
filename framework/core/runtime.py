@@ -33,6 +33,36 @@ class FrameworkRuntimeMixin:
 
     # 以下方法依赖 Framework.__init__ 建立的实例字段
 
+    def ensure_lightweight_probe(self):
+        """WebUI 未启用时启动零 Flask 依赖的轻量探针，保证可观测性与管理界面解耦。
+
+        判定依据是服务表里是否存在「真实 WebServer」（有 Flask app）：
+        - webui 正常启用 → WebServer.app 非空 → 探针端点由 Flask 版提供，不重复监听；
+        - web.enabled: false → WebServerStub.app 为 None → 启动轻量探针；
+        - core_plugins.yaml 整个关掉 webui → 服务表无 web_server → 启动轻量探针。
+
+        双进程宿主进程（role='host'）不监听，避免与核心进程抢端口；探针仅在
+        核心 / 单进程侧起。幂等，重复调用不重复绑定端口。
+        """
+        if getattr(self, '_role', 'standard') == 'host':
+            return None
+        if getattr(self, '_probe_server', None) is not None:
+            return self._probe_server
+        web_svc = self.services.get('web_server')
+        if web_svc is not None and getattr(web_svc, 'app', None) is not None:
+            return None
+        try:
+            from framework.api.probe_server import ProbeServer
+
+            probe = ProbeServer(self)
+            if probe.start():
+                self.services.register('probe_server', probe)
+                self._probe_server = probe
+                return probe
+        except Exception as e:
+            logger.warning(f"[轻量探针] 启动失败（不影响框架）: {e}")
+        return None
+
     def _load_core_plugins(self, only=None):
         """加载官方插件（core_plugins/ 目录）
 

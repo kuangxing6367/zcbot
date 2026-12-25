@@ -661,6 +661,8 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
 
         # 1. 加载官方插件（core_plugins/）— 必须最先加载，提供基础服务
         self._load_core_plugins()
+        # WebUI 未启用时补一个零 Flask 依赖的轻量探针，保持 /healthz /readyz /metrics 可用
+        self.ensure_lightweight_probe()
         t_core = time.perf_counter()
 
         # 2. 确保 plugins_dat 目录存在
@@ -1035,7 +1037,7 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
             logger.warning(f"插件内存监控线程停止异常: {e}")
 
         # 停止官方插件（通过服务注册表；协议接入端优先，兼容旧 ws_server 键）
-        for name in ('protocol_adapter', 'ws_server', 'web_server', 'scheduler'):
+        for name in ('protocol_adapter', 'ws_server', 'web_server', 'probe_server', 'scheduler'):
             svc = self.services.get(name)
             if svc is not None:
                 try:

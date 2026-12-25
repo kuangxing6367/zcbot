@@ -67,6 +67,22 @@ class IpcServer:
         while not self._closed:
             try:
                 raw_conn = self._listener.accept()
+            except TimeoutError:
+                # 1s 轮询超时（socket.settimeout）是正常等待宿主连接，
+                # 不是连接故障：不计入错误、不打 ERROR、不刷告警。
+                continue
+            except OSError as e:
+                # 监听器已关闭 / 句柄失效等收尾竞态，不算真实连接失败
+                if getattr(e, 'errno', None) in (9, 22, 10038, 10004):
+                    if self._closed:
+                        break
+                    continue
+                self.last_accept_error = e
+                self.accept_error_count += 1
+                if self._closed:
+                    break
+                logger.error(f"IPC accept 失败（累计 {self.accept_error_count} 次）: {e}")
+                continue
             except Exception as e:
                 self.last_accept_error = e
                 self.accept_error_count += 1

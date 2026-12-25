@@ -154,7 +154,9 @@ def create_web_app(framework) -> Flask:
         return resp
 
     # 健康探针路径：编排系统不感知端口隔离/纯 API 模式，必须任何端口都可达。
-    # /metrics 视为与 /api/* 同侧（只在 API 端口暴露），避免公网 WebUI 端口泄露运行指标。
+    # /metrics 挂在 WebUI 的 Flask app 上，与 /api/* 同侧（不是 1145 的 http_api 插件）：
+    # 未开 web.api_port 时与 WebUI 同端口，靠 metrics_token / 仅本机回环保护；
+    # 开 web.api_port 后才与 WebUI 端口隔离，WebUI 端口侧交给诱饵。
     from framework.api.observability import METRICS_PATH as _METRICS_PATH
     from framework.api.observability import PROBE_PATHS as _PROBE_PATHS
 

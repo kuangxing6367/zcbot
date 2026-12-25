@@ -26,6 +26,23 @@
 
 ---
 
+## [1.28.32] - 2026-12-25
+
+> 主题：可观测性与 WebUI 管理界面解耦；修复 IPC accept 轮询超时误报。
+
+### 改进
+
+- **零 Flask 依赖轻量探针**：关闭 WebUI 核心插件（`web.enabled: false` 或 `core_plugins.yaml` 关掉 `webui`）时，框架不再加载 Flask，但会自动启动基于标准库 `http.server` 的轻量探针，提供 `/healthz`、`/readyz`、`/metrics`，与 Flask 版共用同一批计算与渲染函数，口径与鉴权语义一致。监听地址默认跟随 `web.host:web.port`，可用 `observability.probe_host` / `probe_port` 单独指定；双进程仅核心进程启动，不重复占端口
+- 把 `framework/api/observability.py` 的 Flask 依赖下沉到 `register()` 内，抽出模块级纯函数（响应体、鉴权、指标渲染、请求计数），供 Flask 版与轻量探针共用
+
+### 修复
+
+- **IPC accept 轮询超时误报**：`ipc_server.py` 的 1s `settimeout` 轮询超时此前被当成连接故障打 ERROR 并累加 `accept_error_count`，每次启动宿主前必现一条假告警；现改为跳过超时（及监听器关闭收尾竞态），不计入错误
+
+### 文档
+
+- 修正 `/metrics` 端口表述：明确它挂在 WebUI 的 Flask app（与 `/api/*` 同侧，非 1145 端口的 `http_api` 插件），未开 `web.api_port` 时与 WebUI 同端口、靠 `metrics_token` 或仅本机回环保护；补充关闭 WebUI 时轻量探针的说明
+
 ## [1.28.31] - 2026-12-25
 
 > 主题：修复 CLI 上手两个坑（`-w` 生效与生成启动脚本循环导入）。

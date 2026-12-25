@@ -200,9 +200,16 @@ telemetry:
 
 observability:
   health: true                 # /healthz（存活，不查库）与 /readyz（就绪，含逐项检查明细）
-  metrics: true                # /metrics（Prometheus 文本格式，仅在 API 端口暴露，避免公网 WebUI 端口泄露）
+  # /metrics（Prometheus 文本格式）：挂在 WebUI 的 Flask app 上（与 /api/* 同侧，
+  # 不是 1145 端口的 http_api 插件）。默认未开 web.api_port 时与 WebUI 同端口，
+  # 靠 metrics_token 或「仅本机回环」保护；开 web.api_port 后才与 WebUI 端口隔离。
+  metrics: true
   metrics_token: ""            # 非空时 /metrics 需 Authorization: Bearer <token>（跨机抓取时设置）
   db_probe_ttl: 1.5            # 就绪探针读库结果缓存秒数，0 = 每次真读
+  # probe_port / probe_host：仅 WebUI 关闭时启用零 Flask 依赖轻量探针的监听地址；
+  #   probe_port 留空/0 表示跟随 web.port，probe_host 留空跟随 web.host。
+  probe_port: 0
+  probe_host: ""
 
 # ── 入站可靠性（去重 + 限流，核心基础设施，非运维项）──────────────
 # 生产环境机器人先挂的往往是「没限流」和「重连重放重复回复」，不是命令逻辑。
@@ -781,6 +788,8 @@ _CONFIG_SCHEMA = {
             'health': {'bool': True},
             'metrics': {'bool': True},
             'db_probe_ttl': {'float': True, 'min': 0, 'max': 60},
+            'probe_port': {'int': True, 'min': 0, 'max': 65535},
+            'probe_host': {'str': True},
         },
     },
     # WebUI 插件段（core_plugins.yaml 管启停，这里只声明已知的配置键）。
