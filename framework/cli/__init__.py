@@ -197,10 +197,17 @@ def main(argv=None):
         print(f"\n提示：启动机器人请用 `{parser.prog.split()[0]} run`（本命令只打印帮助）")
         return 0
     working_dir = os.path.abspath(args.working_dir or ".")
-    # 显式 -w 时把它作为本次状态根：framework.paths 以 ZCBOT_HOME 为最高优先级，
-    # 于是 zb init 写 <working_dir>/data，zb run 子进程继承同一环境变量读同一处，
-    # 不再偷偷落到全局 ~/.zcbot/data。未传 -w 时保持原有全局 home 行为不变。
+    # CLI 是围绕「当前工作目录」的脚手架：zb init 帮助文本即承诺「在当前目录
+    # 初始化」，因此默认把本次工作目录作为状态根。framework.paths 以 ZCBOT_HOME
+    # 为最高优先级，于是：
+    #   - 显式 -w DIR：DIR 优先于环境 ZCBOT_HOME，状态落 <DIR>/data；
+    #   - 无 -w 且环境已设 ZCBOT_HOME（存量部署 / CI）：尊重既有覆盖；
+    #   - 无 -w 且环境未设 ZCBOT_HOME：状态落 <cwd>/data，zb run 子进程继承
+    #     同一环境变量读同一处，不再落到全局 ~/.zcbot/data 或安装目录
+    #     site-packages/data。
     if args.working_dir is not None:
+        os.environ["ZCBOT_HOME"] = working_dir
+    elif not os.environ.get("ZCBOT_HOME"):
         os.environ["ZCBOT_HOME"] = working_dir
     handler = getattr(commands, "do_" + args.group, None)
     if handler is None:

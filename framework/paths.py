@@ -58,12 +58,36 @@ def code_root() -> str:
 
 
 def _in_site_packages(path: str) -> bool:
+    """判断代码根是否落在 Python 依赖安装目录（pip 安装态）。
+
+    不能只比 ``sysconfig`` 的 purelib/platlib 字符串前缀：Windows 盘符大小写、
+    venv / 可编辑安装导致 sysconfig 与实际安装路径不一致时都会漏判，漏判的后果
+    是把 ``home_dir()`` 回退到 site-packages 本身，把配置 / 数据库写进安装目录。
+    这里做大小写归一 + 路径段边界匹配，并以 ``site`` 模块与路径段作兜底。
+    """
     try:
-        p = os.path.abspath(path)
+        p = os.path.normcase(os.path.abspath(path))
+        candidates = set()
+        paths = sysconfig.get_paths()
         for key in ('purelib', 'platlib'):
-            d = sysconfig.get_paths().get(key)
-            if d and p.startswith(os.path.abspath(d)):
+            d = paths.get(key)
+            if d:
+                candidates.add(os.path.normcase(os.path.abspath(d)))
+        try:
+            import site
+            for d in site.getsitepackages():
+                candidates.add(os.path.normcase(os.path.abspath(d)))
+            candidates.add(os.path.normcase(os.path.abspath(site.getusersitepackages())))
+        except Exception:
+            pass
+        for d in candidates:
+            if p == d or p.startswith(d.rstrip(os.sep) + os.sep):
                 return True
+        # 兜底：可编辑安装 / --target 安装等场景下 sysconfig 与 site 都可能不含实际
+        # 安装路径，按路径段识别 site-packages / dist-packages。
+        parts = os.path.normcase(path).replace('\\', '/').replace('//', '/').split('/')
+        if 'site-packages' in parts or 'dist-packages' in parts:
+            return True
     except Exception as _exc:
         logger.debug('[_in_site_packages] 捕获异常后按降级路径继续: %s', _exc)
     return False

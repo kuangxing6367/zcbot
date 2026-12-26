@@ -23,6 +23,44 @@ def test_init_explicit_workdir_is_state_root(tmp_path, monkeypatch):
     assert not (home / 'data' / 'config.yaml').exists()
 
 
+def test_init_default_writes_current_dir_without_env(tmp_path, monkeypatch):
+    """无 -w、无 ZCBOT_HOME 时 zb init 在当前目录初始化（状态落 <cwd>/data）。"""
+    work = tmp_path / 'mybot'
+    work.mkdir()
+    monkeypatch.delenv('ZCBOT_HOME', raising=False)
+    monkeypatch.chdir(work)
+
+    assert cli_main(['init']) == 0
+    assert (work / 'data' / 'config.yaml').is_file()
+    assert (work / 'data' / 'plugins').is_dir()
+    assert os.environ.get('ZCBOT_HOME') == str(work)
+
+
+def test_in_site_packages_detects_install_layouts(tmp_path, monkeypatch):
+    """pip 安装态（含大小写差异 / 非标准路径）必须判为安装目录，避免状态写进去。"""
+    from framework.paths import _in_site_packages
+
+    fake_site = tmp_path / 'Lib' / 'site-packages'
+    monkeypatch.setattr('sysconfig.get_paths',
+                        lambda: {'purelib': str(fake_site), 'platlib': str(fake_site)})
+    monkeypatch.setattr('site.getsitepackages', lambda: [str(fake_site)], raising=False)
+    monkeypatch.setattr('site.getusersitepackages', lambda: str(fake_site), raising=False)
+
+    assert _in_site_packages(str(fake_site / 'framework'))
+    # 大小写归一：在大小写不敏感的系统上路径大小写不同也应命中
+    if os.name == 'nt':
+        shuffled = ''.join(c.upper() if i % 2 else c for i, c in enumerate(str(fake_site)))
+        assert _in_site_packages(shuffled + '/framework')
+    # 路径段兜底：sysconfig / site 都不含该路径时
+    other = tmp_path / 'opt' / 'site-packages' / 'framework'
+    assert _in_site_packages(str(other))
+    # 前缀边界：site-packages-extra 不是 site-packages
+    neighbour = tmp_path / 'site-packages-extra' / 'framework'
+    assert not _in_site_packages(str(neighbour))
+    # 源码运行态：仓库根不是安装目录
+    assert not _in_site_packages(ROOT)
+
+
 def test_init_without_workdir_keeps_global_home(tmp_path, monkeypatch):
     """不传 -w 时保持原有全局 home 行为，不破坏存量部署。"""
     home = tmp_path / 'home'
