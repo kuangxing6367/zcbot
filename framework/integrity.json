@@ -146,7 +146,7 @@
     "framework/messaging/adapter_registry.py": "2c70bdf0e3f8364f75c91699e307dde6ac863ec77d86b13b871aadaf17d2a34b",
     "framework/messaging/backoff.py": "9cf66688f23d7af17f13496dbdd492ad44ecbe1ad12dd07ecbc4b60d1172eeb4",
     "framework/messaging/contract.py": "1c8c23ac9848badc77166fd698325b24ccec7dc1377dc1668ac36f4d91f5b1ae",
-    "framework/messaging/event.py": "35895141d5aa3d200f0afd54067f56f18bad8b46408ced942de8dedf0cfc9585",
+    "framework/messaging/event.py": "399d0c085cbedcc01875b05a2256e13dd8bbd9ce035d1e0fc384c63732745bf1",
     "framework/messaging/event_bus.py": "4fb6e464afeeb109a8ce5005a8cb468cc162bae6c86766e6b08bf89fa91d9731",
     "framework/messaging/event_classify.py": "c7aedc1ca0e6bb8c6d24b104179e59e3c081117ce96622ae25ac11c0bafb89e7",
     "framework/messaging/inbound_guard.py": "eb4c8f6eef26de026a50fd7b1eb96b2ae0edfca580651941e4601d3112de7aab",

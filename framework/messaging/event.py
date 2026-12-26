@@ -731,16 +731,24 @@ class Event:
 
     @property
     def at_list(self) -> list:
-        """获取所有被 @ 的用户 ID 列表"""
+        """获取所有被 @ 的用户 ID 列表（不含“全体”）。
+
+        与 ``reply_id`` 同一口径：数字 QQ 号转 int（OneBot 兼容），开放平台
+        openid（如 QQ 官方 32 位 hex）无法转 int 时保留原字符串，不再静默丢弃
+        导致返回空列表。
+        """
         result = []
         for s in self.segments:
-            if s.get('type') == 'at':
-                qq = s.get('data', {}).get('qq', '')
-                if qq and qq != 'all':
-                    try:
-                        result.append(int(qq))
-                    except (ValueError, TypeError):
-                        pass
+            if s.get('type') != 'at':
+                continue
+            data = s.get('data', {}) or {}
+            qq = data.get('qq', '')
+            if data.get('everyone') or qq in (None, '', 'all'):
+                continue
+            try:
+                result.append(int(qq))
+            except (ValueError, TypeError):
+                result.append(str(qq))
         return result
 
     @property

@@ -18,6 +18,7 @@ from core_plugins.qq_official.main import (
     _split_content_mentions,
     normalize_event,
 )
+from framework.messaging.event import Event
 
 
 def _adapter(**kw):
@@ -100,6 +101,29 @@ def test_normalize_incoming_builds_at_segments():
         {'content': '<qqbot-at-user id="U9" /> 在吗'})
     assert [s['type'] for s in segs] == ['at', 'text']
     assert segs[0]['data']['qq'] == 'U9'
+
+
+def test_event_at_list_keeps_hex_openid():
+    """QQ 官方 32 位 hex openid 不能被 int() 静默吞掉，应原样保留在 at_list。"""
+    openid = 'a1b2c3d4e5f60718293a4b5c6d7e8f90'
+    segs, _ = _split_content_mentions(
+        f'你好 <qqbot-at-user id="{openid}" /> 在吗 <qqbot-at-everyone />')
+    ev = Event({'message': segs, 'self_id': 'BOTOPENID'})
+    assert ev.at_list == [openid]
+    assert ev.at_all is True
+
+
+def test_event_at_list_mixed_onebot_int_and_openid():
+    """OneBot 数字 QQ 号仍转 int，开放平台 openid 保留 str，@全体不入列。"""
+    segs = [
+        {'type': 'at', 'data': {'qq': '10001'}},
+        {'type': 'at', 'data': {'qq': 'AABBCCDDEEFF00112233445566778899'}},
+        {'type': 'at', 'data': {'qq': 'all'}},
+        {'type': 'text', 'data': {'text': '来'}},
+    ]
+    ev = Event({'message': segs})
+    assert ev.at_list == [10001, 'AABBCCDDEEFF00112233445566778899']
+    assert ev.at_all is True
 
 
 # ── 3. 频道走独立接口 ─────────────────────────────────────────
