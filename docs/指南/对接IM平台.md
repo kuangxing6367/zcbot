@@ -209,8 +209,8 @@ ctx.send_msg(group_id=gid, user_id=None, message="大家好")     # 群
 | `file` | 文件 | 任意附件 |
 | `sticker` | 贴纸 | Telegram / Discord |
 | `video_note` | 视频便签（圆形短视频） | Telegram |
-| `audio` ⚠️ | 音频文件 | **保留名，不会出现**，见下方说明 |
-| `animation` ⚠️ | 动图 GIF | **保留名，不会出现** |
+| `audio` | 音频文件 | **保留名，不会出现**，见下方说明 |
+| `animation` | 动图 GIF | **保留名，不会出现** |
 
 **交互型**（表达动作 / 关系，不是内容）
 
@@ -220,7 +220,7 @@ ctx.send_msg(group_id=gid, user_id=None, message="大家好")     # 群
 | `face` | 平台表情（QQ 小黄脸这类） |
 | `reply` | 回复某条消息（`data.id`） |
 | `reaction` | 表情回应（对既有消息的反应，不是新消息） |
-| `quote` ⚠️ | 引用 / 话题引用（**保留名**） |
+| `quote` | 引用 / 话题引用（**保留名**） |
 | `poke` | 戳一戳 |
 | `dice` / `rps` | 骰子 / 猜拳 |
 
@@ -229,7 +229,7 @@ ctx.send_msg(group_id=gid, user_id=None, message="大家好")     # 群
 `share`、`json`、`xml`、`location`、`venue`、`music`、`forward`（合并转发）、
 `post`（富文本多段落）、`contact`（名片）、`poll`（投票）、`keyboard`（按钮组）、
 `button`、`embed`（富嵌入）、`system`（入群 / 移出等系统消息）、
-`ephemeral`（仅指定接收者可见）、`card` ⚠️（**保留名**）
+`ephemeral`（仅指定接收者可见）、`card`（**保留名**）
 
 ### 四个「保留名」——写了也取不到
 
@@ -393,12 +393,12 @@ ctx.onebot.send_group_msg(group_id=123, message=[{'type': 'image', 'data': {'fil
 
 | 接入端 | 图片 | 语音 | 视频 | 文件 | 贴纸 | 吃什么引用 | 一条带几个媒体 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OneBot 11（`onebot_adapter` / `rust_accel`） | ✅ | ✅ | ✅ | ✅ | ✅ | URL / 本地路径 / `base64://` | 全部 |
-| Telegram | ✅ | ✅ | ✅ | ✅ | ✅ | URL / 本地路径 / `file_id` | 全部（文本作 caption） |
-| Discord | ✅ | ✅ | ✅ | ✅ | ❌ | 本地路径 / `base64://`（远程 URL 退化为正文链接） | 最多 10 个附件 |
-| QQ 官方 | ✅ | ✅ | ✅ | ✅ | ❌ | 本地路径 / URL（需先走富媒体上传） | **只发第一个** |
-| KOOK | ✅ | ⚠️ 降级为文件 | ✅ | ✅ | ❌ | URL / 本地路径 / `base64://` | 各自成条 |
-| Matrix | ✅ | ⚠️ 记为 `m.audio` | ✅ | ✅ | ❌ | 本地路径 / `base64://`（**不吃 http URL**） | 各自成条 |
+| OneBot 11（`onebot_adapter` / `rust_accel`） | 支持 | 支持 | 支持 | 支持 | 支持 | URL / 本地路径 / `base64://` | 全部 |
+| Telegram | 支持 | 支持 | 支持 | 支持 | 支持 | URL / 本地路径 / `file_id` | 全部（文本作 caption） |
+| Discord | 支持 | 支持 | 支持 | 支持 | 不支持 | 本地路径 / `base64://`（远程 URL 退化为正文链接） | 最多 10 个附件 |
+| QQ 官方 | 支持 | 支持 | 支持 | 支持 | 不支持 | 本地路径 / URL（需先走富媒体上传） | **只发第一个** |
+| KOOK | 支持 | 降级为文件 | 支持 | 支持 | 不支持 | URL / 本地路径 / `base64://` | 各自成条 |
+| Matrix | 支持 | 记为 `m.audio` | 支持 | 支持 | 不支持 | 本地路径 / `base64://`（**不吃 http URL**） | 各自成条 |
 
 几个必须知道的坑：
 
@@ -544,14 +544,14 @@ async def raw_handler(raw_event, bot_name):
 
 | 能力 | 跨协议 | 说明 |
 | --- | --- | --- |
-| 收文本 / 发文本 | ✅ 全部接入端 | `send_msg` / `ev.text`，接口不变 |
-| 读入站富媒体 | ✅ 全部接入端 | `ev.segments` 与各类属性统一；认不出的段以原名保留，不丢事件 |
-| 媒体落盘 | ✅ 全部接入端 | `ctx.download_media` 吃 url / base64 / 本地路径；`file_id` 需接入端支持 |
-| 发图片 / 语音 / 视频 / 文件 | ⚠️ 多数端支持，细节不同 | 见 [能力矩阵](#能力矩阵谁能发什么) |
-| 发贴纸 | ⚠️ 仅 Telegram | 其它端会当未知段 |
-| 群管（禁言 / 踢人 / 全员禁言 / 成员列表 / 改名片） | ⚠️ 仅 OneBot 系（QQ 官方部分） | 底层是 OneBot action |
-| 撤回 | ⚠️ 仅 OneBot 系 / KOOK | `ctx.recall` |
-| 任意平台扩展 action | ⚠️ 各自接入端 | `ctx.onebot.*` 只对 OneBot 生效 |
+| 收文本 / 发文本 | 全部接入端 | `send_msg` / `ev.text`，接口不变 |
+| 读入站富媒体 | 全部接入端 | `ev.segments` 与各类属性统一；认不出的段以原名保留，不丢事件 |
+| 媒体落盘 | 全部接入端 | `ctx.download_media` 吃 url / base64 / 本地路径；`file_id` 需接入端支持 |
+| 发图片 / 语音 / 视频 / 文件 | 多数端支持，细节不同 | 见 [能力矩阵](#能力矩阵谁能发什么) |
+| 发贴纸 | 仅 Telegram | 其它端会当未知段 |
+| 群管（禁言 / 踢人 / 全员禁言 / 成员列表 / 改名片） | 仅 OneBot 系（QQ 官方部分） | 底层是 OneBot action |
+| 撤回 | 仅 OneBot 系 / KOOK | `ctx.recall` |
+| 任意平台扩展 action | 各自接入端 | `ctx.onebot.*` 只对 OneBot 生效 |
 
 原则是：**入站尽量归一，出站按矩阵来**。富媒体的发送语法天然是平台私有的，
 框架不假装统一——真要写「一次覆盖所有平台」的插件，请在发送前按

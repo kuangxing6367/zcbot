@@ -115,6 +115,7 @@ export default defineConfig({
             { text: '内核设计哲学', link: '/进阶/设计哲学' },
             { text: '架构总览', link: '/进阶/架构总览' },
             { text: '插件加载与模块机制', link: '/进阶/插件加载机制' },
+            { text: '核心配置同步', link: '/进阶/核心配置同步' },
             { text: '消息处理链工作流', link: '/进阶/消息处理链工作流' },
             { text: 'WebUI 能力扩展', link: '/进阶/WebUI能力扩展' },
             { text: '可靠性与限流', link: '/进阶/可靠性与限流' },
@@ -139,7 +140,8 @@ export default defineConfig({
             { text: '框架结构', link: '/速查/框架结构' },
             { text: '插件开发', link: '/速查/插件开发' },
             { text: '调试与测试', link: '/速查/调试排错' },
-            { text: '安全加固', link: '/速查/安全加固' }
+            { text: '安全加固', link: '/速查/安全加固' },
+            { text: '适配器支持矩阵', link: '/速查/适配器支持矩阵' }
           ]
         }
       ],
@@ -164,7 +166,7 @@ export default defineConfig({
     },
 
     footer: {
-      message: '基于 MIT + Apache 2.0 双协议发布',
+      message: '基于 MIT OR Apache-2.0 双授权发布',
       copyright: 'Copyright © 2026 ZCBOT'
     },
 

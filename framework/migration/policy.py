@@ -125,7 +125,7 @@ def read_config_switch(config_path=None):
         return None, 'unreadable', f'配置文件不可读 ({type(e).__name__})，按默认开启', warnings
 
     try:
-        import yaml  # 可选依赖：启动自检之前可能还没装
+        import yaml  # 核心依赖：随框架安装
         data = yaml.safe_load(text)
         if not isinstance(data, dict):
             warnings.append('config.yaml 顶层不是映射，开关按默认开启')

@@ -15,7 +15,7 @@
 
 设计约束
 --------
-- 零新依赖：指标文本手写，不引入 prometheus_client；psutil 是框架已有可选依赖，
+- 零新依赖：指标文本手写，不引入 prometheus_client；psutil 是框架已有核心依赖，
   缺失时只是少几条进程指标，不影响端点可用性。
 - 探针必须廉价：`/healthz` 只返回常量与运行时长；`/readyz` 只做一次 `SELECT 1`。
 - 探针在端口隔离 / 纯 API 模式下同样可达（由 webapp 的 `_port_split_guard` 放行），
@@ -36,7 +36,7 @@ from collections import Counter
 
 logger = logging.getLogger('zcbot')
 
-# 与 webapp._PROBE_PATHS 保持一致：healthz/readyz 任何端口都放行，metrics 只在 API 侧
+# 探针路径权威定义（webapp 从此处导入）：healthz/readyz 任何端口都放行，metrics 只在 API 侧
 PROBE_PATHS = ('/healthz', '/readyz')
 METRICS_PATH = '/metrics'
 

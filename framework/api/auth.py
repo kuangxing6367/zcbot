@@ -15,9 +15,10 @@ from framework.api import emergency_admin
 
 logger = logging.getLogger('zcbot')
 
-# 初始化种子默认管理员（admin / admin123）的 bcrypt 哈希。
-# 用于识别「仍在使用默认密码」的账号，WebUI 据此给出修改建议（建议，不强制）。
-# 注意：若 sql/init.sql 的默认管理员种子哈希变更，此处必须同步更新，否则识别失效。
+# 历史公开弱口令 admin123 的 bcrypt 哈希，仅用于识别存量部署中仍在使用该口令的账号。
+# 首次初始化已不再种入该口令（改为交互设定或随机生成）；登录命中此哈希一律 403 拒绝，
+# 并给 WebUI 返回 default_password 标记提示改密。
+# 注意：若 sql/init.sql 中的历史种子哈希变更，此处必须同步更新，否则识别失效。
 DEFAULT_ADMIN_PASSWORD_HASH = b'$2b$12$YsniVDvsFqQU0ENEUQNVhuVqpbr/e03SBWLSEcaUFkmeQzOaMujpq'
 
 # 进程内登录记账（best-effort 遥测 + 条目上限约束），不承担认证正确性。

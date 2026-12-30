@@ -191,10 +191,10 @@ class WebServer:
 class WebServerStub:
     """Web UI 假节点（占位实现，不创建真实 Flask 应用）
 
-    框架本体不依赖 flask：只有当启用 core_plugins/webui（web.enabled != false）
-    时才创建真实 WebServer；否则注册本假节点，保证服务注册表中
-    'web_server' 键恒非 None，调用方判空后即可安全使用，
-    且不会触发任何 flask 相关导入。
+    flask 已并入核心依赖，但本假节点不会触发任何 flask 导入：只有当启用
+    core_plugins/webui（web.enabled != false）时才创建真实 WebServer；否则
+    注册本假节点，保证服务注册表中 'web_server' 键恒非 None，调用方判空后
+    即可安全使用。
     """
 
     active = False
