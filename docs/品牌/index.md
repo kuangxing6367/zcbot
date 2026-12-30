@@ -217,5 +217,5 @@ npm run build      # 产物输出到 ../core_plugins/webui/web/
 
 ## 开源协议
 
-与项目主体一致：MIT + Apache 2.0 双协议，任选其一适用。
+与项目主体一致：MIT OR Apache-2.0 双授权，任选其一适用。
 标志的使用不额外设限，但请保持形态与配色不被改动。
