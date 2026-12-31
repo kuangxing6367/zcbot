@@ -26,6 +26,18 @@
 
 ---
 
+## [1.28.34] - 2027-01-01
+
+> 主题：修复本地知识库跨线程访问 SQLite 导致的入库与检索失败。
+
+### 修复
+
+- **知识库跨线程访问 SQLite 报错**：`KnowledgeBase` 在插件注册线程创建 `sqlite3` 连接，而 API 请求与 LLM 工具调用在其它线程执行，默认 `check_same_thread=True` 会抛 `SQLite objects created in a thread can only be used in that same thread`，导致 `/api/llm_core/kb/ingest`、`kb/docs`、`kb/search` 失败。连接改为 `check_same_thread=False`，公开方法加可重入锁串行化访问，并设置 `busy_timeout`，使入库、检索、删除、清空在多线程下安全执行；`knowledge_search` 工具调用同样受益。
+
+### 测试
+
+- `tests/test_llm_rag.py` 新增跨线程读写与多线程并发入库检索用例
+
 ## [1.28.33] - 2026-12-31
 
 > 主题：修复 pip 安装态下一组上手即崩的问题（`python -m zcbot` / 裸 `zb create` / `zb run` 的 Ctrl-C），并让版本自报在 wheel 安装态可用。

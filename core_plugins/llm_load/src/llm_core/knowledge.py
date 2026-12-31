@@ -13,10 +13,12 @@
 再用倒数排名融合（RRF）合并。trigram 对中文按字做子串匹配，不需要分词，
 但查询少于 3 个字时 FTS5 不生效，此时只走向量。
 """
+import functools
 import json
 import logging
 import sqlite3
 import struct
+import threading
 import time
 from collections.abc import Callable
 
@@ -97,6 +99,22 @@ def _rrf(rank_lists: list[list], k: int = 60) -> dict[int, float]:
     return scores
 
 
+def _threadsafe(method):
+    """给公开方法加可重入锁。
+
+    KnowledgeBase 在插件注册线程构造，而 API 请求与 LLM 工具调用都在
+    其它线程执行。sqlite3 连接默认只允许创建它的线程使用，跨线程会抛
+    「SQLite objects created in a thread can only be used in that same thread」。
+    连接改为 check_same_thread=False 后，用这把锁把所有访问串行化。
+    """
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+
+    return wrapper
+
+
 class KnowledgeBase:
     def __init__(self, db_path, embed: Callable[[list[str]], list[list[float]]],
                  dims: int = 0, chunk_size: int = 400, chunk_overlap: int = 80,
@@ -117,8 +135,13 @@ class KnowledgeBase:
             backend = 'memory'
         self.backend = backend
 
-        self._conn = sqlite3.connect(db_path)
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
+        try:
+            self._conn.execute("PRAGMA busy_timeout=5000")
+        except Exception as _exc:
+            logger.debug('[KnowledgeBase] 设置 busy_timeout 失败: %s', _exc)
         if self.backend == 'sqlite_vec':
             try:
                 self._conn.enable_load_extension(True)
@@ -168,6 +191,7 @@ class KnowledgeBase:
         return self._dims
 
     # ── 入库 ─────────────────────────────────────────────────
+    @_threadsafe
     def add_text(self, title, text, source='', meta=None) -> int:
         from .embeddings import EmbeddingError
         chunks = _split_text(text, self.chunk_size, self.chunk_overlap)
@@ -205,12 +229,14 @@ class KnowledgeBase:
         c.commit()
         return doc_id
 
+    @_threadsafe
     def add_file(self, path: str, title: str = None, source: str = None) -> int:
         with open(path, encoding='utf-8', errors='ignore') as f:
             text = f.read()
         return self.add_text(title or (source or path).split('/')[-1], text, source=source or path)
 
     # ── 检索 ─────────────────────────────────────────────────
+    @_threadsafe
     def search(self, query: str, top_k: int = 5) -> list[dict]:
         from .embeddings import EmbeddingError
         query = (query or '').strip()
@@ -263,6 +289,7 @@ class KnowledgeBase:
         return [r['rowid'] for r in rows]
 
     # ── 管理 ─────────────────────────────────────────────────
+    @_threadsafe
     def list_docs(self) -> list[dict]:
         rows = self._conn.execute(
             "SELECT d.id, d.title, d.source, d.created_at, "
@@ -270,6 +297,7 @@ class KnowledgeBase:
             "FROM kb_docs d ORDER BY d.created_at DESC").fetchall()
         return [dict(r) for r in rows]
 
+    @_threadsafe
     def delete_doc(self, doc_id: int) -> bool:
         c = self._conn
         row = c.execute("SELECT id FROM kb_docs WHERE id=?", (doc_id,)).fetchone()
@@ -293,11 +321,13 @@ class KnowledgeBase:
         c.commit()
         return True
 
+    @_threadsafe
     def count(self) -> dict[str, int]:
         docs = self._conn.execute("SELECT COUNT(*) FROM kb_docs").fetchone()[0]
         chunks = self._conn.execute("SELECT COUNT(*) FROM kb_chunks").fetchone()[0]
         return {'docs': docs, 'chunks': chunks}
 
+    @_threadsafe
     def clear(self) -> dict[str, int]:
         c = self._conn
         before = self.count()
@@ -317,6 +347,7 @@ class KnowledgeBase:
         c.commit()
         return before
 
+    @_threadsafe
     def close(self):
         try:
             self._conn.close()

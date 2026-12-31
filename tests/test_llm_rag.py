@@ -147,10 +147,65 @@ def test_kb_tool():
         teardown(kb)
 
 
+# ── 跨线程访问（注册线程建库、请求/工具线程调用）─────────────
+def test_kb_cross_thread():
+    import threading
+    kb = new_kb()
+    try:
+        errs, seen = [], {}
+
+        def work():
+            try:
+                doc_id = kb.add_text('线程文档', '跨线程写入与检索测试。')
+                seen['hits'] = kb.search('跨线程')
+                seen['docs'] = kb.list_docs()
+                seen['deleted'] = kb.delete_doc(doc_id)
+                seen['count'] = kb.count()
+            except Exception as exc:
+                errs.append(exc)
+
+        t = threading.Thread(target=work)
+        t.start()
+        t.join()
+        check(not errs, f"跨线程读写不抛 ProgrammingError（异常: {errs!r}）")
+        check(seen.get('deleted') is True and seen.get('count', {}).get('docs') == 0,
+              "跨线程删除与计数生效")
+    finally:
+        kb.close()
+        teardown(kb)
+
+
+def test_kb_concurrent_threads():
+    import threading
+    kb = new_kb()
+    try:
+        errs = []
+
+        def worker(i):
+            try:
+                kb.add_text(f'并发{i}', f'并发写入测试内容 {i}，用于验证锁保护。')
+                kb.search('并发测试')
+            except Exception as exc:
+                errs.append(exc)
+
+        ts = [threading.Thread(target=worker, args=(i,)) for i in range(4)]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        check(not errs, f"多线程并发写入检索无异常（异常: {errs!r}）")
+        check(kb.count()['docs'] == 4, "并发写入 4 篇文档全部入库")
+    finally:
+        kb.close()
+        teardown(kb)
+
+
 if __name__ == '__main__':
     test_helpers()
     test_embed_config()
     test_kb_core()
     test_kb_tool()
+    test_kb_cross_thread()
+    test_kb_concurrent_threads()
     print('RESULT:', 'ALL PASS' if not _FAILED else 'HAS FAIL')
     sys.exit(1 if _FAILED else 0)
