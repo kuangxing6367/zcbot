@@ -67,14 +67,29 @@ def is_newer(remote: str, local: str) -> bool | None:
     return (r + (0,) * (n - len(r))) > (local_t + (0,) * (n - len(local_t)))
 
 
-def local_version(root: str) -> str:
-    """读 VERSION 文件（随更新覆盖，不依赖 .git）；缺失返回空串。"""
+def local_version(root: str = '') -> str:
+    """读本地版本：源码 checkout 读 VERSION 文件，wheel 安装态回退包元数据。
+
+    原实现只认 ``root/VERSION``，pip 安装的 wheel 不在 site-packages 根放
+    VERSION，于是启动日志永远打 ``本地 未知`` 且「有新版本」永远判不出来。
+    """
+    if root:
+        try:
+            with open(os.path.join(root, 'VERSION'), encoding='utf-8') as f:
+                v = f.read().strip()
+                if v:
+                    return v
+        except Exception as _exc:
+            logger.debug('[version_check] 读 VERSION 失败: %s', _exc)
     try:
-        with open(os.path.join(root, 'VERSION'), encoding='utf-8') as f:
-            return f.read().strip()
+        from framework.migration.version import current_version
+
+        v = current_version().raw
+        if v and 'unknown' not in v:
+            return v
     except Exception as _exc:
-        logger.debug('[version_check] 读 VERSION 失败: %s', _exc)
-        return ''
+        logger.debug('[version_check] 读已安装版本元数据失败: %s', _exc)
+    return ''
 
 
 def fetch_latest(repo: str = DEFAULT_REPO, timeout: float = 12,

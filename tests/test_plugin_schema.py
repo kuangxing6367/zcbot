@@ -170,7 +170,8 @@ def test_packaged_schema_copy_matches_repo_copy():
 
     pkg = Path(schema_check.__file__).parent / 'plugin.schema.json'
     assert pkg.is_file(), '包内缺少 plugin.schema.json，pip 安装后校验器会 FileNotFoundError'
-    assert pkg.read_bytes() == (REPO_ROOT / 'plugin.schema.json').read_bytes()
+    # 文本比较：Windows autocrlf 会把其中一份 checkout 成 CRLF，与另一份不同
+    assert pkg.read_text(encoding='utf-8') == (REPO_ROOT / 'plugin.schema.json').read_text(encoding='utf-8')
 
 
 def test_load_schema_works_without_repo_root(monkeypatch):

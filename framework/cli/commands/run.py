@@ -75,7 +75,12 @@ def do_run(args, working_dir):
     python_path = args.python_path or sys.executable
     if not args.reload:
         # 直接前台运行（继承 stdio，Ctrl-C 即退出）
-        return subprocess.call([python_path, file_path], cwd=working_dir)
+        try:
+            return subprocess.call([python_path, file_path], cwd=working_dir)
+        except KeyboardInterrupt:
+            # Ctrl-C 同时传给了子进程；父进程别把 KeyboardInterrupt 打成 traceback
+            print()
+            return 130
 
     print("热重载模式（--reload）：Ctrl-C 退出")
     max_restarts = getattr(args, "max_restarts", None) or MAX_RELOAD_RESTARTS

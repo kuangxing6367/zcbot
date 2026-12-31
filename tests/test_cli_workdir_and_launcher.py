@@ -94,3 +94,11 @@ def test_generated_launcher_runs_in_same_dir_without_circular_import(tmp_path):
     assert proc.returncode == 0, proc.stderr
     assert read_version() in proc.stdout, proc.stdout
     assert 'ImportError' not in proc.stderr
+
+
+def test_bare_create_defaults_to_project(tmp_path, monkeypatch, capsys):
+    """`zb create` 不带子命令 = 创建项目；不能因 Namespace 缺 name 崩溃。"""
+    monkeypatch.chdir(tmp_path)
+    assert cli_main(['create']) == 0
+    assert (tmp_path / 'awesome-bot' / 'config.yaml').is_file()
+    assert '已创建项目' in capsys.readouterr().out

@@ -25,12 +25,6 @@ def register(fw):
         branch = 'main'
         target = args.strip() or ''
 
-        # 读取本地版本
-        try:
-            open('VERSION', encoding='utf-8').read().strip()
-        except Exception:
-            pass
-
         # 确定目标版本
         if target:
             tag = f'v{target}' if not target.startswith('v') else target

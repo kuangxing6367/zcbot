@@ -56,13 +56,23 @@ def make_app_helpers(framework, db, plugins_dir) -> dict:
         return _PROJECT_ROOT
 
     def _get_framework_local_version() -> str:
-        """读取本地 VERSION 文件（随 ZIP 更新自动覆盖，不依赖 .git）"""
+        """读取本地版本：源码读 VERSION 文件，pip 安装态回退包元数据。"""
         try:
             with open(os.path.join(_project_root(), 'VERSION'), encoding='utf-8') as f:
-                return f.read().strip()
+                v = f.read().strip()
+                if v:
+                    return v
         except Exception as _exc:
             logger.debug('[_get_framework_local_version] 捕获异常后按降级路径继续: %s', _exc)
-            return ''
+        try:
+            from framework.migration.version import current_version
+
+            v = current_version().raw
+            if v and 'unknown' not in v:
+                return v
+        except Exception as _exc:
+            logger.debug('[_get_framework_local_version] 版本元数据回退失败: %s', _exc)
+        return ''
 
     def _install_new_requirements():
         """扫描新 requirements.txt，自动安装缺失依赖（框架更新后调用）"""

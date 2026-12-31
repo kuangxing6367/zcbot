@@ -102,15 +102,16 @@ def _errors():
 
 
 def _version():
-    """版本号来自文本 VERSION 文件，与面板 /api/version 同口径。"""
+    """版本号：优先 VERSION 文件，缺失时回退已安装包元数据（pip 安装态）。"""
     try:
-        from framework.paths import home_dir
+        from framework.migration.version import current_version
 
-        with open(os.path.join(home_dir(), 'VERSION'), encoding='utf-8') as f:
-            return f.read().strip()
+        v = current_version().raw
+        if v and 'unknown' not in v:
+            return v
     except Exception as e:
-        logger.debug('[telemetry] 读取 VERSION 失败: %s', e)
-        return ''
+        logger.debug('[telemetry] 读取版本失败: %s', e)
+    return ''
 
 
 def _plugin_count(framework):

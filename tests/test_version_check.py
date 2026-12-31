@@ -172,3 +172,30 @@ def test_status_shape():
 
 if __name__ == '__main__':
     raise SystemExit(pytest.main([__file__, '-q']))
+
+
+def test_local_version_falls_back_to_installed_metadata(tmp_path):
+    """wheel 安装态没有 root/VERSION：local_version 必须回退到已安装元数据。"""
+    from framework.migration.version import current_version
+
+    v = local_version(str(tmp_path))
+    assert v == current_version().raw
+    assert v and 'unknown' not in v
+
+
+def test_do_run_ctrl_c_returns_130(tmp_path, monkeypatch, capsys):
+    """zb run 前台模式 Ctrl-C 不该打 KeyboardInterrupt traceback。"""
+    from types import SimpleNamespace
+
+    from framework.cli.commands import run as run_mod
+
+    (tmp_path / 'startup.py').write_text('# bot\n', encoding='utf-8')
+
+    def fake_call(cmd, cwd=None):
+        raise KeyboardInterrupt()
+
+    monkeypatch.setattr(run_mod.subprocess, 'call', fake_call)
+    args = SimpleNamespace(file=None, python_path=None, reload=False)
+    rc = run_mod.do_run(args, str(tmp_path))
+    assert rc == 130
+    assert 'Traceback' not in capsys.readouterr().err

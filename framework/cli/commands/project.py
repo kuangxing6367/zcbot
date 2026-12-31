@@ -235,12 +235,13 @@ def do_create(args, working_dir):
 
 
 def _create_project(args, working_dir):
-    name = args.name or _prompt("项目名称: ", "awesome-bot")
+    # 裸 `zb create`（无子命令）走这里：argparse 没给这条路径挂 name/output_dir
+    name = getattr(args, "name", None) or _prompt("项目名称: ", "awesome-bot")
     if not name:
         print("错误：项目名不能为空")
         return 2
     slug = _slug(name)
-    base = os.path.abspath(args.output_dir or working_dir)
+    base = os.path.abspath(getattr(args, "output_dir", None) or working_dir)
     proj = os.path.join(base, slug)
     if os.path.exists(proj):
         print(f"错误：目录已存在: {proj}")

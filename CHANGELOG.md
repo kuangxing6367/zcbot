@@ -26,6 +26,24 @@
 
 ---
 
+## [1.28.33] - 2026-12-31
+
+> 主题：修复 pip 安装态下一组上手即崩的问题（`python -m zcbot` / 裸 `zb create` / `zb run` 的 Ctrl-C），并让版本自报在 wheel 安装态可用。
+
+### 修复
+
+- **`python -m zcbot` 崩溃**：`_ZcbotAliasLoader` 缺 `get_code`，runpy 直接抛 `AttributeError`；补 `get_code` 委托目标模块，并新增 `framework/__main__.py`，`python -m zcbot` / `python -m framework` 现等价于 `python -m zb`（打印 CLI 帮助）
+- **裸 `zb create` 崩溃**：无子命令时走 `_create_project`，但命令行解析器没给该路径挂 `--name` / `--output-dir`，报 `AttributeError: 'Namespace' object has no attribute 'name'`；改为 `getattr` 兜底并按原意默认创建项目
+- **`zb run` 前台模式按 Ctrl-C 打印 traceback**：`subprocess.call` 的 `KeyboardInterrupt` 未捕获；现静默返回 130（子进程照常优雅停机）
+- **pip 安装态「版本未知」**：wheel 根目录没有 `VERSION` 文件，`version_check.local_version` / `/api/version` / telemetry / 终端 `status` 都显示空版本，版本更新提示永远判不出来；统一回退到 `framework.migration.version.current_version()`（dist-info 元数据）
+- **Windows `core.autocrlf=true` 下源码完整性自检全量误报**：`_digest` 直接按 CRLF 字节算哈希，line 79 清单是按 LF 生成的；改为先把 `\r\n` 归一为 `\n` 再算，并按新口径重建 `framework/integrity.json`
+- `framework/bootstrap/app.py` 信号注册告警的异常占位符在 Windows 上输出为空串，改为打印异常类型名
+
+### 测试
+
+- 新增 `python -m zcbot` / `python -m framework` 子进程回归、别名 loader `get_code`、裸 `zb create`、`zb run` Ctrl-C 返回 130、`local_version` 元数据回退等用例
+- `test_plugin_schema` 的包内副本比较改为文本比较，避免 Windows autocrlf 的行尾差异误红
+
 ## [1.28.32] - 2026-12-25
 
 > 主题：可观测性与 WebUI 管理界面解耦；修复 IPC accept 轮询超时误报。

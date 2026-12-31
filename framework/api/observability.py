@@ -105,21 +105,33 @@ def _counted_method(method: str) -> str:
 
 
 def version_of(ctx=None) -> str:
-    """框架版本号（优先用 Web 上下文提供的 getter，其次读 VERSION 文件）"""
+    """框架版本号（Web 上下文 getter → VERSION 文件 → 已安装包元数据）"""
     getter = getattr(ctx, '_get_framework_local_version', None) if ctx is not None else None
     if callable(getter):
         try:
-            return str(getter() or '')
+            v = str(getter() or '')
+            if v:
+                return v
         except Exception as _exc:
             logger.debug('[version_of] 捕获异常后按降级路径继续: %s', _exc)
     try:
         path = os.path.join(os.path.dirname(os.path.dirname(
             os.path.dirname(os.path.abspath(__file__)))), 'VERSION')
         with open(path, encoding='utf-8') as f:
-            return f.read().strip()
+            v = f.read().strip()
+            if v:
+                return v
     except Exception as _exc:
         logger.debug('[version_of] 捕获异常后按降级路径继续: %s', _exc)
-        return ''
+    try:
+        from framework.migration.version import current_version
+
+        v = current_version().raw
+        if v and 'unknown' not in v:
+            return v
+    except Exception as _exc:
+        logger.debug('[version_of] 版本元数据回退失败: %s', _exc)
+    return ''
 
 
 def uptime_of(framework) -> float:

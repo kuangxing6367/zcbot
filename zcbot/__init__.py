@@ -25,6 +25,16 @@ if not getattr(_framework, '__zcbot_alias_installed__', False):
         def exec_module(self, module):
             return None
 
+        def get_code(self, fullname):
+            # runpy（python -m zcbot）会先向 loader 要 code object；
+            # 没有这个方法就直接 AttributeError，不在导入路径上。
+            target = 'framework' + fullname[len('zcbot'):]
+            spec = importlib.util.find_spec(target)
+            loader = getattr(spec, 'loader', None) if spec is not None else None
+            if loader is None or not hasattr(loader, 'get_code'):
+                raise ImportError(f'No module named {fullname!r}')
+            return loader.get_code(target)
+
     class _ZcbotAliasFinder(importlib.abc.MetaPathFinder):
         def find_spec(self, fullname, path=None, target=None):
             if fullname == 'zcbot' or not fullname.startswith('zcbot.'):

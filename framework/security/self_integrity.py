@@ -75,10 +75,16 @@ def _iter_sources(root: Path):
 
 
 def _digest(path: Path) -> str:
+    """文件 sha256，CRLF 归一为 LF 后再算。
+
+    git 在 Windows 上默认 core.autocrlf=true，checkout 会把源码转成 CRLF；
+    若直接按字节哈希，所有文件都会被报「已修改」，自检在 Windows 部署上
+    恒报不一致。清单按 LF 口径生成，校验时同样归一。
+    """
     digest = hashlib.sha256()
     with path.open('rb') as fh:
         for chunk in iter(lambda: fh.read(131072), b''):
-            digest.update(chunk)
+            digest.update(chunk.replace(b'\r\n', b'\n'))
     return digest.hexdigest()
 
 

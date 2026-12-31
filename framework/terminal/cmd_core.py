@@ -50,7 +50,8 @@ def register(fw):
             print("=" * 50)
             print("ZCBOT 框架状态")
             print("=" * 50)
-            print(f"  版本: {open('VERSION').read().strip() if os.path.exists('VERSION') else '未知'}")
+            from framework.migration.version import current_version_string
+            print(f"  版本: {current_version_string()}")
             print(f"  运行时间: {uptime}")
             print(f"  进程内存: {mem:.1f} MB")
             print(f"  已连接客户端: {len(bots)} 个")

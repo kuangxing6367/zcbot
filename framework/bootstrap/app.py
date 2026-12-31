@@ -95,7 +95,8 @@ def _register_stop_signals(loop, stop_event):
             loop.add_signal_handler(sig, stop_event.set)
             continue
         except (NotImplementedError, RuntimeError) as exc:
-            logger.warning('[amain] 事件循环不支持注册 %s，改用 signal.signal 兜底: %s', sig, exc)
+            logger.warning('[amain] 事件循环不支持注册 %s（%s），改用 signal.signal 兜底',
+                           sig, type(exc).__name__)
         try:
             signal.signal(sig, _on_signal)
         except (ValueError, OSError) as exc:
