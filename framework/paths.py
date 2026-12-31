@@ -31,6 +31,7 @@ import sysconfig
 logger = logging.getLogger('zcbot')
 
 __all__ = [
+    'cleanup_empty_legacy_dirs',
     'code_root',
     'core_plugins_dir',
     'core_plugins_yaml_path',
@@ -196,6 +197,35 @@ def user_plugins_dir() -> str:
 def plugins_dat_dir() -> str:
     """插件用户数据目录（始终在 data 下）。"""
     return os.path.join(state_dir(), 'plugins_dat')
+
+
+# 迁到 data/ 后可能残留在状态根下的空壳旧目录名（空目录没有内容可搬，迁移只能跳过）
+LEGACY_STATE_DIR_NAMES = ('plugins', 'logs', 'plugins_dat')
+
+
+def cleanup_empty_legacy_dirs(home: str = None) -> list[str]:
+    """删除状态根下残留的「空壳」旧目录（plugins / logs / plugins_dat）。
+
+    新布局已把三类目录收进 ``<home>/data/``；旧部署迁移时如果旧位置原本是
+    空目录，没有内容可搬只能跳过，空壳会一直留在运行目录根下，用户看到
+    ``plugins/`` 容易误以为插件仍应放在那里。启动时把确实为空的旧目录删掉：
+    只处理固定名单、只删严格空目录（``os.rmdir`` 本身也不会删非空目录）、
+    不跟随符号链接，删不掉就跳过。返回实际被删除的路径列表。
+    """
+    base = os.path.abspath(home) if home else home_dir()
+    removed: list[str] = []
+    for name in LEGACY_STATE_DIR_NAMES:
+        path = os.path.join(base, name)
+        try:
+            if os.path.islink(path) or not os.path.isdir(path):
+                continue
+            if os.listdir(path):
+                continue
+            os.rmdir(path)
+            removed.append(path)
+        except OSError as _exc:
+            logger.debug('[cleanup_empty_legacy_dirs] 跳过 %s: %s', path, _exc)
+    return removed
 
 
 def resolve_user_plugins_dir(configured: str = '') -> str:

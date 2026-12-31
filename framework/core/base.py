@@ -421,6 +421,15 @@ class Framework(FrameworkDispatchMixin, FrameworkRuntimeMixin):
                     logger.info(f"数据目录迁移: {old_path} → {new_path}")
                 except Exception as e:
                     logger.warning(f"数据目录迁移失败 [{old_name}]: {e}")
+        # 旧位置若只剩空壳（目标 data/ 下已有同名目录、旧目录搬迁后无内容），
+        # 清掉残留空目录，避免用户看到根目录下的空 plugins/ logs/ plugins_dat/
+        try:
+            from framework.paths import cleanup_empty_legacy_dirs
+            removed = cleanup_empty_legacy_dirs(project_root)
+            if removed:
+                logger.info("已清理残留空目录: %s", ", ".join(removed))
+        except Exception as e:
+            logger.debug("清理残留空目录失败: %s", e)
 
     def _setup_logging(self):
         """配置日志（统一存放于 data/logs/ 下）"""

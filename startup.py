@@ -116,6 +116,21 @@ def _run_auto_migration(config_path=None):
         print('[migration] {}: {}'.format(result.get('status'), result.get('detail', '')))
 
 
+def _cleanup_legacy_dirs():
+    """清理运行目录下残留的空壳旧目录（如空的 plugins/），避免用户误放到旧位置。
+
+    只删严格为空的 plugins / logs / plugins_dat，非空目录与符号链接不动；
+    任何异常都不阻断启动。
+    """
+    try:
+        from framework.paths import cleanup_empty_legacy_dirs
+        removed = cleanup_empty_legacy_dirs()
+        if removed:
+            print('[cleanup] 已清理残留空目录: {}'.format(', '.join(removed)))
+    except Exception:
+        pass
+
+
 def main():
     """启动入口：解析参数 → 选择执行链路 → 运行框架。"""
     # 终端编码对齐：Python UTF-8 模式 vs Windows 控制台代码页不匹配会导致中文乱码
@@ -224,6 +239,8 @@ def main():
     # 否则用户只是少写一个冒号，就会被顺带迁移一次数据目录（不可接受的副作用）。
     if _config_syntax_ok(resolve_config_path(config_path)):
         _run_auto_migration(config_path)
+    # 清理已迁走的空壳旧目录（空的 plugins/ 等），避免用户误以为插件仍放根目录
+    _cleanup_legacy_dirs()
 
     # 双进程模式：由 config.yaml 的 dual_process.enabled 门控（默认关闭，行为不变）
     from framework.config import (

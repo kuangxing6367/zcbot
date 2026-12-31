@@ -24,12 +24,47 @@ _DEFAULT_TIMEOUT = 60
 _MAX_SESSIONS = 5000
 
 
+def _resolve_future(fut, value):
+    """线程安全地给 asyncio.Future 设结果。
+
+    on_raw_message 由框架经 asyncio.to_thread 在工作线程调用，cleanup 也可能
+    在调度线程执行。直接在工作线程 fut.set_result() 不是线程安全的，也不会
+    唤醒事件循环的 selector，主循环里的 await 只能干等到超时。统一转交给
+    future 所属循环的 call_soon_threadsafe；若本来就在该循环线程内则直接设值。
+    循环已关闭时静默放弃。
+    """
+    if fut is None or fut.done():
+        return
+    try:
+        loop = fut.get_loop()
+    except Exception:
+        return
+    try:
+        running = asyncio.get_running_loop()
+    except RuntimeError:
+        running = None
+    if running is loop:
+        if not fut.done():
+            fut.set_result(value)
+        return
+    try:
+        def _set():
+            if not fut.done():
+                fut.set_result(value)
+        loop.call_soon_threadsafe(_set)
+    except RuntimeError:
+        # 事件循环已关闭，无人等待
+        pass
+
+
 class Session:
     """单个会话对象"""
 
-    def __init__(self, session_id: str, framework, event, timeout: float = 60):
+    def __init__(self, session_id: str, framework, event, timeout: float = 60,
+                 manager=None):
         self.session_id = session_id
         self._framework = framework
+        self._manager = manager
         self.event = event
         self.timeout = timeout
         self.data = {}
@@ -43,11 +78,28 @@ class Session:
             return None
         t = timeout if timeout is not None else self.timeout
         loop = asyncio.get_running_loop()
-        self._future = loop.create_future()
+        fut = loop.create_future()
+        self._future = fut
         self._expires = time.time() + t
+        # 每轮 ask 都要把新的 future 注册回管理器：消息到达时 on_raw_message
+        # 解析的是管理器里那条记录，旧实现只更新 self._future，管理器仍拿着
+        # 上一轮的旧 future，导致 create_session 的多轮会话永远等不到回复。
+        if self._manager is not None:
+            with self._manager._lock:
+                self._manager._sessions[self.session_id] = {
+                    'future': fut,
+                    'expires': self._expires,
+                    'handler': None,
+                    'session': self,
+                }
         try:
-            return await asyncio.wait_for(self._future, t)
+            return await asyncio.wait_for(fut, t)
         except TimeoutError:
+            if self._manager is not None:
+                with self._manager._lock:
+                    entry = self._manager._sessions.get(self.session_id)
+                    if entry is not None and entry.get('future') is fut:
+                        self._manager._sessions.pop(self.session_id, None)
             return None
 
     async def ask(self, prompt: str, timeout: float = None) -> dict:
@@ -59,8 +111,7 @@ class Session:
     def close(self):
         """关闭会话"""
         self._closed = True
-        if self._future and not self._future.done():
-            self._future.set_result(None)
+        _resolve_future(self._future, None)
 
     async def __aenter__(self):
         return self
@@ -127,29 +178,30 @@ class SessionManager:
     def create_session(self, ctx, event, timeout=60) -> Session:
         """创建会话对象"""
         key = self._session_key(event)
-        return Session(key, self.framework, event, timeout)
+        return Session(key, self.framework, event, timeout, manager=self)
 
     @asynccontextmanager
     async def session_context(self, ctx, event, timeout=60):
         """会话上下文管理器"""
         sess = self.create_session(ctx, event, timeout)
         key = sess.session_id
-        loop = asyncio.get_running_loop()
-        fut = loop.create_future()
+        # 先占位但不预建 future：真正的 future 由 Session.wait() 每轮创建并
+        # 注册进来；wait 开始前到达的消息按普通消息放行。
         with self._lock:
             self._sessions[key] = {
-                'future': fut,
+                'future': None,
                 'expires': time.time() + timeout,
                 'handler': None,
                 'session': sess,
             }
-        sess._future = fut
         try:
             yield sess
         finally:
             sess.close()
             with self._lock:
-                self._sessions.pop(key, None)
+                entry = self._sessions.get(key)
+                if entry is not None and entry.get('session') is sess:
+                    self._sessions.pop(key, None)
 
     def on_raw_message(self, raw_event: dict, bot_name: str) -> bool:
         """原始消息拦截：检查是否有等待中的会话"""
@@ -163,8 +215,8 @@ class SessionManager:
         if waiter is None:
             return False
 
-        fut = waiter['future']
-        if fut.done():
+        fut = waiter.get('future')
+        if fut is None or fut.done():
             return False
 
         handler = waiter.get('handler')
@@ -192,9 +244,9 @@ class SessionManager:
         if session:
             session.data['_raw'] = raw_event
 
-        fut.set_result(raw_event)
         with self._lock:
             self._sessions.pop(key, None)
+        _resolve_future(fut, raw_event)
         return True
 
     def _cleanup_locked(self):
@@ -202,8 +254,8 @@ class SessionManager:
         now = time.time()
         for sid in [s for s, w in self._sessions.items() if w['expires'] < now]:
             w = self._sessions.pop(sid, None)
-            if w and not w['future'].done():
-                w['future'].set_result(None)
+            if w:
+                _resolve_future(w.get('future'), None)
 
     def cleanup(self):
         """定时清理"""
