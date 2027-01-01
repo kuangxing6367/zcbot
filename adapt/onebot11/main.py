@@ -67,6 +67,9 @@ _MAX_PENDING_BYTES = 64 * 1024 * 1024
 # WS 单帧上限：websockets 库默认 1MiB，大报文（base64 图等）会以 1009 断链。
 # 可经 onebot.max_frame_size 覆盖（缺省 16MB）
 _DEFAULT_MAX_FRAME_SIZE = 16 * 1024 * 1024
+# 历史来源名保留上限：连接断开/重连后，积压事件仍要能按来源名归属回本适配器
+# （adapter_for_source 兜底），但不无限增长；保留最近 N 个连接名足够覆盖积压周期。
+_MAX_KNOWN_BOTS = 1024
 
 _SENT_ACTIONS = ('send_msg', 'send_group_msg', 'send_private_msg')
 
@@ -356,8 +359,14 @@ class ApiCaller:
     def get_connection(self, name: str = None) -> BotConnection:
         if not self._connections:
             return None
-        if name is not None and name in self._connections:
-            return self._connections.get(name)
+        if name is not None:
+            conn = self._connections.get(name)
+            if conn is not None:
+                return conn
+            # 显式指定了来源却找不到同名连接：绝不回落到其它连接，否则一条
+            # 「回复 bot_1」会发到别的账号/实例（多接入端串线）。返回 None 由
+            # 调用方给出「无可用 OneBot 连接」的失败结果。
+            return None
         for conn in self._connections.values():
             if conn.connected:
                 return conn
@@ -416,6 +425,9 @@ class OneBotWebSocketServer:
         self._loop = None
         self._running = False
         self._connections = {}
+        # 历史来源名（只增不删、带容量上限）：与在线表分开维护，连接关闭后
+        # 积压消息处理时仍能查到「bot_1 属于本适配器」，不再误报没有可用适配器。
+        self._known_bots: dict = {}
         self._conn_counter = 0
         self._lock = threading.Lock()
         self._dispatch_semaphore = None
@@ -540,6 +552,7 @@ class OneBotWebSocketServer:
             bot_name = f"{self.bot_name_prefix}:{bot_name}"
         with self._lock:
             self._connections[bot_name] = ws
+            self._remember_bot_locked(bot_name)
 
         logger.info(f"[{bot_name}] OneBot 客户端已连接")
         conn = self.api_caller.register_connection(bot_name)
@@ -688,6 +701,27 @@ class OneBotWebSocketServer:
         with self._lock:
             return list(self._connections.keys())
 
+    def _remember_bot_locked(self, bot_name: str):
+        """登记历史来源名（调用方须已持有 self._lock）。"""
+        if not bot_name:
+            return
+        self._known_bots[bot_name] = None
+        while len(self._known_bots) > _MAX_KNOWN_BOTS:
+            self._known_bots.pop(next(iter(self._known_bots)), None)
+
+    def _remember_bot(self, bot_name: str):
+        with self._lock:
+            self._remember_bot_locked(bot_name)
+
+    def get_known_bots(self) -> list:
+        """本适配器连接过的来源名（含当前在线），供来源归属兜底。"""
+        with self._lock:
+            out = list(self._known_bots)
+            for name in self._connections:
+                if name not in self._known_bots:
+                    out.append(name)
+            return out
+
     async def _forward_loop(self):
         """正向 WebSocket：本端作为客户端连到 OneBot 实现的 ws server。
 
@@ -726,6 +760,7 @@ class OneBotWebSocketServer:
             # 都读 _connections，正向连接不登记就会「能收消息但发不回去」。
             with self._lock:
                 self._connections[bot_name] = ws
+                self._remember_bot_locked(bot_name)
             try:
                 await self._serve_ws(ws, bot_name, conn)
             except asyncio.CancelledError:
@@ -773,12 +808,13 @@ class OneBotAdapter(ProtocolAdapter):
 
     adapter_id = 'onebot'
 
-    def __init__(self, framework, config=None, api_caller=None):
+    def __init__(self, framework, config=None, api_caller=None, instance_index: int = 0):
         # config / api_caller 可注入：多实例时每个实例一份 config（独立端口/token），
         # 但共享同一个 api_caller（它本就按 bot_name 路由，天然支持多 bot）。
         # 单实例时两个参数都不传，行为与旧版完全一致。
         self.framework = framework
         self.config = config if config is not None else framework.config.get('onebot', {})
+        self._instance_index = instance_index
         if api_caller is not None:
             self.api_caller = api_caller
         else:
@@ -951,6 +987,15 @@ class OneBotAdapter(ProtocolAdapter):
     def get_connected_bots(self) -> list:
         return self.ws_server.get_connected_bots() if self.ws_server else []
 
+    def get_known_bots(self) -> list:
+        return self.ws_server.get_known_bots() if self.ws_server else []
+
+    def _connection_id(self) -> str:
+        """多实例时每个实例唯一 id（主实例保持 'onebot' 兼容）。"""
+        base = super()._connection_id()
+        idx = getattr(self, '_instance_index', 0) or 0
+        return base if idx <= 0 else f'{base}:{idx + 1}'
+
     def start(self):
         self.ws_server.start(getattr(self.framework, 'loop', None))
 
@@ -1025,8 +1070,8 @@ def register(ctx):
     # 单实例时各自新建，行为如旧。
     shared_caller = ApiCaller() if len(configs) > 1 else None
     _adapter_instances = []
-    for cfg in configs:
-        inst = OneBotAdapter(fw, config=cfg, api_caller=shared_caller)
+    for i, cfg in enumerate(configs):
+        inst = OneBotAdapter(fw, config=cfg, api_caller=shared_caller, instance_index=i)
         if shared_caller is not None and not getattr(shared_caller, 'on_message_sent', None):
             shared_caller.on_message_sent = inst._on_message_sent
         _adapter_instances.append(inst)
@@ -1038,6 +1083,13 @@ def register(ctx):
     fw.services.register('api_caller', main.api_caller)
     fw.services.register('onebot_api', main._onebot_api)
     fw.services.register('ws_server', main.ws_server)
+    # 多实例：其余实例也要进来源路由表，否则连在非主实例端口上的会话
+    # 按来源名查不到适配器（多接入端并存时误报「没有可用适配器」）。
+    for inst in _adapter_instances[1:]:
+        try:
+            fw.services.register_adapter(inst)
+        except Exception as e:
+            logger.warning(f"OneBot 适配器实例 [{inst._connection_id()}] 登记失败: {e}")
 
     # OneBot 专属安全提示（框架核心不再假设具体协议，故由本适配器自行提示）
     web_host = fw.config.get('web', {}).get('host', '0.0.0.0')

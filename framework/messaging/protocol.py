@@ -77,6 +77,20 @@ class ProtocolAdapter(ABC):
         """返回已连接的来源/实例列表"""
         ...
 
+    def get_known_bots(self) -> list:
+        """返回本接入端已知的来源标识（含当前在线）。
+
+        默认等同在线列表。连接断开 / 重连抖动时，积压事件可能晚于连接关闭
+        才被处理；适配器可覆写保留历史来源（如 OneBot 的 bot_1..bot_n），
+        供 ServiceRegistry.adapter_for_source 在在线匹配落空时仍归属到本
+        适配器，避免消息响应因查不到来源适配器而失败（也不会跨协议端串线）。
+        """
+        try:
+            return list(self.get_connected_bots() or [])
+        except Exception as _exc:
+            logger.debug('[get_known_bots] 捕获异常后按降级路径继续: %s', _exc)
+            return []
+
     @abstractmethod
     def start(self):
         """启动适配器"""
@@ -333,6 +347,12 @@ class ServiceRegistry:
     def __init__(self):
         self._services: dict[str, Any] = {}
         self._adapters: dict[str, ProtocolAdapter] = {}
+        # 适配器表与来源归属表的并发保护：注册/卸载可能在别的线程执行
+        # （热重载、适配器管理器），而 routing 热路径会并发读。
+        self._adapters_lock = threading.RLock()
+        # 来源 → (adapter_id, adapter 实例)：来源曾明确归属某适配器后记住，
+        # 在线列表抖动期间按归属兜底（仍限定同一适配器，不跨协议端串线）。
+        self._source_owners: dict[str, tuple[str, ProtocolAdapter]] = {}
         # 服务就绪回调（一次性）：name -> [handle, ...]
         # handle 为不透明 dict：{'name', 'callback', 'state'}
         self._ready_callbacks: dict[str, list] = {}
@@ -349,21 +369,46 @@ class ServiceRegistry:
         self._services[name] = service
         # 协议适配器按 adapter_id 汇总（多接入端可并存；protocol_adapter 键仍取最后注册者）
         if isinstance(service, ProtocolAdapter):
-            aid = service._connection_id()
-            self._adapters[aid] = service
-            self._check_contract(service, aid)
-            # 多平台接入：通知 Framework 把该适配器登记进 drive 表（自动分配稳定 uuid）
-            cb = self.on_adapter_registered
-            if callable(cb):
-                try:
-                    cb(service)
-                except Exception as e:
-                    logger.warning(f"适配器注册回调异常 [{aid}]: {e}")
+            self._register_adapter(service)
         logger.debug(f"服务已注册: [{name}]")
         # 触发等待该服务就绪的一次性回调（如 session 等调度器服务）。
         # service 为 None 也触发——显式 register(None) 表示「插件已处理但被禁用」，
         # 等待方据此给出警告而非无限挂起。回调在注册线程同步执行，异常不外抛。
         self._fire_ready(name, service)
+
+    def _register_adapter(self, adapter: ProtocolAdapter) -> str:
+        """登记一个协议适配器进来源路由表（不占服务键）。
+
+        供 register() 与单插件多实例（register_adapter）共用：按
+        _connection_id() 汇总，清掉被替换实例的陈旧来源归属，再做契约自检
+        并通知 Framework 登记 drive 表。
+        """
+        aid = adapter._connection_id()
+        with self._adapters_lock:
+            self._adapters[aid] = adapter
+            stale = [s for s, (o_aid, o_ad) in self._source_owners.items()
+                     if o_aid == aid and o_ad is not adapter]
+            for s in stale:
+                self._source_owners.pop(s, None)
+        self._check_contract(adapter, aid)
+        # 多平台接入：通知 Framework 把该适配器登记进 drive 表（自动分配稳定 uuid）
+        cb = self.on_adapter_registered
+        if callable(cb):
+            try:
+                cb(adapter)
+            except Exception as e:
+                logger.warning(f"适配器注册回调异常 [{aid}]: {e}")
+        return aid
+
+    def register_adapter(self, adapter: ProtocolAdapter) -> str:
+        """登记额外的协议适配器实例（不占服务键、不与主适配器互斥）。
+
+        单插件多实例（如 onebot.instances[]）时，主实例仍占 protocol_adapter
+        单键；其余实例经此登记，使 adapter_for_source 能按来源命中任一实例。
+        """
+        if not isinstance(adapter, ProtocolAdapter):
+            raise TypeError('register_adapter 需要 ProtocolAdapter 实例')
+        return self._register_adapter(adapter)
 
     @staticmethod
     def _check_contract(adapter, aid: str):
@@ -396,8 +441,13 @@ class ServiceRegistry:
         svc = self._services.pop(name, None)
         if isinstance(svc, ProtocolAdapter):
             aid = svc._connection_id()
-            if self._adapters.get(aid) is svc:
-                self._adapters.pop(aid, None)
+            with self._adapters_lock:
+                if self._adapters.get(aid) is svc:
+                    self._adapters.pop(aid, None)
+                    stale = [s for s, (_, owner) in self._source_owners.items()
+                             if owner is svc]
+                    for s in stale:
+                        self._source_owners.pop(s, None)
 
     def all(self) -> dict:
         """返回所有已注册服务"""
@@ -466,7 +516,8 @@ class ServiceRegistry:
 
     def protocol_adapters(self) -> dict[str, ProtocolAdapter]:
         """全部已注册协议适配器 {adapter_id: adapter}（连接页/状态聚合用）"""
-        out = dict(self._adapters)
+        with self._adapters_lock:
+            out = dict(self._adapters)
         # protocol_adapter 键上的当前主适配器兜底（未走过 register 的场景）
         primary = self._services.get('protocol_adapter')
         if isinstance(primary, ProtocolAdapter):
@@ -514,23 +565,68 @@ class ServiceRegistry:
 
         if not source:
             return None
-        for adapter in self._adapters.values():
-            try:
-                bots = adapter.get_connected_bots() or []
-                if source in bots:
-                    return adapter
-            except Exception as _exc:
-                logger.debug('[adapter_for_source] 捕获异常后按降级路径继续: %s', _exc)
-        for adapter in self._adapters.values():
-            if getattr(adapter, 'bot_name', None) == source:
-                return adapter
+        with self._adapters_lock:
+            adapters = list(self._adapters.values())
         primary = self._services.get('protocol_adapter')
-        if isinstance(primary, ProtocolAdapter):
-            try:
-                if source in (primary.get_connected_bots() or []):
-                    return primary
-            except Exception as _exc:
-                logger.debug('[adapter_for_source] 捕获异常后按降级路径继续: %s', _exc)
-            if getattr(primary, 'bot_name', None) == source:
-                return primary
+        if isinstance(primary, ProtocolAdapter) and \
+                all(a is not primary for a in adapters):
+            adapters.append(primary)
+
+        # 1) 当前在线来源匹配（多接入端并存时精确命中）
+        for adapter in adapters:
+            if source in self._bots_of(adapter, 'get_connected_bots'):
+                self._remember_source(source, adapter)
+                return adapter
+        # 2) 适配器自身的 bot_name 固定标识
+        for adapter in adapters:
+            if getattr(adapter, 'bot_name', None) == source:
+                self._remember_source(source, adapter)
+                return adapter
+        # 3) 已知历史来源：连接关闭/重连抖动后积压事件仍归属原适配器
+        for adapter in adapters:
+            if source in self._bots_of(adapter, 'get_known_bots'):
+                self._remember_source(source, adapter)
+                return adapter
+        # 4) 之前明确归属过的同一适配器兜底（绝不放宽到其它协议端）
+        entry = self._source_owners.get(source)
+        if entry is not None:
+            aid, owner = entry
+            alive = self._is_adapter_alive(aid, owner, primary)
+            if alive:
+                logger.debug(
+                    '[adapter_for_source] 来源 [%s] 当前不在线，按已记录归属 [%s] 兜底',
+                    source, aid)
+                return owner
         return None
+
+    @staticmethod
+    def _bots_of(adapter, attr: str) -> list:
+        """安全读取适配器的来源列表；适配器异常按空列表处理。"""
+        try:
+            fn = getattr(adapter, attr, None)
+            if not callable(fn):
+                return []
+            return list(fn() or [])
+        except Exception as _exc:
+            logger.debug('[adapter_for_source] %s 异常: %s', attr, _exc)
+            return []
+
+    def _remember_source(self, source: str, adapter: ProtocolAdapter):
+        """记录来源的适配器归属（带容量上限，防长期运行无限增长）。"""
+        try:
+            aid = adapter._connection_id()
+        except Exception as _exc:
+            logger.debug('[adapter_for_source] 读取 adapter_id 失败: %s', _exc)
+            return
+        with self._adapters_lock:
+            self._source_owners[source] = (aid, adapter)
+            if len(self._source_owners) > 4096:
+                self._source_owners.pop(next(iter(self._source_owners)), None)
+
+    def _is_adapter_alive(self, aid: str, owner, primary) -> bool:
+        """归属缓存是否仍指向登记中的实例（被移除/替换后失效）。"""
+        with self._adapters_lock:
+            current = self._adapters.get(aid)
+        if current is owner:
+            return True
+        return isinstance(primary, ProtocolAdapter) and primary is owner

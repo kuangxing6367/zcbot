@@ -131,14 +131,18 @@ class PluginContext(PluginMessagingMixin, PluginEventsMixin, PluginWebuiMixin, P
                     f"事件来源 [{source}] 没有可用适配器，拒绝回落到全局 API "
                     "（多接入端串线风险）")
             if adapter is not None:
-                # OneBot 来源：优先类型化 onebot_api（旧 ctx.onebot 写法）
+                # OneBot 来源：优先类型化 onebot_api（旧 ctx.onebot 写法）；
+                # 多实例下用该适配器实例自己的 API 包装，避免全局 onebot_api
+                # 固定指向主实例、把非主实例来源的调用串到主实例连接上。
                 if getattr(adapter, 'adapter_id', '') == 'onebot' or \
                         type(adapter).__name__ == 'OneBotAdapter':
-                    api = services.get('onebot_api')
+                    api = getattr(adapter, '_onebot_api', None)
+                    if api is None:
+                        api = services.get('onebot_api')
                     if api is not None:
                         return api
                 from framework.messaging.protocol import ActionProxy
-                return ActionProxy(adapter)
+                return ActionProxy(adapter, default_bot=source)
         api = services.get('onebot_api')
         if api is not None:
             return api
